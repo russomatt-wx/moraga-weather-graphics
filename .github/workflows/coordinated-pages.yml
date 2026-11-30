@@ -375,7 +375,7 @@ jobs:
           temperature=re.compile(r'\b\d{2,3}\s*°\s*F?\b',re.I)
           offenders=[]
           for key,item in feed['outlooks'].items():
-              text=(item.get('headline','')+' '+item.get('text',''))
+              text=(item.get('headline','')+' '+(item.get('text') or item.get('summary') or ''))
               if temperature.search(text):
                   offenders.append(key)
           if offenders:
