@@ -218,7 +218,10 @@ export async function skyFor(city, env, solarNow, log) {
       if (ratio < 0.95) {
         const deck = await airportSky(city, true, null, log, true);
         const cov = deck ? Math.max(deck.cover || 0, deck.near || 0) : 0;
-        if (cov >= 3 && s.code <= 2 && s.text !== 'Cloudy') {
+        // Rain reported at an airport within 15 miles and the light is dim (real cloud, not haze): it's raining
+        // here too, even when the radar can't see it (low cloud bases sit under the beam).
+        if (deck && deck.wetNear && ratio < 0.6) { s = { ...deck.wetNear }; }
+        else if (cov >= 3 && s.code <= 2 && s.text !== 'Cloudy') {
           s = cov >= 4 && ratio < 0.9 ? { text: 'Cloudy', code: 3 } : { text: 'Mostly cloudy', code: 2 };
           s.thin_deck = true;
         }
@@ -238,7 +241,7 @@ const COVER = { SKC: 0, CLR: 0, FEW: 1, SCT: 2, BKN: 3, OVC: 4, VV: 4 };
 async function airportSky(city, day, model, log, raw) {
   const ids = (LOCS.find((l) => l.id === city)?.sky_airports || []).slice(0, 2);
   const covers = [];
-  let fog = false, wet = null, nearVis = null;
+  let fog = false, wet = null, nearVis = null, wetNear = null;
   for (const id of ids) {
     try {
       const res = await fetch('https://api.weather.gov/stations/' + id + '/observations/latest', { headers: { 'User-Agent': 'DiabloWeatherLab-observations/1.0', Accept: 'application/geo+json' }, cf: { cacheTtl: 600, cacheEverything: true } });
@@ -255,6 +258,7 @@ async function airportSky(city, day, model, log, raw) {
       if (!wet && /thunder/i.test(tx)) wet = { text: 'Thunderstorms', code: 95 };
       else if (!wet && /rain|shower/i.test(tx)) wet = /heavy/i.test(tx) ? { text: 'Heavy rain', code: 65 } : /light/i.test(tx) ? { text: 'Light rain', code: 61 } : { text: 'Rain', code: 63 };
       else if (!wet && /drizzle/i.test(tx)) wet = { text: 'Drizzle', code: 51 };
+      if (!wetNear && mi <= 15 && /rain|drizzle|shower|thunder/i.test(tx)) wetNear = /thunder/i.test(tx) ? { text: 'Thunderstorms', code: 95 } : /drizzle/i.test(tx) && !/rain/i.test(tx) ? { text: 'Drizzle', code: 51 } : /heavy/i.test(tx) ? { text: 'Heavy rain', code: 65 } : { text: 'Light rain', code: 61 };
       // Fog only when visibility is actually low (under ~1 mile). 'Fog/Mist' with miles of visibility is
       // mist under a cloud deck: the cloud cover says more than 'Fog'.
       const vis = num(p.visibility?.value);
@@ -264,12 +268,12 @@ async function airportSky(city, day, model, log, raw) {
     } catch (_) { log.push('airport sky ' + id + ': error'); }
   }
   if (!covers.length) return null;
-  if (wet) return { ...wet, is_day: day, source: 'airports', airports: ids, near_vis_m: nearVis };
-  if (fog) return { text: 'Fog', code: 45, is_day: day, source: 'airports', airports: ids, near_vis_m: nearVis };
+  if (wet && !raw) return { ...wet, is_day: day, source: 'airports', airports: ids, near_vis_m: nearVis };
+  if (fog && !raw) return { text: 'Fog', code: 45, is_day: day, source: 'airports', airports: ids, near_vis_m: nearVis };
   const W = covers.reduce((a, b) => a + b.w, 0);
   let c = Math.round(covers.reduce((a, b) => a + b.c * b.w, 0) / W);
   const near = Math.max(0, ...covers.filter((x) => x.mi <= 13).map((x) => x.c));
-  if (raw) return { cover: c, near };
+  if (raw) return { cover: c, near, wetNear };
   // A broken/overcast deck at an airport within ~13 miles usually covers the neighbourhood too.
   if (near >= 3 && c < 3) c = 3;
   // Ceilometers see only below ~12,000 ft: let a thick high-cloud deck from the model show through.

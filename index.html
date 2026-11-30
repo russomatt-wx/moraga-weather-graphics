@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}</script>
 <title>Diablo Weather Lab | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Weather Lab"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=27"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=27">
 <meta name="description" content="Diablo Weather Lab — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261128v">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261128w">
 
 
 
@@ -3181,6 +3181,9 @@ status.textContent='RRFS · Updated '+new Intl.DateTimeFormat('en-US',{timeZone:
     head=(LEVEL[pk||over.peak]||'Light')+' rain over '+place+' now'+(end?', likely ending around '+end+'.':' and continuing through the next hour.');
     if(next&&next!==over&&end)head+=' More '+lvl(next.peak)+' rain could follow around '+roundAt(next.first)+'.';}
    else if(next)head=LEVEL[next.peak]+' '+(next.peak>1?'rain':'showers')+' arriving around '+roundAt(next.first)+' (in about '+next.first+' min)'+(next.last>next.first?', lasting about '+(next.last-next.first+5)+' min.':'.');
+   // Raining or drizzling here (station/airports) but nothing on radar nearby: low cloud bases sit under the
+   // radar beam (the radar is ~40 mi away on a mountain), so say what is happening rather than 'dry'.
+   else if(/rain|drizzle|shower/i.test(el('public-current-condition')?.textContent||''))head=(/drizzle/i.test(el('public-current-condition').textContent)?'Drizzle':'Light rain or drizzle')+' over '+place+' now, from clouds too low for the radar to see.';
    else if(R.cells.length)head='No showers on a path toward '+place+' in the next hour.';
    else head=null;
    if(head){
