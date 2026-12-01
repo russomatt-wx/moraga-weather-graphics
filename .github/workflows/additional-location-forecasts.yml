@@ -19,13 +19,15 @@ jobs:
       - name: Check local publication window
         id: schedule_gate
         run: |
-          HOUR="$(TZ=America/Los_Angeles date +%H)"
-          if [ "$HOUR" = "06" ] || [ "$HOUR" = "15" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          # GitHub often starts scheduled runs hours late, so an exact-hour window never matched (no update
+          # from Nov 22 to Dec 1). Instead: refresh whenever the published forecasts are over 5 hours old.
+          AGE_H=$(python3 -c "import json,datetime as d;g=d.datetime.fromisoformat(json.load(open('lafayette_forecast_10day.json'))['generated_utc'].replace('Z','+00:00'));print(int((d.datetime.now(d.timezone.utc)-g).total_seconds()//3600))" 2>/dev/null || echo 999)
+          if [ "$AGE_H" -ge 5 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "Proceeding with location forecast refresh at $(TZ=America/Los_Angeles date)"
+            echo "Refreshing location forecasts (last refresh ${AGE_H} h ago) at $(TZ=America/Los_Angeles date)"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping duplicate UTC schedule outside the 6 AM / 3 PM Pacific windows."
+            echo "Location forecasts are ${AGE_H} h old; skipping."
           fi
       - uses: actions/setup-python@v6
         if: steps.schedule_gate.outputs.run == 'true'

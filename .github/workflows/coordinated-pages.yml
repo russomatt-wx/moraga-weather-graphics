@@ -92,6 +92,50 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'],'a') as output:
               output.write('stale='+('false' if fresh else 'true')+'\n')
           PY
+      - name: Watchdog - restart scheduled jobs GitHub skipped
+        # GitHub drops many scheduled runs (especially near the top of the hour). This job runs dozens of
+        # times a day, so each run checks the others and starts any that are overdue.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          now=datetime.now(timezone.utc)
+          H={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','User-Agent':'DiabloWeatherLab-watchdog'}
+          API='https://api.github.com/repos/'+os.environ['REPO']+'/actions/workflows/'
+          def get(u):
+              with urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=30) as r: return json.load(r)
+          def dispatch(wf):
+              req=urllib.request.Request(API+wf+'/dispatches',data=json.dumps({'ref':'main'}).encode(),headers={**H,'Content-Type':'application/json'},method='POST')
+              urllib.request.urlopen(req,timeout=30); print('::notice::Watchdog started overdue job',wf)
+          def recent_run(wf,hours):
+              runs=get(API+wf+'/runs?per_page=5').get('workflow_runs',[])
+              return any(now-datetime.fromisoformat(r['created_at'].replace('Z','+00:00'))<timedelta(hours=hours) for r in runs) , runs
+          # (workflow, hours allowed since its last run)
+          JOBS=[('gfs-pwat.yml',8),('marine_diagnostics_96h.yml',8),('mesoscale_dashboard.yml',8),('upper_air_forecast.yml',8),
+                ('update-extended-outlook.yml',8),('ensemble_spread.yml',8),('regional_lab_charts.yml',8),('rainfall_10day.yml',5),
+                ('update-pacific-synoptic.yml',5),('update-np-satellite.yml',3),('paddle_conditions.yml',3),('nowcast_test.yml',4),
+                ('public_daily_obs.yml',9),('town_verification.yml',15),('forecast_vs_nws.yml',27),('noaa_daily_obs.yml',27)]
+          for wf,hours in JOBS:
+              try:
+                  ok,runs=recent_run(wf,hours)
+                  if ok: continue
+                  if any(r['status'] in ('queued','in_progress','waiting') for r in runs): continue
+                  dispatch(wf)
+              except Exception as exc: print('watchdog',wf,type(exc).__name__,exc)
+          # Other locations' 10-day forecasts: off-hour scheduled runs succeed without doing any work, so
+          # judge by the published file's age instead (refreshed ~6 AM and ~3 PM Pacific).
+          try:
+              g=datetime.fromisoformat(json.loads(Path('lafayette_forecast_10day.json').read_text())['generated_utc'].replace('Z','+00:00'))
+              ok,runs=recent_run('additional-location-forecasts.yml',2)
+              if now-g>timedelta(hours=13) and not ok: dispatch('additional-location-forecasts.yml')
+              else: print('Other locations 10-day forecast age',now-g)
+          except Exception as exc: print('watchdog 10-day',type(exc).__name__,exc)
+          PY
       - name: Recover missed 10-day forecast schedule
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         continue-on-error: true
