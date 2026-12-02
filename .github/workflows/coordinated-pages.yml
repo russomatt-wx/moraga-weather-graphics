@@ -128,11 +128,11 @@ jobs:
                   dispatch(wf)
               except Exception as exc: print('watchdog',wf,type(exc).__name__,exc)
           # Other locations' 10-day forecasts: off-hour scheduled runs succeed without doing any work, so
-          # judge by the published file's age instead (refreshed ~6 AM and ~3 PM Pacific).
+          # judge by the published file's age instead (refreshed at least every 8 hours).
           try:
               g=datetime.fromisoformat(json.loads(Path('lafayette_forecast_10day.json').read_text())['generated_utc'].replace('Z','+00:00'))
               ok,runs=recent_run('additional-location-forecasts.yml',2)
-              if now-g>timedelta(hours=13) and not ok: dispatch('additional-location-forecasts.yml')
+              if now-g>timedelta(hours=8) and not ok: dispatch('additional-location-forecasts.yml')  # keeps the 6 AM edition fresh
               else: print('Other locations 10-day forecast age',now-g)
           except Exception as exc: print('watchdog 10-day',type(exc).__name__,exc)
           PY
