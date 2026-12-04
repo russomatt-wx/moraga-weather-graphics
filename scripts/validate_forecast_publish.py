@@ -22,7 +22,11 @@ require(len(dates)==10 and len(set(dates))==10,"Forecast must contain ten unique
 parsed=[datetime.strptime(d,"%Y-%m-%d").date() for d in dates]
 require(parsed==[today+timedelta(days=i) for i in range(10)],"Forecast dates must be ten consecutive days starting today")
 stamp=datetime.fromisoformat(f["generated_utc"].replace("Z","+00:00"))
-require(abs((now-stamp).total_seconds())<7200,"Forecast generation timestamp is not recent")
+# Up to 6 h: when one model times out, the job deliberately keeps the last complete forecast (a few hours
+# old) rather than publish a partial one; that kept forecast must not fail the whole publish.
+age=abs((now-stamp).total_seconds())
+require(age<6*3600,"Forecast generation timestamp is not recent")
+if age>=7200: print(f"::warning::Publishing the last complete forecast ({age/3600:.1f} h old); a model timed out this run")
 require(r.get("dates",[])[:10]==dates,"Rainfall and temperature forecast dates disagree")
 models=f.get("temperature_models",{})
 require(len(models)>=2,"Fewer than two temperature models available")
