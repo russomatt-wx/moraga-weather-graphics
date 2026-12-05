@@ -51,6 +51,8 @@ SOURCES = [
     ("GEM", "https://api.open-meteo.com/v1/forecast", "gem_seamless"),
     ("EPS mean", "https://ensemble-api.open-meteo.com/v1/ensemble", "ecmwf_ifs025_ensemble_mean"),
     ("GEFS mean", "https://ensemble-api.open-meteo.com/v1/ensemble", "ncep_gefs_ensemble_mean_seamless"),
+    # Google DeepMind WeatherNext 3 (AI ensemble mean, 16 days): rain and highs/lows join the blend.
+    ("WeatherNext", "https://ensemble-api.open-meteo.com/v1/ensemble", "google_weathernext3_ensemble_mean"),
 ]
 temperature_results = {}
 hourly_results = {}
@@ -58,6 +60,8 @@ def get(url, model):
     params = {**BASE, "models": model}
     if "ensemble" not in url:
         params.update(daily="precipitation_sum,temperature_2m_max,temperature_2m_min", hourly="precipitation,cloud_cover", temperature_unit="fahrenheit")
+    elif "weathernext" in model:
+        params.update(daily="precipitation_sum,temperature_2m_max,temperature_2m_min", temperature_unit="fahrenheit")
     q = urllib.parse.urlencode(params)
     payload = fetch_json(url + "?" + q, 40)
     daily = payload["daily"]
@@ -222,7 +226,7 @@ fig, ax = plt.subplots(figsize=(6.4, 8.4), dpi=200, facecolor="#071b2c")
 ax.set_facecolor("#071b2c")
 colors = {"ECMWF":"#19dcf6","GFS":"#ffbf2e","ICON":"#37d67a",
           "GEM":"#f472b6","EPS mean":"#5aa9ff",
-          "GEFS mean":"#a78bfa"}
+          "GEFS mean":"#a78bfa","WeatherNext":"#ff8a3d"}
 for name, vals in results.items():
     available=[v for v in vals if isinstance(v,(float,int))]
     if not available: continue

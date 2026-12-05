@@ -7,7 +7,7 @@
   'use strict';
   var HUBS = [['moraga', 'Moraga'], ['soma', 'San Francisco'], ['downtownoakland', 'Oakland'], ['northgate', 'Walnut Creek'],
     ['danville', 'Danville'], ['claytonvalley', 'Concord'], ['livermorewine', 'Livermore'], ['sacramento', 'Sacramento']];
-  var C = { GFS: '#5aa9ff', ECMWF: '#ffbf2e', HRRR: '#37d67a', NAM: '#ff7a59', ICON: '#a78bfa', GEM: '#f472b6', EPS: '#ffbf2e', GEFS: '#5aa9ff', 'EPS mean': '#ffd98a', 'GEFS mean': '#9cc9ff' };
+  var C = { WeatherNext: '#ff8a3d', GFS: '#5aa9ff', ECMWF: '#ffbf2e', HRRR: '#37d67a', NAM: '#ff7a59', ICON: '#a78bfa', GEM: '#f472b6', EPS: '#ffbf2e', GEFS: '#5aa9ff', 'EPS mean': '#ffd98a', 'GEFS mean': '#9cc9ff' };
   var TZ = 'America/Los_Angeles';
   var host = document.getElementById('regional-lab'); if (!host) return;
   var LOC = {}; (window.DWL_LOCATIONS || []).forEach(function (l) { LOC[l.id] = l; });
@@ -73,11 +73,12 @@
     var tip = plot.querySelector('.rl-tip'); tip.innerHTML = '<b>' + when + '</b>' + rows.join(''); tip.hidden = false;
   }
 
-  var MODELS = [['GFS', 'ncep_gfs_seamless'], ['ECMWF', 'ecmwf_ifs025'], ['HRRR', 'ncep_hrrr_conus'], ['NAM', 'ncep_nam_conus'], ['ICON', 'icon_seamless'], ['GEM', 'gem_seamless']];
+  var MODELS = [['GFS', 'ncep_gfs_seamless'], ['ECMWF', 'ecmwf_ifs025'], ['HRRR', 'ncep_hrrr_conus'], ['NAM', 'ncep_nam_conus'], ['ICON', 'icon_seamless'], ['GEM', 'gem_seamless'],
+    ['WeatherNext', 'google_weathernext3_ensemble_mean', 'https://ensemble-api.open-meteo.com/v1/ensemble']]; // Google DeepMind (AI ensemble mean)
   function tempGuidance(site) {
     return Promise.allSettled(MODELS.map(function (m) {
       var q = new URLSearchParams({ latitude: site.lat, longitude: site.lon, hourly: 'temperature_2m', models: m[1], temperature_unit: 'fahrenheit', timezone: TZ, forecast_days: '11' });
-      return fetch('https://api.open-meteo.com/v1/forecast?' + q).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { return { name: m[0], color: C[m[0]], t: j.hourly.time, v: j.hourly.temperature_2m }; });
+      return fetch((m[2] || 'https://api.open-meteo.com/v1/forecast') + '?' + q).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { return { name: m[0], color: C[m[0]], t: j.hourly.time, v: j.hourly.temperature_2m }; });
     })).then(function (res) { return res.filter(function (r) { return r.status === 'fulfilled'; }).map(function (r) { return r.value; }); });
   }
   var degF = function (v) { return Math.round(v) + '°'; };
