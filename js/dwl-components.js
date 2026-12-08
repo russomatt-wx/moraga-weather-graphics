@@ -432,11 +432,13 @@
     [/travel|drive|driving|motorists/i, 'car', 'Use caution driving'], [/air condition|shade|strenuous/i, 'home', 'Limit time outdoors'],
     [/indoors|shelter/i, 'home', 'Stay indoors']
   ];
-  function alertParts(p) {
+  // here: the alert zone this location is in (from its NWS forecast zone); otherwise the alert's own WHERE.
+  function alertParts(p, here) {
     var d = String(p.description || ''), sect = {};
     d.replace(/\* ?([A-Z][A-Z ]+?)\.\.\.([\s\S]*?)(?=\n\s*\n\* ?[A-Z]|\n\* ?[A-Z][A-Z ]+?\.\.\.|$)/g, function (m, k, v) { sect[k.trim()] = v.replace(/\s+/g, ' ').trim(); });
     var what = sect.WHAT || String(p.headline || '').replace(/ by NWS.*$/, ''), impacts = sect.IMPACTS || '';
     var where = (sect.WHERE || '').replace(/^(The|Portions of|Parts of)\s+/i, '').replace(/\.$/, '');
+    if (here) where = here;
     if (!where) where = String(p.areaDesc || '').split(';')[0];
     if (where.length > 28) where = where.split(/,| and /)[0].trim();
     var stats = [], m;
