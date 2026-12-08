@@ -1,215 +1,185 @@
 {
- "generated_utc": "2026-12-07T23:16:59.967980+00:00",
+ "generated_utc": "2026-12-08T07:18:17.346175+00:00",
  "status": "verified_daily_extremes",
  "town": "northberkeley",
  "station": "NOAA URMA",
  "verified_against": "noaa_urma",
  "model_scores": {
   "ecmwf": {
-   "verified_days": 67,
+   "verified_days": 68,
    "high_mae_f": 3.5,
    "low_mae_f": 2.38,
-   "high_bias_f": 3.07,
+   "high_bias_f": 3.08,
    "low_bias_f": -1.39
   },
   "eps": {
-   "verified_days": 7,
-   "high_mae_f": 0.93,
-   "low_mae_f": 1.27,
-   "high_bias_f": 0.64,
-   "low_bias_f": 0.36
+   "verified_days": 8,
+   "high_mae_f": 1.14,
+   "low_mae_f": 1.25,
+   "high_bias_f": 0.89,
+   "low_bias_f": 0.18
   },
   "gefs": {
-   "verified_days": 7,
-   "high_mae_f": 1.46,
-   "low_mae_f": 1.27,
-   "high_bias_f": 0.6,
-   "low_bias_f": 0.53
+   "verified_days": 8,
+   "high_mae_f": 1.7,
+   "low_mae_f": 1.23,
+   "high_bias_f": 0.95,
+   "low_bias_f": 0.57
   },
   "gem": {
-   "verified_days": 67,
-   "high_mae_f": 3.06,
-   "low_mae_f": 4.7,
-   "high_bias_f": 1.48,
-   "low_bias_f": -4.59
+   "verified_days": 68,
+   "high_mae_f": 3.02,
+   "low_mae_f": 4.76,
+   "high_bias_f": 1.45,
+   "low_bias_f": -4.65
   },
   "gfs": {
-   "verified_days": 67,
-   "high_mae_f": 2.82,
-   "low_mae_f": 2.2,
-   "high_bias_f": -0.86,
-   "low_bias_f": -1.32
+   "verified_days": 68,
+   "high_mae_f": 2.84,
+   "low_mae_f": 2.21,
+   "high_bias_f": -0.78,
+   "low_bias_f": -1.26
   },
   "icon": {
-   "verified_days": 67,
-   "high_mae_f": 2.07,
-   "low_mae_f": 2.81,
-   "high_bias_f": -0.1,
-   "low_bias_f": 1.48
+   "verified_days": 68,
+   "high_mae_f": 2.1,
+   "low_mae_f": 2.83,
+   "high_bias_f": -0.04,
+   "low_bias_f": 1.52
   },
   "weathernext": {
-   "verified_days": 1,
-   "high_mae_f": 0.5,
-   "low_mae_f": 1.6,
-   "high_bias_f": 0.5,
-   "low_bias_f": 1.6
+   "verified_days": 2,
+   "high_mae_f": 0.6,
+   "low_mae_f": 1.15,
+   "high_bias_f": 0.6,
+   "low_bias_f": 1.15
   }
  },
  "calibration": {
   "ecmwf": {
    "high": {
     "factor": 0.5,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 3.284,
-    "selected_holdout_mae_f": 2.519,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 3.286,
+    "selected_holdout_mae_f": 2.509,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
    },
    "low": {
     "factor": 0.75,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 2.473,
-    "selected_holdout_mae_f": 2.3,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 2.463,
+    "selected_holdout_mae_f": 2.277,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
+   }
+  },
+  "eps": {
+   "high": {
+    "factor": 1.0,
+    "holdout_days": 3,
+    "raw_holdout_mae_f": 1.367,
+    "selected_holdout_mae_f": 0.825,
+    "method": "walk_forward_prior_days_only",
+    "lead_specific": false,
+    "verified_days": 8
+   },
+   "low": {
+    "factor": 0,
+    "holdout_days": 3,
+    "raw_holdout_mae_f": 1.5,
+    "selected_holdout_mae_f": 1.5,
+    "method": "walk_forward_prior_days_only",
+    "lead_specific": false,
+    "verified_days": 8
+   }
+  },
+  "gefs": {
+   "high": {
+    "factor": 0,
+    "holdout_days": 3,
+    "raw_holdout_mae_f": 1.333,
+    "selected_holdout_mae_f": 1.333,
+    "method": "walk_forward_prior_days_only",
+    "lead_specific": false,
+    "verified_days": 8
+   },
+   "low": {
+    "factor": 1.0,
+    "holdout_days": 3,
+    "raw_holdout_mae_f": 1.233,
+    "selected_holdout_mae_f": 0.858,
+    "method": "walk_forward_prior_days_only",
+    "lead_specific": false,
+    "verified_days": 8
    }
   },
   "gem": {
    "high": {
     "factor": 0.5,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 2.921,
-    "selected_holdout_mae_f": 2.719,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 2.878,
+    "selected_holdout_mae_f": 2.691,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
    },
    "low": {
     "factor": 1.0,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 4.818,
-    "selected_holdout_mae_f": 2.65,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 4.871,
+    "selected_holdout_mae_f": 2.665,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
    }
   },
   "gfs": {
    "high": {
     "factor": 0,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 2.86,
-    "selected_holdout_mae_f": 2.86,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 2.883,
+    "selected_holdout_mae_f": 2.883,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
    },
    "low": {
     "factor": 0.5,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 2.298,
-    "selected_holdout_mae_f": 2.098,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 2.308,
+    "selected_holdout_mae_f": 2.122,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
    }
   },
   "icon": {
    "high": {
     "factor": 0,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 2.076,
-    "selected_holdout_mae_f": 2.076,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 2.11,
+    "selected_holdout_mae_f": 2.11,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
    },
    "low": {
     "factor": 1.0,
-    "holdout_days": 62,
-    "raw_holdout_mae_f": 2.839,
-    "selected_holdout_mae_f": 2.553,
+    "holdout_days": 63,
+    "raw_holdout_mae_f": 2.862,
+    "selected_holdout_mae_f": 2.557,
     "method": "walk_forward_prior_days_only",
     "lead_specific": false,
-    "verified_days": 67
+    "verified_days": 68
    }
   }
  },
  "method": "Earliest archived day-ahead model forecast per target local date (from the published town feed); observed daily high/low from the town's point in NOAA's URMA 2.5 km analysis (hourly, 22+ hours of the Pacific day; public domain)",
  "note": "Each town is verified against its own station; Moraga corrections are never transferred.",
  "matches": [
-  {
-   "model": "gem",
-   "valid_local_date": "2026-11-10",
-   "issued_utc": "previous_runs_day1",
-   "observed_high_f": 71.8,
-   "observed_low_f": 56.7,
-   "high_error_f": 3.2,
-   "low_error_f": -6.7,
-   "observation_count": 24
-  },
-  {
-   "model": "gfs",
-   "valid_local_date": "2026-11-10",
-   "issued_utc": "previous_runs_day1",
-   "observed_high_f": 71.8,
-   "observed_low_f": 56.7,
-   "high_error_f": -2.8,
-   "low_error_f": -3.2,
-   "observation_count": 24
-  },
-  {
-   "model": "icon",
-   "valid_local_date": "2026-11-10",
-   "issued_utc": "previous_runs_day1",
-   "observed_high_f": 71.8,
-   "observed_low_f": 56.7,
-   "high_error_f": -2.2,
-   "low_error_f": -0.1,
-   "observation_count": 24
-  },
-  {
-   "model": "ecmwf",
-   "valid_local_date": "2026-11-11",
-   "issued_utc": "previous_runs_day1",
-   "observed_high_f": 72.9,
-   "observed_low_f": 56.2,
-   "high_error_f": -2.4,
-   "low_error_f": -2.9,
-   "observation_count": 24
-  },
-  {
-   "model": "gem",
-   "valid_local_date": "2026-11-11",
-   "issued_utc": "previous_runs_day1",
-   "observed_high_f": 72.9,
-   "observed_low_f": 56.2,
-   "high_error_f": 1.0,
-   "low_error_f": -11.2,
-   "observation_count": 24
-  },
-  {
-   "model": "gfs",
-   "valid_local_date": "2026-11-11",
-   "issued_utc": "previous_runs_day1",
-   "observed_high_f": 72.9,
-   "observed_low_f": 56.2,
-   "high_error_f": -5.9,
-   "low_error_f": -6.5,
-   "observation_count": 24
-  },
-  {
-   "model": "icon",
-   "valid_local_date": "2026-11-11",
-   "issued_utc": "previous_runs_day1",
-   "observed_high_f": 72.9,
-   "observed_low_f": 56.2,
-   "high_error_f": -2.3,
-   "low_error_f": -3.2,
-   "observation_count": 24
-  },
   {
    "model": "ecmwf",
    "valid_local_date": "2026-11-12",
@@ -1038,6 +1008,76 @@
    "observed_low_f": 42.3,
    "high_error_f": 0.5,
    "low_error_f": 1.6,
+   "observation_count": 24
+  },
+  {
+   "model": "ecmwf",
+   "valid_local_date": "2026-12-06",
+   "issued_utc": "2026-12-05T13:28:34.574188+00:00",
+   "observed_high_f": 50.2,
+   "observed_low_f": 43.1,
+   "high_error_f": 3.4,
+   "low_error_f": -1.9,
+   "observation_count": 24
+  },
+  {
+   "model": "eps",
+   "valid_local_date": "2026-12-06",
+   "issued_utc": "2026-12-05T13:28:34.574188+00:00",
+   "observed_high_f": 50.2,
+   "observed_low_f": 43.1,
+   "high_error_f": 2.6,
+   "low_error_f": -1.1,
+   "observation_count": 24
+  },
+  {
+   "model": "gefs",
+   "valid_local_date": "2026-12-06",
+   "issued_utc": "2026-12-05T13:28:34.574188+00:00",
+   "observed_high_f": 50.2,
+   "observed_low_f": 43.1,
+   "high_error_f": 3.4,
+   "low_error_f": 0.9,
+   "observation_count": 24
+  },
+  {
+   "model": "gem",
+   "valid_local_date": "2026-12-06",
+   "issued_utc": "2026-12-05T13:28:34.574188+00:00",
+   "observed_high_f": 50.2,
+   "observed_low_f": 43.1,
+   "high_error_f": -0.2,
+   "low_error_f": -8.2,
+   "observation_count": 24
+  },
+  {
+   "model": "gfs",
+   "valid_local_date": "2026-12-06",
+   "issued_utc": "2026-12-05T13:28:34.574188+00:00",
+   "observed_high_f": 50.2,
+   "observed_low_f": 43.1,
+   "high_error_f": 4.3,
+   "low_error_f": 2.9,
+   "observation_count": 24
+  },
+  {
+   "model": "icon",
+   "valid_local_date": "2026-12-06",
+   "issued_utc": "2026-12-05T13:28:34.574188+00:00",
+   "observed_high_f": 50.2,
+   "observed_low_f": 43.1,
+   "high_error_f": 4.2,
+   "low_error_f": 4.3,
+   "observation_count": 24
+  },
+  {
+   "model": "weathernext",
+   "valid_local_date": "2026-12-06",
+   "issued_utc": "2026-12-05T13:28:34.574188+00:00",
+   "observed_high_f": 50.2,
+   "observed_low_f": 43.1,
+   "high_error_f": 0.7,
+   "low_error_f": 0.7,
    "observation_count": 24
   }
  ]
