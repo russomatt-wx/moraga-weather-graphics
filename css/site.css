@@ -2557,3 +2557,14 @@ html[data-theme="light"] .rl-stat { background: #f3f8fc; border-color: rgba(30, 
 /* Current temperature: plain white (the card border/fill keep their temperature tint) */
 #public-shell .dwl-now-temp, #public-shell .dwl-now-temp .dwl-cc-deg { background-image: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; -webkit-text-fill-color: #fff !important; color: #fff !important; }
 html[data-theme="light"] #public-shell .dwl-now-temp, html[data-theme="light"] #public-shell .dwl-now-temp .dwl-cc-deg { -webkit-text-fill-color: #0d2236 !important; color: #0d2236 !important; filter: none !important; }
+
+/* 10-day: conditions in all caps; rain chance + amount in cyan at the conditions' size */
+body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-cond { text-transform: uppercase !important; letter-spacing: .03em !important; }
+body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain,
+body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span,
+body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain .dwl-day-amount { font-size: var(--cond-fs, 17px) !important; color: #5cc8f5 !important; font-weight: 600 !important; }
+@media (min-width: 700px) { body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain, body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span { font-size: 20px !important; } }
+html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain,
+html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span { color: #0a7fb8 !important; }
+body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span:first-of-type { color: #5cc8f5 !important; }
+html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span:first-of-type { color: #0a7fb8 !important; }
