@@ -2553,3 +2553,7 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day > .dwl-day-when strong { font
 .rl-totals i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .rl-totals b { color: var(--text, #e8f4ff); font-weight: 700; }
 html[data-theme="light"] .rl-stat { background: #f3f8fc; border-color: rgba(30, 70, 110, .18); }
+
+/* Current temperature: plain white (the card border/fill keep their temperature tint) */
+#public-shell .dwl-now-temp, #public-shell .dwl-now-temp .dwl-cc-deg { background-image: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; -webkit-text-fill-color: #fff !important; color: #fff !important; }
+html[data-theme="light"] #public-shell .dwl-now-temp, html[data-theme="light"] #public-shell .dwl-now-temp .dwl-cc-deg { -webkit-text-fill-color: #0d2236 !important; color: #0d2236 !important; filter: none !important; }
