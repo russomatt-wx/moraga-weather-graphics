@@ -111,6 +111,8 @@
         (o.amount ? '<span class="dwl-day-amount">' + esc(o.amount) + '</span>' : '') + '</div>'
       : '';
     var dataT = (Number.isFinite(o.high) ? ' data-hi="' + o.high + '"' : '') + (Number.isFinite(o.low) ? ' data-lo="' + o.low + '"' : '');
+    // Our own (pre-NWS-blend) high/low, read by the nightly archive so blend weights are learned honestly.
+    dataT += (Number.isFinite(o.rawHigh) ? ' data-raw-hi="' + o.rawHigh + '"' : '') + (Number.isFinite(o.rawLow) ? ' data-raw-lo="' + o.rawLow + '"' : '');
     return '<' + tag + ' class="dwl-day' + (o.cls ? ' ' + o.cls : '') + (o.today ? ' is-today' : '') + '" style="--hi:' + hi + ';--lo:' + lo + '"' + dataT + '>' +
       '<div class="dwl-day-when">' + (o.today ? '<span class="dwl-pill">Today</span>' : '') +
         '<strong>' + esc(o.day) + '</strong><span>' + esc(o.date) + '</span></div>' +

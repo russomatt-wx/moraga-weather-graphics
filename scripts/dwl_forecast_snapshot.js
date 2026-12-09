@@ -31,10 +31,12 @@ const pt = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Ange
       const row = await page.evaluate(() => {
         const r = document.querySelectorAll('#public-days .dwl-day')[1];
         const n = (s) => { const m = String(s || '').match(/-?\d+/); return m ? +m[0] : null; };
-        return { hi: n(r.querySelector('.dwl-day-hi')?.textContent), lo: n(r.querySelector('.dwl-day-lo')?.textContent), label: r.querySelector('.dwl-day-when span:last-child')?.textContent };
+        const raw = (k) => { const v = parseFloat(r.dataset[k]); return Number.isFinite(v) ? Math.round(v) : null; };
+        return { hi: n(r.querySelector('.dwl-day-hi')?.textContent), lo: n(r.querySelector('.dwl-day-lo')?.textContent), rawHi: raw('rawHi'), rawLo: raw('rawLo'), label: r.querySelector('.dwl-day-when span:last-child')?.textContent };
       });
       if (row.hi !== null && row.lo !== null) {
-        (arch[l.id] = arch[l.id] || {})[tomorrow] = { high_f: row.hi, low_f: row.lo, issued };
+        // high_f/low_f = what the app shows (after the NWS blend); raw_* = our own models before it.
+        (arch[l.id] = arch[l.id] || {})[tomorrow] = { high_f: row.hi, low_f: row.lo, raw_high_f: row.rawHi ?? row.hi, raw_low_f: row.rawLo ?? row.lo, issued };
         ok++;
       } else console.log(l.id, 'no values', JSON.stringify(row));
     } catch (e) {
