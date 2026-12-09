@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}</script>
 <title>Diablo Weather Lab | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Weather Lab"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=27"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=27">
 <meta name="description" content="Diablo Weather Lab — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261209c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261209d">
 
 
 
@@ -375,6 +375,7 @@
    
    const fx=i===0?todayHL(d):null,high=fx?.fixed?fx.hi:d.temperature_2m_max[i],low=fx?.fixed?fx.lo:d.temperature_2m_min[i];
    const rawHi=d._rawMax?.[i],rawLo=d._rawMin?.[i];
+   const nightLow=i>0&&dayFix&&dayFix.city===city?dayFix.lows?.[d.time[i]]:undefined;
    
    const date=new Date(d.time[i]+'T12:00:00');
    const day=date.toLocaleDateString('en-US',{weekday:'short'});
@@ -403,7 +404,7 @@
    // Days the 36-hour data covers (tomorrow): same sky as those cards. Today is handled by applyRestOfToday.
    let skyIcon=null;
    if(i===1&&!wet){const hs=lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly,sk=DWL.daySkyFromHourly(hs,d.time[i]);if(sk){condition=sk.text;skyIcon=sk.code;}}
-   host.insertAdjacentHTML('beforeend',DWL.dayCard(DWL.applyRestOfToday({tag:'div',today:i===0,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low,highText:fmt(high),lowText:fmt(low),iconCode:skyIcon??conditionIcon,condition,
+   host.insertAdjacentHTML('beforeend',DWL.dayCard(DWL.applyRestOfToday({tag:'div',today:i===0,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
     pop:Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'',amount:Number.isFinite(total)?(total<0.005&&!wet?'0.00″':total<0.05?'<0.05″':rain(total)):''},forecastFeed?.hourly_conditions,d.time[i],hourly)));
   }
   DWL.markHolidays(host);
@@ -485,8 +486,25 @@
  function computeDayFix(chosen){
   if(!lastObs||lastObs.city!==chosen||Date.now()-lastObs.at>75*60000)return null;
   if(!lastDaily||lastDaily.city!==chosen||!lastDaily.d?.time||!lastHourly||lastHourly.city!==chosen)return null;
-  const now=ptParts();if(now.hour<7)return null; // before 7 AM the morning reading says little about the afternoon
+  const now=ptParts();
   const d=lastDaily.d,k=d.time.indexOf(now.date);if(k!==0)return null;
+  // Overnight (5 PM - 7 AM): on clear, calm nights valleys cool well past the models, and that gap holds
+  // until sunrise. Carry it through the night into the coming morning's low (same rule as the 36-hour cards).
+  const lows={};
+  if(now.hour>=17||now.hour<7){
+   const h0=lastHourly.hourly,T0=fitToDaily(h0,true),st=now.date+'T'+String(now.hour).padStart(2,'0'),j0=h0.time.findIndex(t=>t.slice(0,13)===st);
+   if(j0>=0&&Number.isFinite(T0[j0])){
+    const g=Math.max(-10,Math.min(10,lastObs.temp-T0[j0]));
+    if(Math.abs(g)>=1.5){const mins={};
+     for(let j=j0;j<h0.time.length&&j<j0+18;j++){const hr=+h0.time[j].slice(11,13),dt=h0.time[j].slice(0,10);if(dt!==now.date&&hr>=9)break;if(!Number.isFinite(T0[j]))continue;
+      const v=Math.min(T0[j]+g,j===j0?lastObs.temp:1e9);mins[dt]=Math.min(mins[dt]??1e9,v);}
+     for(const [dt,v] of Object.entries(mins)){const ix=d.time.indexOf(dt),base=ix>=0?d.temperature_2m_min[ix]:NaN;
+      // the morning low can't be above what the night has already reached
+      if(Number.isFinite(base)&&Math.abs(v-base)>=1&&(dt!==now.date||now.hour<7))lows[dt]=Math.min(v,dt===now.date&&Number.isFinite(lastObs.low)&&lastObs.date===now.date?lastObs.low:1e9);}
+    }
+   }
+  }
+  if(now.hour<7)return Object.keys(lows).length?{city:chosen,date:now.date,high:d.temperature_2m_max[0],low:lows[now.date]??d.temperature_2m_min[0],gap:0,lows}:null; // before 7 AM the morning reading says little about the afternoon
   const fHi=d.temperature_2m_max[0],fLo=d.temperature_2m_min[0];if(!Number.isFinite(fHi))return null;
   const h=lastHourly.hourly,T=fitToDaily(h,true),stamp=now.date+'T'+String(now.hour).padStart(2,'0');
   const i0=h.time.findIndex(t=>t.slice(0,13)===stamp);if(i0<0||!Number.isFinite(T[i0]))return null;
@@ -502,8 +520,8 @@
   const seenHi=lastObs.date===now.date&&Number.isFinite(lastObs.high)?lastObs.high:lastObs.temp;
   let high=Math.max(seenHi,lastObs.temp,peak>-1e8?peak:fHi);
   let low=fLo;if(lastObs.date===now.date&&Number.isFinite(lastObs.low)&&Number.isFinite(fLo))low=Math.min(fLo,lastObs.low);
-  if(Math.round(high)===Math.round(fHi)&&Math.round(low)===Math.round(fLo))return null;
-  return {city:chosen,date:now.date,high,low,gap,forecastHigh:fHi};
+  if(Math.round(high)===Math.round(fHi)&&Math.round(low)===Math.round(fLo)&&!Object.keys(lows).length)return null;
+  return {city:chosen,date:now.date,high,low,gap,forecastHigh:fHi,lows};
  }
  // Today's high/low as shown everywhere (corrected when a same-day correction applies).
  const todayHL=(d,chosen=city)=>{const f=dayFix&&dayFix.city===chosen&&d?.time?.[0]===dayFix.date?dayFix:null;
@@ -512,7 +530,7 @@
   if(chosen!==city)return;
   const wasBusy=applyDayFix.busy;applyDayFix.busy=true;try{
 
-  const next=computeDayFix(chosen),key=x=>x?Math.round(x.high)+'/'+Math.round(x.low):'';
+  const next=computeDayFix(chosen),key=x=>x?Math.round(x.high)+'/'+Math.round(x.low)+'/'+JSON.stringify(Object.fromEntries(Object.entries(x.lows||{}).map(([k,v])=>[k,Math.round(v)]))):'';
   const changed=key(next)!==key(dayFix&&dayFix.city===chosen?dayFix:null);
   dayFix=next;
   if(!changed||!lastDaily||lastDaily.city!==chosen)return;
@@ -602,8 +620,23 @@
   const offset=obsOk?Math.max(-10,Math.min(10,lastObs.temp-T[start])):0;
   // Today's cards never go above/below today's displayed high/low (the nudge can otherwise overshoot it).
   const tHL=lastDaily&&lastDaily.city===city?todayHL(lastDaily.d):null,tDate=lastDaily?.d?.time?.[0];
-  const tempAt=i=>{const v=T[i];if(!Number.isFinite(v))return v;let x=v+offset*Math.max(0,1-(i-start)/6);
-   if(tHL&&hourly.time[i].slice(0,10)===tDate){if(Number.isFinite(tHL.hi))x=Math.min(x,tHL.hi);if(Number.isFinite(tHL.lo))x=Math.max(x,tHL.lo);}return x;};
+  // Daytime: the gap to the station fades over 6 hours. Evening/night: clear, calm valleys keep running
+  // colder (or cloudy nights warmer) than the models until sunrise, so hold the gap until ~7 AM, then fade
+  // it out over 4 hours (otherwise the cards 'warm up' overnight back toward a too-warm model).
+  const sh=+String(hourly.time[start]||'').slice(11,13),night=sh>=17||sh<7;
+  const toDawn=night?((7-sh+24)%24||24):0;
+  const fade=i=>{const a=i-start;return night?(a<=toDawn?1:Math.max(0,1-(a-toDawn)/4)):Math.max(0,1-a/6);};
+  const lowsFix=dayFix&&dayFix.city===city?dayFix.lows||{}:{};
+  // Night: same numbers as tomorrow's corrected low (computeDayFix): the uncorrected curve plus the held gap,
+  // never rising before dawn.
+  const T0=night&&obsOk?fitToDaily(hourly,true):null,g0=T0&&Number.isFinite(T0[start])?Math.max(-10,Math.min(10,lastObs.temp-T0[start])):null;
+  const nightVals={};
+  if(g0!==null&&Math.abs(g0)>=1.5){let run=Infinity;for(let i=start;i<=start+toDawn&&i<hourly.time.length;i++){if(!Number.isFinite(T0[i]))continue;run=Math.min(run,T0[i]+g0);nightVals[i]=run;}}
+  const tempAt=i=>{const v=T[i];if(!Number.isFinite(v))return v;
+   if(nightVals[i]!==undefined)return nightVals[i];
+   let x=g0!==null&&Math.abs(g0)>=1.5&&i>start+toDawn?v+g0*fade(i):v+offset*fade(i);
+   if(tHL&&hourly.time[i].slice(0,10)===tDate){if(Number.isFinite(tHL.hi))x=Math.min(x,tHL.hi);if(Number.isFinite(tHL.lo))x=Math.max(x,tHL.lo);}
+   const nl=lowsFix[hourly.time[i].slice(0,10)];if(Number.isFinite(nl))x=Math.max(x,nl);return x;};
   const skyOk=lastSky&&lastSky.city===city&&Date.now()-lastSky.at<90*60000;
   const cards=[];
   for(let i=start;i<Math.min(hourly.time.length,start+36);i+=2){
