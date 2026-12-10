@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}</script>
 <title>Diablo Weather Lab | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Weather Lab"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=27"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=27">
 <meta name="description" content="Diablo Weather Lab — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261209d">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261210a">
 
 
 
@@ -494,8 +494,10 @@
   if(now.hour>=17||now.hour<7){
    const h0=lastHourly.hourly,T0=fitToDaily(h0,true),st=now.date+'T'+String(now.hour).padStart(2,'0'),j0=h0.time.findIndex(t=>t.slice(0,13)===st);
    if(j0>=0&&Number.isFinite(T0[j0])){
-    const g=Math.max(-10,Math.min(10,lastObs.temp-T0[j0]));
-    if(Math.abs(g)>=1.5){const mins={};
+    // Held at 75% and capped at 5 F: a station can stop cooling partway through the night (Dec 9: Lafayette
+    // ran 7 F below the models at 9 PM but bottomed out at 35 F, not the 29 F a full hold gave).
+    const g0=lastObs.temp-T0[j0],g=Math.abs(g0)>=1.5?Math.max(-5,Math.min(5,g0))*.75:0;
+    if(g!==0){const mins={};
      for(let j=j0;j<h0.time.length&&j<j0+18;j++){const hr=+h0.time[j].slice(11,13),dt=h0.time[j].slice(0,10);if(dt!==now.date&&hr>=9)break;if(!Number.isFinite(T0[j]))continue;
       const v=Math.min(T0[j]+g,j===j0?lastObs.temp:1e9);mins[dt]=Math.min(mins[dt]??1e9,v);}
      for(const [dt,v] of Object.entries(mins)){const ix=d.time.indexOf(dt),base=ix>=0?d.temperature_2m_min[ix]:NaN;
@@ -551,15 +553,24 @@
  function fitToDaily(hourly,raw=false){
   const out=[...hourly.temperature_2m];
   if(!lastDaily||lastDaily.city!==city||!lastDaily.d?.time)return out;
-  const d=lastDaily.d,byDate={},fix=raw?null:todayHL(d);
+  const d=lastDaily.d,byDate={},fix=raw?null:todayHL(d),tf={};
   hourly.time.forEach((t,i)=>{if(Number.isFinite(out[i]))(byDate[t.slice(0,10)]=byDate[t.slice(0,10)]||[]).push(i);});
   Object.entries(byDate).forEach(([date,idx])=>{
    const k=d.time.indexOf(date),hi=k===0&&fix?.fixed?fix.hi:d.temperature_2m_max?.[k],lo=k===0&&fix?.fixed?fix.lo:d.temperature_2m_min?.[k];
    if(k<0||!Number.isFinite(hi)||!Number.isFinite(lo)||hi<lo||idx.length<18)return; // need (nearly) the whole day
    const v=idx.map(i=>out[i]),H=Math.max(...v),L=Math.min(...v);
-   idx.forEach(i=>{out[i]=H-L>=2?lo+(out[i]-L)*(hi-lo)/(H-L):out[i]+((hi+lo)-(H+L))/2;});
+   tf[date]=H-L>=2?[(hi-lo)/(H-L),lo-L*(hi-lo)/(H-L)]:[1,((hi+lo)-(H+L))/2]; // y = a*x + b for this day
   });
-  return out;
+  // Each day gets its own fit; blend neighbouring days' fits over the 6 hours either side of midnight so the
+  // curve is continuous (a separate fit per day made the hourly temperatures jump at midnight).
+  const nextD=dt=>{const x=new Date(dt+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10);};
+  const prevD=dt=>{const x=new Date(dt+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-1);return x.toISOString().slice(0,10);};
+  const res=[...out];
+  hourly.time.forEach((t,i)=>{const x=out[i],dt=t.slice(0,10),own=tf[dt];if(!Number.isFinite(x)||!own)return;
+   const h=+t.slice(11,13)+ +t.slice(14,16)/60;let nb=null,w=0;
+   if(h<6&&tf[prevD(dt)]){nb=tf[prevD(dt)];w=(6-h)/12;}else if(h>=18&&tf[nextD(dt)]){nb=tf[nextD(dt)];w=(h-18)/12;}
+   const a=nb?own[0]*(1-w)+nb[0]*w:own[0],b=nb?own[1]*(1-w)+nb[1]*w:own[1];res[i]=a*x+b;});
+  return res;
  }
  // ---------- What to Wear: everyday clothing advice from this location's own hourly forecast ----------
  // Thresholds (°F, %, in, mph) - tune here.
@@ -629,12 +640,13 @@
   const lowsFix=dayFix&&dayFix.city===city?dayFix.lows||{}:{};
   // Night: same numbers as tomorrow's corrected low (computeDayFix): the uncorrected curve plus the held gap,
   // never rising before dawn.
-  const T0=night&&obsOk?fitToDaily(hourly,true):null,g0=T0&&Number.isFinite(T0[start])?Math.max(-10,Math.min(10,lastObs.temp-T0[start])):null;
+  const T0=night&&obsOk?fitToDaily(hourly,true):null,gRaw=T0&&Number.isFinite(T0[start])?lastObs.temp-T0[start]:null,g0=gRaw===null?null:Math.abs(gRaw)>=1.5?Math.max(-5,Math.min(5,gRaw))*.75:0;
   const nightVals={};
-  if(g0!==null&&Math.abs(g0)>=1.5){let run=Infinity;for(let i=start;i<=start+toDawn&&i<hourly.time.length;i++){if(!Number.isFinite(T0[i]))continue;run=Math.min(run,T0[i]+g0);nightVals[i]=run;}}
+  // First card stays the real reading; later hours use the (75%, capped) held gap.
+  if(g0){let run=Infinity;for(let i=start;i<=start+toDawn&&i<hourly.time.length;i++){if(!Number.isFinite(T0[i]))continue;run=Math.min(run,i===start?lastObs.temp:T0[i]+g0);nightVals[i]=run;}}
   const tempAt=i=>{const v=T[i];if(!Number.isFinite(v))return v;
    if(nightVals[i]!==undefined)return nightVals[i];
-   let x=g0!==null&&Math.abs(g0)>=1.5&&i>start+toDawn?v+g0*fade(i):v+offset*fade(i);
+   let x=g0&&i>start+toDawn?v+g0*fade(i):v+offset*fade(i);
    if(tHL&&hourly.time[i].slice(0,10)===tDate){if(Number.isFinite(tHL.hi))x=Math.min(x,tHL.hi);if(Number.isFinite(tHL.lo))x=Math.max(x,tHL.lo);}
    const nl=lowsFix[hourly.time[i].slice(0,10)];if(Number.isFinite(nl))x=Math.max(x,nl);return x;};
   const skyOk=lastSky&&lastSky.city===city&&Date.now()-lastSky.at<90*60000;
