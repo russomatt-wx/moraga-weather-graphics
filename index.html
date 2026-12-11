@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}</script>
 <title>Diablo Weather Lab | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Weather Lab"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=27"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=27">
 <meta name="description" content="Diablo Weather Lab — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261210a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261211a">
 
 
 
@@ -483,6 +483,9 @@
  // the corrected afternoon peak. Only today changes; tomorrow onward is untouched.
  let dayFix=null;
  const ptParts=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k)?.value;return {date:g('year')+'-'+g('month')+'-'+g('day'),hour:+g('hour'),min:+g('minute')};};
+ // Near saturation (evening temperature within 2.5 F of the dew point) fog or dew forms and stops the cooling:
+ // the night's low stays within ~2 F of the dew point. Dec 8-9 check: cut overnight-low misses from ~3.0 to ~0.8 F.
+ const nightFloor=()=>lastObs&&Number.isFinite(lastObs.dew)&&Number.isFinite(lastObs.temp)&&lastObs.temp-lastObs.dew<=2.5?lastObs.dew-2:-Infinity;
  function computeDayFix(chosen){
   if(!lastObs||lastObs.city!==chosen||Date.now()-lastObs.at>75*60000)return null;
   if(!lastDaily||lastDaily.city!==chosen||!lastDaily.d?.time||!lastHourly||lastHourly.city!==chosen)return null;
@@ -499,7 +502,7 @@
     const g0=lastObs.temp-T0[j0],g=Math.abs(g0)>=1.5?Math.max(-5,Math.min(5,g0))*.75:0;
     if(g!==0){const mins={};
      for(let j=j0;j<h0.time.length&&j<j0+18;j++){const hr=+h0.time[j].slice(11,13),dt=h0.time[j].slice(0,10);if(dt!==now.date&&hr>=9)break;if(!Number.isFinite(T0[j]))continue;
-      const v=Math.min(T0[j]+g,j===j0?lastObs.temp:1e9);mins[dt]=Math.min(mins[dt]??1e9,v);}
+      const v=Math.min(Math.max(T0[j]+g,nightFloor()),j===j0?lastObs.temp:1e9);mins[dt]=Math.min(mins[dt]??1e9,v);}
      for(const [dt,v] of Object.entries(mins)){const ix=d.time.indexOf(dt),base=ix>=0?d.temperature_2m_min[ix]:NaN;
       // the morning low can't be above what the night has already reached
       if(Number.isFinite(base)&&Math.abs(v-base)>=1&&(dt!==now.date||now.hour<7))lows[dt]=Math.min(v,dt===now.date&&Number.isFinite(lastObs.low)&&lastObs.date===now.date?lastObs.low:1e9);}
@@ -643,7 +646,7 @@
   const T0=night&&obsOk?fitToDaily(hourly,true):null,gRaw=T0&&Number.isFinite(T0[start])?lastObs.temp-T0[start]:null,g0=gRaw===null?null:Math.abs(gRaw)>=1.5?Math.max(-5,Math.min(5,gRaw))*.75:0;
   const nightVals={};
   // First card stays the real reading; later hours use the (75%, capped) held gap.
-  if(g0){let run=Infinity;for(let i=start;i<=start+toDawn&&i<hourly.time.length;i++){if(!Number.isFinite(T0[i]))continue;run=Math.min(run,i===start?lastObs.temp:T0[i]+g0);nightVals[i]=run;}}
+  if(g0){let run=Infinity;for(let i=start;i<=start+toDawn&&i<hourly.time.length;i++){if(!Number.isFinite(T0[i]))continue;run=Math.min(run,i===start?lastObs.temp:Math.max(T0[i]+g0,nightFloor()));nightVals[i]=run;}}
   const tempAt=i=>{const v=T[i];if(!Number.isFinite(v))return v;
    if(nightVals[i]!==undefined)return nightVals[i];
    let x=g0&&i>start+toDawn?v+g0*fade(i):v+offset*fade(i);
@@ -781,7 +784,7 @@
    // or a station outside the intended neighborhood microclimate.
    if(Number.isFinite(modelTemp)&&Math.abs(ob.temperature_f-modelTemp)>12)throw Error('Nearby station differs excessively from regional guidance');
    if(chosen==='Greenbrook'&&Number.isFinite(ob.station_distance_mi)&&ob.station_distance_mi>3)throw Error('Station too far from Greenbrook');
-   lastObs={temp:ob.temperature_f,at:stamp,city:chosen,high:Number(ob.daily_high_f),low:Number(ob.daily_low_f),date:ob.daily_date||null,sky:ob.sky?.text||''};
+   lastObs={temp:ob.temperature_f,at:stamp,city:chosen,high:Number(ob.daily_high_f),low:Number(ob.daily_low_f),date:ob.daily_date||null,sky:ob.sky?.text||'',dew:Number(ob.dew_point_f)};
    applyDayFix(chosen);
    showObservedToday(chosen,ob);
    // Sky from the station's measured sunlight / The Weather Company (worker), preferred over airport reports.
