@@ -1,0 +1,36 @@
+name: Model predictor archive (fog research)
+
+# Saves what the models predicted the evening before (morning low cloud, humidity, wind, midday sun)
+# for every location, so next-day highs can learn when fog or an inversion beats the forecast.
+on:
+  schedule:
+    - cron: '37 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: model-predictors
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Archive model predictors
+        run: python scripts/model_predictors.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add verification/model_predictors.json
+          git diff --staged --quiet && exit 0
+          git commit -m "Archive model predictors [skip ci]"
+          for i in 1 2 3 4; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep $((i * 5)); done
+          exit 1
