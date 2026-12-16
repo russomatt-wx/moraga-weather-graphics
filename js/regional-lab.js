@@ -26,7 +26,7 @@
 
   /* ---------- One chart style for every line chart ---------- */
   function lineChart(spec) {
-    var W = 560, H = spec.h || 330, L = 44, R = 12, T = spec.top ? 26 : 12, B = 28;
+    var W = 560, H = spec.h || 330, L = 54, R = 12, T = spec.top ? 32 : 14, B = 36;
     var start = spec.daily ? Math.floor(nowLocal() / 86400e3) * 86400e3 : nowLocal() - 3600e3, end = start + (spec.days || 10) * 86400e3;
     var vis = function (n) { return !state.hidden[spec.key + ':' + n]; };
     var vals = [];
@@ -37,8 +37,10 @@
     var step = spec.step || 5, lo = Math.max(spec.min !== undefined ? spec.min : -1e9, Math.floor((Math.min.apply(null, vals) - step / 2) / step) * step), hi = Math.min(spec.max !== undefined ? spec.max : 1e9, Math.ceil((Math.max.apply(null, vals) + step / 2) / step) * step);
     var x = function (m) { return L + (W - L - R) * (m - start) / (end - start); }, y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
     var g = '';
-    for (var v = lo; v <= hi + 1e-9; v += step) g += '<line class="rl-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text class="rl-ax" x="' + (L - 6) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + spec.fmt(v) + '</text>';
-    for (var d = Math.ceil(start / 86400e3) * 86400e3; d <= end; d += 86400e3) g += '<line class="rl-day" x1="' + x(d).toFixed(1) + '" x2="' + x(d).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"/>' + (x(d + 86400e3) <= W - R + 1 ? '<text class="rl-ax" x="' + (x(d) + (x(d + 86400e3) - x(d)) / 2).toFixed(1) + '" y="' + (H - 9) + '" text-anchor="middle">' + dayLbl(d) + '</text>' : '');
+    var every = Math.round((hi - lo) / step) + 1 > 9 ? 2 : 1, li = 0;
+    for (var v = lo; v <= hi + 1e-9; v += step, li++) g += '<line class="rl-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>' + (li % every ? '' : '<text class="rl-ax" x="' + (L - 6) + '" y="' + (y(v) + 5.5).toFixed(1) + '" text-anchor="end">' + spec.fmt(v) + '</text>');
+    var dSkip = (W - L - R) * 86400e3 / (end - start) < 42 ? 2 : 1, di = 0;
+    for (var d = Math.ceil(start / 86400e3) * 86400e3; d <= end; d += 86400e3, di++) g += '<line class="rl-day" x1="' + x(d).toFixed(1) + '" x2="' + x(d).toFixed(1) + '" y1="' + T + '" y2="' + (H - B) + '"/>' + (x(d + 86400e3) <= W - R + 1 && di % dSkip === 0 ? '<text class="rl-ax" x="' + (x(d) + (x(d + 86400e3) - x(d)) / 2).toFixed(1) + '" y="' + (H - 11) + '" text-anchor="middle">' + dayLbl(d) + '</text>' : '');
     (spec.bands || []).forEach(function (b) {
       if (!vis(b.name)) return; var top = [], bot = [];
       b.t.forEach(function (t, i) { var m = tms(t); if (m >= start && m <= end && num(b.lo[i]) && num(b.hi[i])) { top.push(x(m).toFixed(1) + ',' + y(+b.hi[i]).toFixed(1)); bot.push(x(m).toFixed(1) + ',' + y(+b.lo[i]).toFixed(1)); } });
