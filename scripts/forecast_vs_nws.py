@@ -25,7 +25,7 @@ def load(name):
 def main():
     obs, nws, dwl = load("town_observed_noaa.json"), load("nws_forecast_archive.json"), load("dwl_forecast_archive.json")
     names = {l["id"]: l.get("short") or l["neighborhood"] for l in json.loads((ROOT / "locations.json").read_text())["locations"]}
-    towns, all_rows = {}, []
+    towns, all_rows, all_rows_by_town = {}, [], {}
     for t in sorted(set(nws) & set(dwl) & set(obs)):
         rows = []
         for d, o in obs[t].items():
@@ -50,6 +50,7 @@ def main():
                 best = min((sum(abs(w * r[nws_k] + (1 - w) * r[raw_k] - r[obs_k]) for r in pts), w) for w in [i / 20 for i in range(21)])[1]
                 towns[t][f"nws_weight_{phase}"] = round((len(pts) * best + 10 * default) / (len(pts) + 10), 2)
         all_rows += rows
+        all_rows_by_town[t] = rows
     out = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="minutes"), "truth": "NOAA URMA observed daily high/low",
            "lead": "next day (forecasts saved the evening before)", "towns": towns}
     if all_rows:
@@ -60,7 +61,64 @@ def main():
                           "dwl_low_mae": round(sum(abs(r["dwl_low"] - r["obs_low"]) for r in all_rows) / n, 2),
                           "nws_low_mae": round(sum(abs(r["nws_low"] - r["obs_low"]) for r in all_rows if r["nws_low"] is not None) / max(1, sum(1 for r in all_rows if r["nws_low"] is not None)), 2)}
     (V / "forecast_vs_nws.json").write_text(json.dumps(out, indent=1) + "\n")
+    write_scorecard(all_rows_by_town, names)
     print(json.dumps(out.get("overall", {"location_days": 0})))
+
+
+UPGRADE_DATE = "2026-12-10"  # NWS blend went live on the site
+
+
+def summarize(rows):
+    """Plain-language numbers for the public scorecard (rows need both forecasts)."""
+    rows = [r for r in rows if r["nws_low"] is not None]
+    n = len(rows)
+    if not n:
+        return None
+    err = lambda k, o: [abs(r[k] - r[o]) for r in rows]
+    dh, dl, nh, nl = err("dwl_high", "obs_high"), err("dwl_low", "obs_low"), err("nws_high", "obs_high"), err("nws_low", "obs_low")
+    ours = [a + b for a, b in zip(dh, dl)]
+    theirs = [a + b for a, b in zip(nh, nl)]
+    r2 = lambda x: round(x, 2)
+    return {"location_days": n, "days": len({r["date"] for r in rows}),
+            "dwl_high": r2(sum(dh) / n), "nws_high": r2(sum(nh) / n), "dwl_low": r2(sum(dl) / n), "nws_low": r2(sum(nl) / n),
+            "dwl_within3": r2(sum(1 for e in dh + dl if e <= 3) / (2 * n)), "nws_within3": r2(sum(1 for e in nh + nl if e <= 3) / (2 * n)),
+            "wins": sum(1 for a, b in zip(ours, theirs) if a < b), "losses": sum(1 for a, b in zip(ours, theirs) if a > b),
+            "ties": sum(1 for a, b in zip(ours, theirs) if a == b)}
+
+
+def write_scorecard(by_town, names):
+    """verification/scorecard.json: the public "how did we do" page. Shows exactly what the site
+    displayed the evening before each day, scored against NOAA's observed temperatures."""
+    locs = {l["id"]: l for l in json.loads((ROOT / "locations.json").read_text())["locations"]}
+    rows = [dict(r, loc=t) for t, rs in by_town.items() for r in rs]
+    dates = sorted({r["date"] for r in rows})
+    if not dates:
+        return
+    daily = []
+    for d in dates[-60:]:
+        s = summarize([r for r in rows if r["date"] == d])
+        if s:
+            daily.append(dict(s, date=d))
+    win = lambda k: [r for r in rows if r["date"] in set(dates[-k:])]
+    places = []
+    for t, rs in sorted(by_town.items(), key=lambda kv: names.get(kv[0], kv[0])):
+        recent = [r for r in rs if r["date"] in set(dates[-30:])]
+        s = summarize(recent)
+        if not s:
+            continue
+        last = max(rs, key=lambda r: r["date"])
+        l = locs.get(t, {})
+        places.append({"id": t, "key": l.get("key"), "name": l.get("neighborhood") or names.get(t, t), "area": l.get("area"), "region": l.get("region"),
+                       "last30": s, "latest": {k: last[k] for k in ("date", "obs_high", "obs_low", "dwl_high", "dwl_low", "nws_high", "nws_low")}})
+    card = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="minutes"),
+            "truth": "NOAA URMA observed daily high and low at each location",
+            "lead": "Next-day forecast as shown on the site the evening before",
+            "competitor": "National Weather Service point forecast, saved at the same time",
+            "upgrade_date": UPGRADE_DATE, "latest_date": dates[-1],
+            "windows": {"yesterday": summarize(win(1)), "last7": summarize(win(7)), "last30": summarize(win(30)),
+                        "since_upgrade": summarize([r for r in rows if r["date"] >= UPGRADE_DATE])},
+            "daily": daily, "locations": places}
+    (V / "scorecard.json").write_text(json.dumps(card, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":

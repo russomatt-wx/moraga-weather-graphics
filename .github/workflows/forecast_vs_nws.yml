@@ -33,6 +33,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add verification/nws_forecast_archive.json verification/dwl_forecast_archive.json verification/forecast_vs_nws.json
+          git add verification/nws_forecast_archive.json verification/dwl_forecast_archive.json verification/forecast_vs_nws.json verification/scorecard.json
           git commit -m "Forecast vs NWS: archive and score [skip ci]" || exit 0
           for i in 1 2 3 4; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 6; done
