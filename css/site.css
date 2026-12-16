@@ -2644,3 +2644,15 @@ html[data-theme="light"] .sc-table .miss, html[data-theme="light"] .sc-big.down 
 .sc-table tbody th small.rec { margin-top: 3px; font-weight: 700; color: var(--muted); }
 .sc-table tbody th small.rec.up { color: #4ade9a; }
 @media (max-width: 420px) { .sc-table { font-size: 13px; } }
+/* Panel chips: inline beside the title, small and quiet */
+#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h,
+#public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h { display: flex !important; flex-wrap: nowrap !important; align-items: center; column-gap: 10px; }
+#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h h2,
+#public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h h2 { white-space: nowrap; }
+#public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip,
+#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h .dwl-ai-chip,
+#public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip { grid-column: auto !important; margin: 2px 0 0 auto !important; padding: 2px 8px 2px 6px !important; gap: 4px !important; font-size: 11px !important; font-weight: 500 !important; letter-spacing: .02em !important; white-space: nowrap; color: var(--muted) !important; background: rgba(150, 200, 240, .06) !important; border: 1px solid rgba(150, 200, 240, .16) !important; box-shadow: none !important; flex: none; }
+#public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip svg, #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip-net svg.dwl-chip-ic { width: 13px !important; height: 13px !important; color: var(--muted) !important; filter: none !important; }
+html[data-theme="light"] #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { background: rgba(13, 34, 54, .04) !important; border-color: rgba(13, 34, 54, .12) !important; color: #5d7489 !important; }
+@media (max-width: 440px) { #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip svg { display: none !important; } #public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h, #public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h { column-gap: 8px !important; } #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { padding: 2px 7px !important; font-size: 10.5px !important; } }
+#public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { flex: 0 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
