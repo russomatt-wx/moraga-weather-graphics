@@ -215,10 +215,18 @@
     }).sort(function (a, b) { return (a.hc + a.lc) - (b.hc + b.lc); });
     var most = Math.max.apply(null, rows.map(function (r) { return r.d; }).concat([0])); rows = rows.filter(function (r) { return r.d >= most * .6; });
     if (!rows.length) return '<p class="rl-empty">Accuracy builds as verified days accumulate.</p>';
-    var src = v.verified_against === 'station' ? 'the local station' : v.verified_against === 'public_stations' ? 'nearby public stations' : 'NOAA observed temperatures';
-    return '<div class="rl-scroll"><table class="rl-acc"><thead><tr><th>Model</th><th>High miss</th><th>Low miss</th><th>Days</th></tr></thead><tbody>' + rows.map(function (r, k) {
-      return '<tr' + (k === 0 ? ' class="best"' : '') + '><th scope="row">' + esc(r.m) + (k === 0 ? ' <small>best</small>' : '') + '</th><td>' + r.hr.toFixed(1) + '° → <b>' + r.hc.toFixed(1) + '°</b></td><td>' + r.lr.toFixed(1) + '° → <b>' + r.lc.toFixed(1) + '°</b></td><td>' + r.d + '</td></tr>';
-    }).join('') + '</tbody></table></div><p class="rl-note">Average next-day miss against ' + src + ', before → after this site\'s learned corrections.</p>';
+    var src = v.verified_against === 'station' ? 'the local weather station' : v.verified_against === 'public_stations' ? 'nearby public weather stations' : 'NOAA\'s observed temperatures';
+    rows.forEach(function (r) { r.avg = (r.hc + r.lc) / 2; r.raw = (r.hr + r.lr) / 2; });
+    var top = Math.max.apply(null, rows.map(function (r) { return r.avg; })) * 1.08;
+    var rawAll = rows.reduce(function (a, r) { return a + r.raw; }, 0) / rows.length, corAll = rows.reduce(function (a, r) { return a + r.avg; }, 0) / rows.length;
+    var cut = rawAll > 0 ? Math.round((1 - corAll / rawAll) * 100) : 0;
+    return '<p class="rl-sub">How far off each model\'s next-day forecast has been here, on average, over the last ' + most + ' days. <b>Shorter bar = more accurate.</b></p>' +
+      '<ol class="rl-rank">' + rows.map(function (r, k) {
+        return '<li' + (k === 0 ? ' class="best"' : '') + '><span class="rk-n">' + (k + 1) + '</span><span class="rk-body"><span class="rk-top"><span class="rk-m">' + esc(r.m) + (k === 0 ? ' <em>Most accurate</em>' : '') + '</span><span class="rk-v">±' + r.avg.toFixed(1) + '°</span></span>' +
+          '<span class="rk-bar"><i style="width:' + Math.max(4, r.avg / top * 100).toFixed(0) + '%"></i></span>' +
+          '<span class="rk-hl">Highs off by ' + r.hc.toFixed(1) + '° · Lows off by ' + r.lc.toFixed(1) + '°</span></span></li>';
+      }).join('') + '</ol>' +
+      '<p class="rl-note">Checked against ' + src + '. These include our local adjustments' + (cut > 0 ? ', which make the models about ' + cut + '% more accurate here than straight out of the box' : '') + '.</p>';
   }
 
   function redraw(key) {

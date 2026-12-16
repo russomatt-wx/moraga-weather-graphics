@@ -2589,3 +2589,19 @@ article.lab-tab-card[hidden] { display: none !important; }
 .rl-tabs-scroll::-webkit-scrollbar { display: none; }
 .rl-tabs-scroll button { flex: 1 0 auto; padding: 9px 12px; }
 .rl-tabs button:disabled { opacity: .35; cursor: default; }
+/* "Which model is best here?" ranked bars */
+.rl-rank { list-style: none; margin: 12px 0 10px; padding: 0; display: grid; gap: 14px; }
+.rl-rank li { display: flex; gap: 12px; align-items: flex-start; }
+.rk-n { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--font-ui); color: var(--muted); background: rgba(150, 200, 240, .10); margin-top: 1px; }
+.rk-body { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.rk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rk-m { font: 700 17px var(--font-ui); color: var(--text); }
+.rk-m em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #4ade9a; margin-left: 6px; padding: 2px 7px; border-radius: 99px; background: rgba(74, 222, 154, .12); vertical-align: 2px; }
+.rk-v { font: 700 18px var(--font-ui); color: var(--text); font-variant-numeric: tabular-nums; }
+.rk-bar { height: 8px; border-radius: 99px; background: rgba(150, 200, 240, .10); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; border-radius: 99px; background: #60a5fa; }
+.rl-rank li.best .rk-bar i { background: #4ade9a; }
+.rl-rank li.best .rk-n { background: rgba(74, 222, 154, .18); color: #4ade9a; }
+.rl-rank li.best .rk-v { color: #4ade9a; }
+.rk-hl { font-size: 13px; color: var(--muted); }
+html[data-theme="light"] .rk-bar, html[data-theme="light"] .rk-n { background: rgba(13, 34, 54, .08); }
