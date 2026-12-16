@@ -108,7 +108,7 @@ function accuracy(){
  }).catch(()=>{el.textContent='Waiting for verified daily high and low data.'});
 }
 function groups(){
- const section=$('westcoast');if(!section)return;
+ const section=$('westcoast');if(!section||section.querySelector('.lab-tabbar'))return;
  const grid=section.querySelector(':scope > .grid');if(!grid)return;
  const cards=[...grid.querySelectorAll(':scope > article')];if(!cards.length)return;
  const definitions=[

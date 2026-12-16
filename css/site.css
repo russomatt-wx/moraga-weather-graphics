@@ -2573,3 +2573,19 @@ html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl
    Hidden, not removed: their scripts still feed Local Weather's Moraga values. */
 #observations, #forecast > .intro, #forecast #ten-day { display: none !important; }
 #forecast .focus-grid { grid-template-columns: 1fr !important; }
+/* Forecast Lab: one chart per card with a segmented toggle */
+.rl-tabs { display: flex; gap: 4px; padding: 4px; margin: 10px 0 10px; border-radius: 12px; background: rgba(120, 170, 215, .08); border: 1px solid rgba(150, 200, 240, .14); }
+.rl-tabs button { flex: 1 1 0; min-width: 0; padding: 9px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: 600 14px var(--font-ui); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-tabs button[aria-selected="true"] { background: rgba(56, 189, 248, .18); color: var(--text); box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .35); }
+.rl-panel > .rl-sub { margin-bottom: 6px; }
+.rl-panel[hidden] { display: none !important; }
+html[data-theme="light"] .rl-tabs { background: rgba(13, 34, 54, .05); border-color: rgba(13, 34, 54, .12); }
+html[data-theme="light"] .rl-tabs button[aria-selected="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(13, 34, 54, .18); }
+.lab-tabbar { grid-column: 1 / -1; display: grid; gap: 6px; }
+.lab-tabbar .rl-tabs { margin: 0; }
+.lab-tab-card { grid-column: 1 / -1; }
+article.lab-tab-card[hidden] { display: none !important; }
+.rl-tabs-scroll { overflow-x: auto; scrollbar-width: none; }
+.rl-tabs-scroll::-webkit-scrollbar { display: none; }
+.rl-tabs-scroll button { flex: 1 0 auto; padding: 9px 12px; }
+.rl-tabs button:disabled { opacity: .35; cursor: default; }

@@ -12,7 +12,9 @@
   var host = document.getElementById('regional-lab'); if (!host) return;
   var LOC = {}; (window.DWL_LOCATIONS || []).forEach(function (l) { LOC[l.id] = l; });
   LOC.moraga = { lat: 37.8201932, lon: -122.1193876 };
-  var state = { id: 'moraga', hidden: {}, charts: {}, data: {} };
+  var state = { id: 'moraga', hidden: {}, charts: {}, data: {}, tab: {} };
+  /* One chart at a time, switched by a segmented toggle. */
+  var tabbed = function (group, items) { var cur = state.tab[group] || items[0][0]; if (!items.some(function (it) { return it[0] === cur; })) cur = items[0][0]; return '<div class="rl-tabs" role="tablist">' + items.map(function (it) { return '<button type="button" role="tab" data-tab="' + group + ':' + it[0] + '" aria-selected="' + (it[0] === cur) + '">' + it[1] + '</button>'; }).join('') + '</div>' + items.map(function (it) { return '<div class="rl-panel" data-panel="' + group + ':' + it[0] + '"' + (it[0] === cur ? '' : ' hidden') + '>' + it[2] + '</div>'; }).join(''); };
   try { var sv = localStorage.getItem('dwl-lab-hub'); if (sv && HUBS.some(function (h) { return h[0] === sv; })) state.id = sv; } catch (e) {}
 
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -87,14 +89,14 @@
   var specs = {
     temp: function () { return { key: 'temp', label: 'Temperature guidance', series: state.data.temp, fmt: degF, days: 10 }; },
     ens: function () { return { key: 'ens', label: 'Ensemble spread', series: state.data.ens.series, bands: state.data.ens.bands, fmt: degF, days: 11 }; },
-    z500: function () { return { key: 'z500', label: '500 mb height', series: state.data.up.z, fmt: function (v) { return Math.round(v); }, step: 60, h: 240, days: 10 }; },
-    t850: function () { return { key: 't850', label: '850 mb temperature', series: state.data.up.t, fmt: function (v, tip) { return (tip ? (+v).toFixed(1) : Math.round(v)) + '°'; }, step: 2, h: 240, days: 10 }; }
+    z500: function () { return { key: 'z500', label: '500 mb height', series: state.data.up.z, fmt: function (v) { return Math.round(v); }, step: 60, h: 300, days: 10 }; },
+    t850: function () { return { key: 't850', label: '850 mb temperature', series: state.data.up.t, fmt: function (v, tip) { return (tip ? (+v).toFixed(1) : Math.round(v)) + '°'; }, step: 2, h: 300, days: 10 }; }
   };
   var ft = function (v) { return Math.round(v / 10) * 10 >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(v / 10) * 10); };
-  specs.low = function () { return { key: 'low', label: 'Low clouds and fog', series: state.data.marine.low, fmt: function (v) { return Math.round(v) + '%'; }, step: 25, min: 0, max: 100, h: 220, days: 4 }; };
-  specs.depth = function () { var m = state.data.marine; return { key: 'depth', label: 'Marine layer depth', series: m.depth, fmt: function (v, tip) { return tip ? Math.round(v / 10) * 10 + ' ft' : ft(v); }, step: 500, min: 0, h: 220, days: 4, refs: [{ v: m.elev, label: m.name + ' ' + Math.round(m.elev / 10) * 10 + ' ft' }] }; };
-  specs.push = function () { return { key: 'push', label: 'Onshore push', series: state.data.marine.push, fmt: function (v, tip) { return (v > 0 && tip ? '+' : '') + (tip ? (+v).toFixed(1) + ' mb' : Math.round(v)); }, step: 2, h: 200, days: 4, refs: [{ v: 0, label: 'onshore ↑ · offshore ↓' }] }; };
-  var marineHTML = function () { var m = state.data.marine; return '<p class="rl-read">' + m.read + '</p><h4 class="rl-h4">Low clouds &amp; fog (%)</h4>' + lineChart(specs.low()) + '<h4 class="rl-h4">Marine layer depth (ft)</h4>' + lineChart(specs.depth()) + (m.push ? '<h4 class="rl-h4">Onshore push · SFO − Sacramento (mb, next 2 days)</h4>' + lineChart(specs.push()) : ''); };
+  specs.low = function () { return { key: 'low', label: 'Low clouds and fog', series: state.data.marine.low, fmt: function (v) { return Math.round(v) + '%'; }, step: 25, min: 0, max: 100, h: 290, days: 4 }; };
+  specs.depth = function () { var m = state.data.marine; return { key: 'depth', label: 'Marine layer depth', series: m.depth, fmt: function (v, tip) { return tip ? Math.round(v / 10) * 10 + ' ft' : ft(v); }, step: 500, min: 0, h: 290, days: 4, refs: [{ v: m.elev, label: m.name + ' ' + Math.round(m.elev / 10) * 10 + ' ft' }] }; };
+  specs.push = function () { return { key: 'push', label: 'Onshore push', series: state.data.marine.push, fmt: function (v, tip) { return (v > 0 && tip ? '+' : '') + (tip ? (+v).toFixed(1) + ' mb' : Math.round(v)); }, step: 2, h: 290, days: 4, refs: [{ v: 0, label: 'onshore ↑ · offshore ↓' }] }; };
+  var marineHTML = function () { var m = state.data.marine; var items = [['low', 'Low clouds', '<p class="rl-sub">Low clouds &amp; fog (%)</p>' + lineChart(specs.low())], ['depth', 'Layer depth', '<p class="rl-sub">Marine layer depth (ft) against this site\'s elevation</p>' + lineChart(specs.depth())]]; if (m.push) items.push(['push', 'Onshore push', '<p class="rl-sub">SFO − Sacramento pressure (mb, next 2 days)</p>' + lineChart(specs.push())]); return '<p class="rl-read">' + m.read + '</p>' + tabbed('marine', items); };
 
   /* ---------- Marine layer (Phase 2): live HRRR→GFS + ECMWF at the site and at the coast ---------- */
   var COAST = { lat: 37.50, lon: -122.50 };
@@ -134,18 +136,17 @@
     return txt;
   }
 
-  var upHTML = function () { return '<h4 class="rl-h4">500 mb height (m)</h4>' + lineChart(specs.z500()) + '<h4 class="rl-h4">850 mb temperature (°C)</h4>' + lineChart(specs.t850()); };
+  var upHTML = function () { return tabbed('up', [['z500', '500 mb height', '<p class="rl-sub">Meters · higher = ridge, lower = trough</p>' + lineChart(specs.z500())], ['t850', '850 mb temp', '<p class="rl-sub">°C · the air mass overhead</p>' + lineChart(specs.t850())]]); };
 
   function render() {
     var id = state.id, name = nameOf(id), pre = id === 'moraga' ? 'moraga' : 'lab/' + id, site = LOC[id];
     state.charts = {}; state.data = {};
     host.innerHTML = '<div class="rl-picker" role="tablist" aria-label="Choose a regional site">' + HUBS.map(function (h) { return '<button type="button" role="tab" data-hub="' + h[0] + '" aria-selected="' + (h[0] === id) + '">' + esc(h[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="rl-cards">' +
-      '<article class="card rl-card"><h3>Temperature guidance</h3><p class="rl-sub">Hourly temperature from six models · tap the chart for values</p><div id="rl-c-temp" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
-      '<article class="card rl-card"><h3>Ensemble spread</h3><p class="rl-sub">Shaded = 10th–90th percentile of each ensemble · line = median</p><div id="rl-c-ens" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
+      '<article class="card rl-card"><h3>Temperature guidance</h3>' + tabbed('tg', [['temp', 'Models', '<p class="rl-sub">Hourly temperature from each model · tap the chart for values</p><div id="rl-c-temp" class="rl-body"><p class="rl-empty">Loading…</p></div>'], ['ens', 'Ensemble spread', '<p class="rl-sub">Shaded = 10th–90th percentile of each ensemble · line = median</p><div id="rl-c-ens" class="rl-body"><p class="rl-empty">Loading…</p></div>']]) + '</article>' +
       '<article class="card rl-card"><h3>14-day rainfall</h3><p class="rl-sub">Daily rain by model (inches) · % = chance of measurable rain · tap for values</p><div id="rl-c-rain" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
-      '<article class="card rl-card"><h3>Upper air · 10 days</h3><p class="rl-sub">500 mb height (higher = ridge, lower = trough) and 850 mb temperature (air mass)</p><div id="rl-c-up" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
-      '<article class="card rl-card"><h3>Marine layer · 4 days</h3><p class="rl-sub">Low clouds, marine-layer depth against this site\'s elevation, and the pressure push that drives marine air inland</p><div id="rl-c-marine" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
+      '<article class="card rl-card"><h3>Upper air · 10 days</h3><div id="rl-c-up" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
+      '<article class="card rl-card"><h3>Marine layer · 4 days</h3><div id="rl-c-marine" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '<article class="card rl-card"><h3>Which model is best here?</h3><div id="rl-acc" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '</div>';
     var put = function (el, html) { if (state.id === id) { var e = document.getElementById(el); if (e) e.innerHTML = html; } };
@@ -232,6 +233,8 @@
   host.addEventListener('click', function (e) {
     var b = e.target.closest('[data-hub]');
     if (b) { state.id = b.dataset.hub; try { localStorage.setItem('dwl-lab-hub', state.id); } catch (_) {} render(); return; }
+    var tb = e.target.closest('[data-tab]');
+    if (tb) { var gk = tb.dataset.tab.split(':'); state.tab[gk[0]] = gk[1]; var box = tb.closest('.rl-card') || host; box.querySelectorAll('[data-tab^="' + gk[0] + ':"]').forEach(function (x) { x.setAttribute('aria-selected', String(x === tb)); }); box.querySelectorAll('[data-panel^="' + gk[0] + ':"]').forEach(function (x) { x.hidden = x.dataset.panel !== tb.dataset.tab; }); return; }
     var t = e.target.closest('[data-toggle]');
     if (t) { var k = t.dataset.toggle; state.hidden[k] = !state.hidden[k]; redraw(k.split(':')[0]); return; }
     var r = e.target.closest('[data-rainday]'); if (r) { rainDay(+r.dataset.rainday); return; }
