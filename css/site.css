@@ -2569,3 +2569,7 @@ html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl
 html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span { color: #0a7fb8 !important; }
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span:first-of-type { color: #5cc8f5 !important; }
 html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain span:first-of-type { color: #0a7fb8 !important; }
+/* Forecast Lab: "Moraga right now" and the Daily Outlook repeat Local Weather.
+   Hidden, not removed: their scripts still feed Local Weather's Moraga values. */
+#observations, #forecast > .intro, #forecast #ten-day { display: none !important; }
+#forecast .focus-grid { grid-template-columns: 1fr !important; }
