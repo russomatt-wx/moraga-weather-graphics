@@ -22,8 +22,27 @@ def load(name):
         return {}
 
 
+def station_truth():
+    """Moraga is scored against the site owner's own station (KCAMORAG71, minute data published by
+    the private repo as climate_ledger_latest.json). NOAA's 2.5 km grid smooths out Moraga's valley
+    climate (afternoons 4-8 degrees warmer, nights 4-8 colder), which rewarded forecasts that were
+    too flat there. Only near-complete days (>= 1300 of 1440 minutes) are used."""
+    try:
+        days = json.loads((ROOT / "climate_ledger_latest.json").read_text()).get("days", {})
+    except (OSError, ValueError):
+        return {}
+    return {"moraga": {d: {"high_f": v["sampled_high_f"], "low_f": v["sampled_low_f"], "samples": 24}
+                       for d, v in days.items() if v.get("samples", 0) >= 1300 and v.get("sampled_high_f") is not None}}
+
+
+STATION_TRUTH_NOTE = {"moraga": "KCAMORAG71 (our own station)"}
+
+
 def main():
     obs, nws, dwl = load("town_observed_noaa.json"), load("nws_forecast_archive.json"), load("dwl_forecast_archive.json")
+    for town, days in station_truth().items():
+        if len(days) >= 7:
+            obs[town] = days
     names = {l["id"]: l.get("short") or l["neighborhood"] for l in json.loads((ROOT / "locations.json").read_text())["locations"]}
     towns, all_rows, all_rows_by_town = {}, [], {}
     for t in sorted(set(nws) & set(dwl) & set(obs)):
@@ -38,7 +57,7 @@ def main():
         if not rows:
             continue
         mae = lambda k, ob: round(sum(abs(r[k] - r[ob]) for r in rows if r[k] is not None) / max(1, sum(1 for r in rows if r[k] is not None)), 2)
-        towns[t] = {"name": names.get(t, t), "days": len(rows),
+        towns[t] = {"name": names.get(t, t), "days": len(rows), "truth": STATION_TRUTH_NOTE.get(t, "NOAA URMA"),
                     "dwl_high_mae": mae("dwl_high", "obs_high"), "nws_high_mae": mae("nws_high", "obs_high"),
                     "dwl_low_mae": mae("dwl_low", "obs_low"), "nws_low_mae": mae("nws_low", "obs_low"),
                     "dwl_wins": sum(1 for r in rows if abs(r["dwl_high"] - r["obs_high"]) + abs(r["dwl_low"] - r["obs_low"]) < abs(r["nws_high"] - r["obs_high"]) + abs((r["nws_low"] if r["nws_low"] is not None else r["obs_low"]) - r["obs_low"]))}
@@ -109,9 +128,10 @@ def write_scorecard(by_town, names):
         last = max(rs, key=lambda r: r["date"])
         l = locs.get(t, {})
         places.append({"id": t, "key": l.get("key"), "name": l.get("neighborhood") or names.get(t, t), "area": l.get("area"), "region": l.get("region"),
-                       "last30": s, "latest": {k: last[k] for k in ("date", "obs_high", "obs_low", "dwl_high", "dwl_low", "nws_high", "nws_low")}})
+                       "last30": s, "latest": {k: last[k] for k in ("date", "obs_high", "obs_low", "dwl_high", "dwl_low", "nws_high", "nws_low")},
+                       "truth": STATION_TRUTH_NOTE.get(t)})
     card = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-            "truth": "NOAA URMA observed daily high and low at each location",
+            "truth": "NOAA URMA observed daily high and low at each location (Moraga: our own station)",
             "lead": "Next-day forecast as shown on the site the evening before",
             "competitor": "National Weather Service point forecast, saved at the same time",
             "upgrade_date": UPGRADE_DATE, "latest_date": dates[-1],

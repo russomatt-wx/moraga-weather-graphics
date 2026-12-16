@@ -52,7 +52,7 @@
 <section class="pad-notes">
  <h2>How we score</h2>
  <p><b>What's compared:</b> the next-day high and low exactly as this site showed them the evening before, against the National Weather Service point forecast for the same location saved at the same time.</p>
- <p><b>Truth:</b> NOAA's observed temperature analysis (URMA, a 2.5 km grid built from quality-controlled observations), so every location is checked the same way. It reads slightly milder than a backyard station's extremes.</p>
+ <p><b>Truth:</b> NOAA's observed temperature analysis (URMA, a 2.5 km grid built from quality-controlled observations), so every location is checked the same way. It reads milder than a backyard station's extremes, so for Moraga, where we have our own station (KCAMORAG71), we check against the station instead: Moraga's valley runs 4–8° warmer on afternoons and 4–8° colder at night than the grid shows.</p>
  <p><b>Dec 10 upgrade:</b> on Dec 10 we began blending the National Weather Service forecast into ours, weighted by how each source has done at each location. Days before that used our model blend alone, and NWS was usually closer on highs then. Both periods are shown.</p>
  <p><b>Closer:</b> a day counts as ours when our high and low together were closer to what happened than NWS's. Both forecasts are whole degrees, so many days tie.</p>
 </section>
@@ -94,7 +94,7 @@ function table(){
  var q=($('sc-search').value||'').toLowerCase().trim(),ok=function(f,o){return Math.abs(f-o)<=3?'ok':'miss'};
  var rows=data.locations.slice().sort(function(a,b){return ((a.area||'')+a.name).localeCompare((b.area||'')+b.name)}).filter(function(l){return !q||(l.name+' '+l.area+' '+l.region).toLowerCase().indexOf(q)>=0});
  $('sc-table').querySelector('tbody').innerHTML=rows.map(function(l){var t=l.latest,s=l.last30,dec=s.wins-s.losses;
-  return '<tr><th scope="row">'+esc(l.name)+(l.area&&l.area!==l.name?'<small>'+esc(l.area)+'</small>':'')+'<small class="rec '+(dec>0?'up':dec<0?'down':'')+'">30 days: '+s.wins+'–'+s.losses+'</small></th>'+
+  return '<tr><th scope="row">'+esc(l.name)+(l.area&&l.area!==l.name?'<small>'+esc(l.area)+'</small>':'')+(l.truth?'<small>Checked against '+esc(l.truth)+'</small>':'')+'<small class="rec '+(dec>0?'up':dec<0?'down':'')+'">30 days: '+s.wins+'–'+s.losses+'</small></th>'+
    '<td>'+Math.round(t.obs_high)+'° / '+Math.round(t.obs_low)+'°</td>'+
    '<td><span class="'+ok(t.dwl_high,t.obs_high)+'">'+t.dwl_high+'°</span> / <span class="'+ok(t.dwl_low,t.obs_low)+'">'+t.dwl_low+'°</span></td>'+
    '<td><span class="'+ok(t.nws_high,t.obs_high)+'">'+t.nws_high+'°</span> / <span class="'+(t.nws_low==null?'':ok(t.nws_low,t.obs_low))+'">'+(t.nws_low==null?'—':t.nws_low+'°')+'</span></td>'+'</tr>'}).join('')||'<tr><td colspan="4">No matching location.</td></tr>';
