@@ -95,7 +95,8 @@ def choose(only=None, prev=None):
                     continue
             except Exception:
                 continue
-            picked.append({k: s[k] for k in ("id", "name", "miles")} | {"elev_ft": round(s["elev_ft"]), "delev_ft": round(s["elev_ft"] - el)})
+            picked.append({k: s[k] for k in ("id", "name", "miles")} | {"elev_ft": round(s["elev_ft"]), "delev_ft": round(s["elev_ft"] - el),
+                                                                       "lat": round(s["lat"], 5), "lon": round(s["lon"], 5)})
         out[town] = {"point": [la, lo, round(el)], "stations": picked}
         print(town, "->", [(p["id"], p["name"][:24], p["miles"], p["delev_ft"]) for p in picked])
     out["_chosen_utc"] = datetime.now(timezone.utc).isoformat()
@@ -196,6 +197,29 @@ def grade(station, town, hourly, ref, neighbours):
             "night_vs_neighbours": night_nb, "status": status, "issues": issues}
 
 
+def add_positions(choice):
+    """Station coordinates (the weather map draws each reading at its station, not at the town it serves)."""
+    pos, changed = {}, False
+    for town, c in choice.items():
+        if not isinstance(c, dict):
+            continue
+        for s in c.get("stations", []):
+            if "lat" in s:
+                continue
+            if s["id"] not in pos:
+                try:
+                    g = get(f"https://api.weather.gov/stations/{s['id']}")["geometry"]["coordinates"]
+                    pos[s["id"]] = (round(g[1], 5), round(g[0], 5))
+                except Exception as e:
+                    print("no position for", s["id"], e)
+                    pos[s["id"]] = None
+            if pos[s["id"]]:
+                s["lat"], s["lon"] = pos[s["id"]]
+                changed = True
+    if changed:
+        CHOICE.write_text(json.dumps(choice, indent=1) + "\n")
+
+
 def main():
     try:
         choice = json.loads(CHOICE.read_text())
@@ -204,6 +228,7 @@ def main():
     missing = [t for t in TOWNS if not (choice or {}).get(t)]
     if missing:
         choice = choose(missing, choice or {})
+    add_positions(choice)
     try:
         obs = json.loads(OUT.read_text())
     except (OSError, ValueError):

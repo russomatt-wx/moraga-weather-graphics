@@ -55,7 +55,16 @@ CITIES = [("Redding", 40.5865, -122.3917), ("Chico", 39.7285, -121.8375), ("Eure
           ("Riverside", 33.9806, -117.3755), ("Palm Springs", 33.8303, -116.5453), ("Indio", 33.7206, -116.2156),
           ("Twentynine Palms", 34.1356, -116.0542), ("Blythe", 33.6103, -114.5964), ("Temecula", 33.4936, -117.1484),
           ("Oceanside", 33.1959, -117.3795), ("Escondido", 33.1192, -117.0864), ("San Diego", 32.7157, -117.1611),
-          ("El Centro", 32.7920, -115.5631), ("Borrego Springs", 33.2559, -116.3750)]
+          ("El Centro", 32.7920, -115.5631), ("Borrego Springs", 33.2559, -116.3750),
+          # Climate regions the list above left thin: Klamath/Trinity, Lost Coast, northern Sierra, foothills,
+          # west side of the San Joaquin, southern Sierra, Kern, eastern Sierra, Big Sur, Lompoc, SoCal mountains, Mojave.
+          ("Yreka", 41.7354, -122.6345), ("Weaverville", 40.7310, -122.9420), ("Garberville", 40.1001, -123.7953),
+          ("Chester", 40.3063, -121.2319), ("Willows", 39.5243, -122.1936), ("Jackson", 38.3488, -120.7741),
+          ("Mariposa", 37.4849, -119.9663), ("Los Banos", 37.0583, -120.8499), ("Coalinga", 36.1397, -120.3601),
+          ("Three Rivers", 36.4388, -118.9045), ("Kernville", 35.7547, -118.4253), ("Tehachapi", 35.1322, -118.4490),
+          ("Bridgeport", 38.2557, -119.2313), ("Big Sur", 36.2704, -121.8081), ("King City", 36.2127, -121.1260),
+          ("Lompoc", 34.6391, -120.4579), ("Ojai", 34.4480, -119.2429), ("Idyllwild", 33.7400, -116.7189),
+          ("Julian", 33.0786, -116.6020), ("Baker", 35.2650, -116.0731)]
 
 
 FIELDS = {  # idx record prefix -> cfgrib shortName
