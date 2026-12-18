@@ -199,3 +199,31 @@ html, body { min-height: 100%; }
   .tm-ticks { font-size: 10px; margin-top: 2px; }
   .tm-src { font-size: 10.5px; margin-top: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 }
+/* Location inspector: source line, methodology and the phone bottom sheet */
+.mi-src { font-size: 12px; color: var(--muted); margin: 10px 2px 0; line-height: 1.35; }
+.mi-method { margin: 12px 0 0; border-top: 1px solid var(--line); }
+.mi-method summary { list-style: none; cursor: pointer; padding: 12px 2px 4px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.mi-method summary::-webkit-details-marker { display: none; }
+.mi-method summary::after { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: -4px 6px 0 0; transition: transform .2s; }
+.mi-method[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.mi-method .mi-note { margin-top: 4px; }
+@media (max-width: 899px) {
+  .mi { max-height: none; overflow-y: hidden; transition: height .26s cubic-bezier(.2, .8, .2, 1); animation: none; padding-top: 0; }
+  .mi.st-med, .mi.st-exp { overflow-y: auto; }
+  .mi.dragging { transition: none; }
+  .mi-top { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 6px 16px 2px; background: var(--panel-solid); border-radius: 20px 20px 0 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .mi.dragging .mi-top { cursor: grabbing; }
+  .mi-grab { width: 44px; margin: 2px auto 8px; background: var(--muted); opacity: .55; }
+  .mi { background: var(--panel-solid); }
+}
+@media (prefers-reduced-motion: reduce) { .mi { transition: none; } }
+/* Small iPhones (SE, mini): tighter header and chips so nothing is cut off */
+@media (max-width: 389px) {
+  .tm-title { gap: 8px; padding: 5px 10px 5px 6px; }
+  .tm-title b { font-size: 14.5px; }
+  .tm-when { font-size: 11px; letter-spacing: -.01em; }
+  .tm-ext button { padding: 4px 10px 4px 4px; gap: 6px; }
+  .tm-ext button span { font-size: 12.5px; }
+  .tm-ext button span small { font-size: 9.5px; }
+  .tm-ext button i { min-width: 34px; height: 28px; font-size: 13px; }
+}

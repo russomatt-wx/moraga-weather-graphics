@@ -10,7 +10,10 @@ var THEME=document.documentElement.dataset.theme||'navy',LIGHT=THEME==='light';
 
 // ---------- Color scales (temperature matches the rest of the site) ----------
 function ramp(stops){return function(v){if(!isFinite(v))return null;if(v<=stops[0][0])return stops[0][1];for(var k=1;k<stops.length;k++)if(v<=stops[k][0]){var a=stops[k-1],b=stops[k],w=(v-a[0])/(b[0]-a[0]);return a[1].map(function(x,i){return Math.round(x+(b[1][i]-x)*w)})}return stops[stops.length-1][1];}}
-var TEMP=ramp([[20,[105,68,186]],[30,[88,114,217]],[40,[54,158,224]],[50,[28,181,184]],[60,[55,185,90]],[70,[255,220,55]],[80,[255,144,36]],[90,[228,44,51]],[100,[218,42,115]],[110,[239,79,161]]]);
+// Statewide temperature standard, -20 to 130 °F. Fixed: a temperature always has the same color, whatever is in view.
+// Values beyond the ends keep the end color; the legend marks them and readouts always print the real value.
+var hx=function(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]};
+var T_MIN=-20,T_MAX=130,TEMP=ramp([[-20,'#F7DCEB'],[0,'#D6B8F4'],[20,'#7696E8'],[30,'#438DDF'],[40,'#35B9D5'],[50,'#24B99A'],[60,'#43B94F'],[70,'#D6D93D'],[80,'#FF941F'],[90,'#F04432'],[100,'#E51B57'],[110,'#D80B79'],[120,'#CE008C'],[130,'#C00083']].map(function(a){return [a[0],hx(a[1])]}));
 var DEW=ramp([[0,[146,104,66]],[20,[186,142,84]],[32,[208,190,118]],[42,[132,196,104]],[52,[38,172,132]],[60,[28,138,190]],[68,[70,86,200]],[76,[132,56,170]]]);
 var RH=ramp([[0,[160,98,52]],[20,[204,150,78]],[40,[214,204,120]],[60,[96,188,120]],[80,[30,150,180]],[100,[40,84,190]]]);
 var WIND=ramp([[0,[44,74,120]],[4,[48,128,190]],[9,[40,184,170]],[14,[132,206,84]],[20,[250,212,60]],[28,[246,140,40]],[38,[222,52,60]],[50,[196,56,176]]]);
@@ -73,16 +76,19 @@ try{theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':THEME==='black'?'
 protomapsL.leafletLayer({url:PM,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
 // Borders and highways sit above the color field, drawn with our own styles so they read clearly on any color.
 var zi=function(st){return function(z){for(var i=1;i<st.length;i++)if(z<=st[i][0]){var a=st[i-1],b=st[i],t=(z-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t))}return st[st.length-1][1]}};
-var INK=LIGHT?{hw:'rgba(40,52,66,.75)',cas:'rgba(255,255,255,.7)',maj:'rgba(40,52,66,.38)',st:'rgba(25,35,50,.8)',co:'rgba(25,35,50,.35)'}
- :{hw:'rgba(255,238,205,.9)',cas:'rgba(0,0,0,.5)',maj:'rgba(255,255,255,.32)',st:'rgba(255,255,255,.82)',co:'rgba(255,255,255,.3)'};
+var INK=LIGHT?{hw:'rgba(40,52,66,.75)',cas:'rgba(255,255,255,.7)',maj:'rgba(40,52,66,.38)',st:'#3a4d63',stc:'rgba(255,255,255,.85)',co:'rgba(25,35,50,.28)'}
+ :{hw:'rgba(255,238,205,.9)',cas:'rgba(0,0,0,.5)',maj:'rgba(255,255,255,.32)',st:'#e4eef8',stc:'rgba(2,9,18,.62)',co:'rgba(225,238,250,.26)'};
+// State and national lines: ~2-2.5 px core on a dark casing so they read over icy pink and magenta alike.
+var stW=zi([[5,1.7],[6.5,2.1],[9,2.5],[12,2.8]]),isState=function(z,f){var d=f.props.kind_detail;return typeof d==='number'&&d<=4};
 var hwW=zi([[5,1.5],[7,2],[9,2.1],[11,2.8],[13,3.6]]),isHw=function(z,f){return f.props.kind==='highway'&&!/link/.test(f.props.kind_detail||'')};
 var lineRules=[
- {dataLayer:'boundaries',minzoom:7,symbolizer:new protomapsL.LineSymbolizer({color:INK.co,width:zi([[7,.6],[11,1]]),dash:[3,3]}),filter:function(z,f){return f.props.kind_detail===6}},
+ {dataLayer:'earth',symbolizer:new protomapsL.LineSymbolizer({color:LIGHT?'rgba(30,60,90,.45)':'rgba(215,232,248,.5)',width:zi([[5,.7],[9,1.1],[12,1.4]])})},
+ {dataLayer:'boundaries',minzoom:7,symbolizer:new protomapsL.LineSymbolizer({color:INK.co,width:zi([[7,.5],[11,.9]]),dash:[3,3]}),filter:function(z,f){return f.props.kind_detail===6}},
  {dataLayer:'roads',minzoom:8,symbolizer:new protomapsL.LineSymbolizer({color:INK.maj,width:zi([[8,.6],[11,1.2],[13,1.8]])}),filter:function(z,f){var d=f.props.kind_detail;return f.props.kind==='major_road'&&(d==='trunk'||d==='primary')}},
  {dataLayer:'roads',symbolizer:new protomapsL.LineSymbolizer({color:INK.cas,width:function(z){return hwW(z)+1.6}}),filter:isHw},
  {dataLayer:'roads',symbolizer:new protomapsL.LineSymbolizer({color:INK.hw,width:hwW}),filter:isHw},
- {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:'rgba(0,0,0,.4)',width:zi([[5,2.6],[9,3.4]])}),filter:function(z,f){return f.props.kind_detail<=4}},
- {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.st,width:zi([[5,1.2],[9,1.8]])}),filter:function(z,f){return f.props.kind_detail<=4}}];
+ {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.stc,width:function(z){return stW(z)+2.6}}),filter:isState},
+ {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.st,width:stW}),filter:isState}];
 protomapsL.leafletLayer({url:PM,paintRules:lineRules,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
 // Route badges: blue interstate, white US route, green state route.
 // Route shields drawn in the shape of the real signs: Interstate (red/white/blue), US route (black and white),
@@ -157,7 +163,7 @@ var rangeCache={};
 function range(l){if(l.fixed)return l.fixed;var key=l.k+':'+(D&&D.valid_utc)+':'+fcSteps.length;if(rangeCache[key])return rangeCache[key];var lo=1e9,hi=-1e9,f=NOW[l.k];
  if(f)for(var i=0;i<f.a.length;i++){var v=f.a[i];if(v===D.missing)continue;v/=f.scale;if(v<lo)lo=v;if(v>hi)hi=v}
  var ek=l.k==='fl'?'t':l.k;fcSteps.forEach(function(st){var a=st[ek];if(!a)return;for(var j=0;j<a.length;j++){if(a[j]<lo)lo=a[j];if(a[j]>hi)hi=a[j]}});
- lo=Math.floor(lo/10)*10;hi=Math.ceil(hi/10)*10;if(hi-lo<20)hi=lo+20;return (rangeCache[key]=[lo,hi]);}
+ lo=Math.floor(lo/10)*10;hi=Math.ceil(hi/10)*10;if(hi-lo<20)hi=lo+20;var r=[lo,hi];if(l.col===TEMP){r=[Math.max(lo,T_MIN),Math.min(hi,T_MAX)];r.under=lo<T_MIN;r.over=hi>T_MAX;}return (rangeCache[key]=r);}
 function paint(){var l=cur,f=F[l.k];if(!f){if(overlay)overlay.setOpacity(0);return}if(overlay)overlay.setOpacity(1);var key=D.valid_utc+':'+fcI+':'+l.k+(l.k==='t'||l.k==='fl'||fcI?':'+corrN+':'+Object.keys(live).length:'');
  if(!cache[key]){var W=1700,mercY=function(la){return Math.log(Math.tan(Math.PI/4+la*Math.PI/360))},yN=mercY(D.north),yS=mercY(D.south);
   var H=Math.round(W*(yN-yS)/((D.east-D.west)*Math.PI/180)),cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),im=g.createImageData(W,H),p=im.data;
@@ -205,8 +211,8 @@ function fmt(l,v){if(!isFinite(v))return '–';if(l.k==='vis')return v>=10?'10+'
  if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';return Math.round(v)+(l.k==='cc'||l.k==='rh'?'%':(l.k==='ws'||l.k==='wg')?'':'°');}
 function rampCss(l,lo,hi){var st=[],n=24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
 function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=rampCss(l,lo,hi);
- var div=l.k==='cc'||l.k==='rh'?25:l.k==='vis'?1:10,tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
- var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh')return t+'%';return t+'°';};
+ var div=l.k==='cc'||l.k==='rh'?25:l.k==='vis'?1:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
+ var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh')return t+'%';if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
  $('tm-ticks').innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
@@ -267,10 +273,29 @@ function nearby(lat,lon,skipId){var seen={},out=[];locs.forEach(function(l){var 
   var k=o.station||l.id;if(seen[k])return;seen[k]=1;out.push({l:l,o:o,d:d})});out.sort(function(a,b){return a.d-b.d});return out.slice(0,5);}
 function nearHtml(list){if(!list.length)return '';return '<h3>Nearby live stations</h3>'+list.map(function(n){var c=TEMP(n.o.temperature_f);
  return '<button type="button" data-id="'+n.l.id+'"><span>'+esc(locName(n.l))+'<small>'+esc(n.o.station||'')+' · '+(n.d*.621).toFixed(1)+' mi · '+(thirdParty(n.o)?'WU reading':n.o.station_selection==='configured'?'our station':'public')+'</small></span><i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+Math.round(n.o.temperature_f)+'°</i></button>'}).join('');}
-function openInspector(){explorer(DESK.matches&&!$('mx').hidden);$('mi').hidden=false;$('tm-dock').style.visibility=DESK.matches?'':'hidden';
- $('mi-near').querySelectorAll('button').forEach(function(b){b.onclick=function(){var l=locs.filter(function(x){return x.id===b.dataset.id})[0];if(l){map.panTo([l.lat,l.lon]);inspectStation(l)}}});$('mi-x').focus({preventScroll:true});}
-function closeInspector(){if($('mi').hidden)return;$('mi').hidden=true;$('tm-dock').style.visibility='';if(dropPin){map.removeLayer(dropPin);dropPin=null}lastInspect=null;if(selKey){selKey=null;layout()}}
+function openInspector(){explorer(DESK.matches&&!$('mx').hidden);var was=!$('mi').hidden;$('mi').hidden=false;sheet(was?sheetSt:'med');$('tm-dock').style.visibility=DESK.matches?'':'hidden';
+ $('mi-near').querySelectorAll('button').forEach(function(b){b.onclick=function(){var l=locs.filter(function(x){return x.id===b.dataset.id})[0];if(l){map.panTo([l.lat,l.lon]);inspectStation(l)}}});if(DESK.matches)$('mi-x').focus({preventScroll:true});}
+function closeInspector(){if($('mi').hidden)return;$('mi').hidden=true;$('mi').style.height='';$('tm-dock').style.visibility='';if(dropPin){map.removeLayer(dropPin);dropPin=null}lastInspect=null;if(selKey){selKey=null;layout()}}
 $('mi-x').onclick=closeInspector;
+// Phone bottom sheet with three heights: peek (name, value, badge), medium (metrics and source) and expanded
+// (everything, with the methodology open). Drag the handle or header; drag below peek to dismiss.
+var sheetSt='med',MI=$('mi');L.DomEvent.disableClickPropagation(MI);L.DomEvent.disableScrollPropagation(MI);
+function sheetH(){var top=MI.getBoundingClientRect().top-MI.scrollTop,pb=parseFloat(getComputedStyle(MI).paddingBottom)||0,vh=window.innerHeight,
+ b=function(id){var r=$(id).getBoundingClientRect();return r.bottom-top};var peek=Math.min(b('mi-badges')+Math.max(4,pb-12),vh*.4),med=Math.max(peek+60,Math.min(b('mi-src')+pb,vh*.62));
+ return {peek:peek,med:med,exp:Math.max(med,Math.min(vh*.88,MI.scrollHeight+2))}}
+function sheet(st){sheetSt=st;MI.classList.remove('st-peek','st-med','st-exp');if(DESK.matches){MI.style.height='';return}MI.classList.add('st-'+st);
+ $('mi-method').open=st==='exp';MI.style.height='auto';var h=sheetH();MI.style.height=h[st]+'px';if(st!=='exp')MI.scrollTop=0;}
+(function(){var y0,h0,t0,drag=false,moved=0;function zone(t){return t.closest&&t.closest('.mi-top')&&!t.closest('button')}
+ MI.addEventListener('pointerdown',function(e){if(DESK.matches||!zone(e.target))return;drag=true;moved=0;y0=e.clientY;t0=Date.now();h0=MI.getBoundingClientRect().height;MI.classList.add('dragging');try{MI.setPointerCapture(e.pointerId)}catch(_){}});
+ MI.addEventListener('pointermove',function(e){if(!drag)return;moved=e.clientY-y0;MI.style.height=Math.max(40,Math.min(window.innerHeight*.92,h0-moved))+'px';e.preventDefault()});
+ var end=function(e){if(!drag)return;drag=false;MI.classList.remove('dragging');var h=sheetH(),cur=MI.getBoundingClientRect().height,v=moved/Math.max(1,Date.now()-t0),order=['peek','med','exp'];
+  if(Math.abs(moved)<6){sheet(sheetSt==='exp'?'med':order[order.indexOf(sheetSt)+1]);return}
+  if(cur<h.peek-40||(sheetSt==='peek'&&v>.6)){closeInspector();return}
+  var best='peek';order.forEach(function(k){if(Math.abs(h[k]-cur)<Math.abs(h[best]-cur))best=k});
+  if(Math.abs(v)>.5){var i=order.indexOf(sheetSt)+(v<0?1:-1);best=order[Math.max(0,Math.min(2,i))]}sheet(best)};
+ MI.addEventListener('pointerup',end);MI.addEventListener('pointercancel',end);
+ $('mi-method').addEventListener('toggle',function(){if(DESK.matches||MI.hidden)return;if($('mi-method').open&&sheetSt!=='exp')sheet('exp')});
+ window.addEventListener('resize',function(){if(!MI.hidden)sheet(sheetSt)});})();
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('mi').hidden)closeInspector();else if(!$('mx').hidden&&!DESK.matches)explorer(false)}});
 function stamp(iso){return iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):''}
 function validTxt(){return D?stamp(D.valid_utc.replace(/Z?$/,'Z')):''}
@@ -282,7 +307,8 @@ function inspectPoint(lat,lon,title){lastInspect={lat:lat,lon:lon,title:title};i
  $('mi-badges').innerHTML=adjusted?'<span class="badge adj">Estimate · NOAA analysis adjusted by nearby stations</span>':'<span class="badge grid">NOAA gridded analysis</span>';
  $('mi-grid').innerHTML=cell('Feels like',fmt(BY.fl,g.fl))+cell('Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–')+cell('Humidity',isFinite(rhOf(g.t,g.td))?Math.round(rhOf(g.t,g.td))+'%':'–')
   +cell('Wind',windTxt(g.ws,g.wd))+cell('Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–')+cell('Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility',visTxt(g.vis))+cell('Pressure','<small style="color:var(--muted);font-weight:600">Station readings only</small>');
- $('mi-note').innerHTML='<b>Source:</b> '+RTMA_T+', valid '+validTxt()+'. This is an analysis of the grid at this point, not a live reading.'+(adjusted?' Temperature adjusted '+(adj>0?'+':'')+Math.round(adj)+'° toward nearby live stations.':'');
+ $('mi-src').textContent='NOAA 2.5 km analysis · valid '+validTxt()+(adjusted?' · station-adjusted':'');
+ $('mi-note').innerHTML='<b>NOAA analysis.</b> '+RTMA_T+', valid '+validTxt()+'. An analysis blends observations, satellite and a short model run onto a 2.5 km grid every 15 minutes. It is an estimate for this point, not a live reading.'+(adjusted?' Temperature adjusted '+(adj>0?'+':'')+Math.round(adj)+'° toward nearby live stations.':'');
  $('mi-near').innerHTML=nearHtml(nearby(lat,lon));openInspector();}
 function inspectStation(l){lastInspect={station:l};if(fcI){inspectPoint(l.lat,l.lon,locName(l));return}var o=live[l.id];if(!o){inspectPoint(l.lat,l.lon,locName(l));return}var g=gridAt(l.lat,l.lon);
  if(dropPin){map.removeLayer(dropPin);dropPin=null}selKey=locName(l);layout();var isFresh=fresh(o),wu=thirdParty(o);
@@ -294,7 +320,8 @@ function inspectStation(l){lastInspect={station:l};if(fcI){inspectPoint(l.lat,l.
   +cell('Wind',windTxt(o.wind_mph,o.wind_direction_deg))+cell('Gusts',isFinite(o.wind_gust_mph)?Math.round(o.wind_gust_mph)+' mph':'–')+cell('Pressure',isFinite(o.pressure_inhg)?o.pressure_inhg.toFixed(2)+' in':'–')
   +cell('Clouds <small>(NOAA)</small>',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility <small>(NOAA)</small>',visTxt(g.vis));
  var diff=isFinite(g.raw)?o.temperature_f-g.raw:NaN;
- $('mi-note').innerHTML='<b>Source:</b> '+esc(o.station||'station')+' · '+srcLabel(o)+(o.observed_utc?', observed '+stamp(o.observed_utc):'')+'. Clouds and visibility come from the NOAA analysis.'
+ $('mi-src').textContent=(o.station||'Station')+' · '+srcLabel(o)+(o.observed_utc?' · observed '+stamp(o.observed_utc):'');
+ $('mi-note').innerHTML='<b>Station observation.</b> '+esc(o.station||'station')+' · '+srcLabel(o)+(o.observed_utc?', observed '+stamp(o.observed_utc):'')+'. Clouds and visibility are not measured here; they come from the NOAA analysis.'
   +(isFinite(diff)?' NOAA’s 2.5 km analysis has '+Math.round(g.raw)+'° here'+(Math.abs(diff)>=2?' — this station is running '+Math.abs(Math.round(diff))+'° '+(diff>0?'warmer':'colder')+'.':'.'):'')
   +(wu?' Third-party reading: shown, but not used to adjust the map.':'');
  $('mi-near').innerHTML=nearHtml(nearby(l.lat,l.lon,l.id));openInspector();}
@@ -356,7 +383,7 @@ function timeline(){var box=$('tm-time');if(fcSteps.length<2){box.hidden=true;re
  $('tm-tday').textContent=fcI?longWhen(fcSteps[fcI]):'Now';
  $('tm-tsub').textContent=fcI?'+'+Math.round((fcSteps[fcI].ms-Date.now())/3600000)+' hr':'Current conditions';$('tm-tsub').className=fcI?'fc':'';
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
- document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog is available for now only':''});}
+ document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog: current analysis only, no forecast':''});}
 function setStep(i){i=Math.max(0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&!F[cur.k]){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
  timeline();status();paint();isolines();legend();layout();arrows();extremes();
  if(lastInspect&&!$('mi').hidden){var li=lastInspect;if(li.station)inspectStation(li.station);else inspectPoint(li.lat,li.lon,li.title)}}
@@ -370,8 +397,9 @@ function inspectForecast(lat,lon,title){var g=gridAt(lat,lon),s=fcSteps[fcI];if(
  $('mi-title').textContent=title||'Dropped pin';$('mi-sub').textContent=(title?'':placeName(lat,lon)+' · ')+fcWhen(s,true);
  $('mi-temp').textContent=Math.round(g.t)+'°';$('mi-badges').innerHTML='<span class="badge fc">EPS forecast · '+esc(fcWhen(s))+'</span>';
  $('mi-grid').innerHTML=cell('Likely range',isFinite(lo)?Math.round(lo)+'° – '+Math.round(hi)+'°':'–')+cell('Feels like',fmt(BY.fl,g.fl))+cell('Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–')+cell('Humidity',isFinite(rhOf(g.t,g.td))?Math.round(rhOf(g.t,g.td))+'%':'–')
-  +cell('Wind',windTxt(g.ws,g.wd))+cell('Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–')+cell('Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility','<small style="color:var(--muted);font-weight:600">Now only</small>');
- $('mi-note').innerHTML='<b>Source:</b> ECMWF ensemble mean of '+(s.m||50)+' members (run started '+runTxt()+' PT): adjusted to 2.5 km terrain. The first hours also lean on NOAA’s analysis valid '+validTxt()+'. Likely range is the middle 80% of members. A forecast, not an observation.';
+  +cell('Wind',windTxt(g.ws,g.wd))+cell('Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–')+cell('Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility','<small style="color:var(--muted);font-weight:600">Current analysis only</small>');
+ $('mi-src').textContent='ECMWF ensemble · '+(s.m||50)+' members · run '+runTxt()+' PT · terrain-adjusted';
+ $('mi-note').innerHTML='<b>Ensemble mean.</b> ECMWF runs its model '+(s.m||50)+' times with slightly different starting conditions (run started '+runTxt()+' PT); the value shown is the average of those runs, valid '+esc(fcWhen(s,true))+'.<br><br><b>Likely range.</b> The middle 80% of the runs: 1 in 10 came in colder than the low end and 1 in 10 warmer than the high end.<br><br><b>Terrain adjustment.</b> The ensemble grid is about 25 km, so temperature and dew point are adjusted to the 2.5 km terrain using elevation.<br><br><b>NOAA analysis.</b> The first hours start from NOAA’s current analysis (valid '+validTxt()+') and nearby live stations, then hand off to the ensemble over about a day.<br><br><b>Forecast, not observation.</b> Nothing here was measured; visibility has no forecast and shows the current analysis only.';
  $('mi-near').innerHTML='';openInspector();}
 
 // ---------- Warmest / coldest in view ----------
