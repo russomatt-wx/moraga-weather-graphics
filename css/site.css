@@ -2664,3 +2664,12 @@ html[data-theme="light"] #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { ba
 #public-shell .dwl-map-txt small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
 #public-shell .dwl-map-go { font-size: 22px; color: #7dd3fc; }
 html[data-theme="light"] #public-shell .dwl-map-link { background: #fff; border-color: rgba(13, 34, 54, .1); }
+
+/* Main sections: four tabs with an icon above a short label */
+.dwl-toggle.dwl-nav4 a, .dwl-toggle.dwl-nav4 button, #public-shell .dwl-toggle.dwl-nav4 button {
+  display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 7px 4px 6px !important; font-size: 12.5px !important; font-weight: 700; letter-spacing: .01em; line-height: 1.1; border-radius: 16px; }
+.dwl-toggle.dwl-nav4 { border-radius: 20px; }
+.dwl-toggle.dwl-nav4 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dwl-toggle.dwl-nav4 > :focus-visible { outline: 2px solid #4fb3ff; outline-offset: 1px; }
+@media (max-width: 360px) { .dwl-toggle.dwl-nav4 a, .dwl-toggle.dwl-nav4 button, #public-shell .dwl-toggle.dwl-nav4 button { font-size: 11.5px !important; } }

@@ -1,0 +1,284 @@
+/* Diablo Weather Lab — Weather Map (map.html).
+   Data: map-data/norcal_temp.json, built every 30 minutes by scripts/temp_map.py from NOAA's RTMA rapid
+   update analysis (2.5 km temperature / feels like; 5 km dew point, wind, gusts, cloud, visibility, land mask).
+   Live readings: the site's worker /observations?city=<id>, cached per phone as dwl-obs-<id>. */
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var THEME=document.documentElement.dataset.theme||'navy',LIGHT=THEME==='light';
+
+// ---------- Color scales (temperature matches the rest of the site) ----------
+function ramp(stops){return function(v){if(!isFinite(v))return null;if(v<=stops[0][0])return stops[0][1];for(var k=1;k<stops.length;k++)if(v<=stops[k][0]){var a=stops[k-1],b=stops[k],w=(v-a[0])/(b[0]-a[0]);return a[1].map(function(x,i){return Math.round(x+(b[1][i]-x)*w)})}return stops[stops.length-1][1];}}
+var TEMP=ramp([[20,[105,68,186]],[30,[88,114,217]],[40,[54,158,224]],[50,[28,181,184]],[60,[55,185,90]],[70,[255,220,55]],[80,[255,144,36]],[90,[228,44,51]],[100,[218,42,115]],[110,[239,79,161]]]);
+var DEW=ramp([[0,[146,104,66]],[20,[186,142,84]],[32,[208,190,118]],[42,[132,196,104]],[52,[38,172,132]],[60,[28,138,190]],[68,[70,86,200]],[76,[132,56,170]]]);
+var RH=ramp([[0,[160,98,52]],[20,[204,150,78]],[40,[214,204,120]],[60,[96,188,120]],[80,[30,150,180]],[100,[40,84,190]]]);
+var WIND=ramp([[0,[44,74,120]],[4,[48,128,190]],[9,[40,184,170]],[14,[132,206,84]],[20,[250,212,60]],[28,[246,140,40]],[38,[222,52,60]],[50,[196,56,176]]]);
+var CLOUD=ramp([[0,[150,165,182]],[100,[236,241,247]]]);
+var FOG=ramp([[0,[255,255,255]],[1,[236,240,246]],[3,[196,208,222]],[7,[150,168,190]]]);
+var css=function(c){return 'rgb('+c.join(',')+')'};
+function lum(c){return (.299*c[0]+.587*c[1]+.114*c[2])/255}
+var DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function compass(d){return isFinite(d)?DIRS[Math.round(((d%360)+360)%360/22.5)%16]:''}
+function rhOf(t,td){if(!isFinite(t)||!isFinite(td))return NaN;var tc=(t-32)*5/9,dc=(td-32)*5/9;return Math.max(0,Math.min(100,100*Math.exp(17.625*dc/(243.04+dc))/Math.exp(17.625*tc/(243.04+tc))));}
+function feels(t,td,w){if(!isFinite(t))return NaN;if(t<=50&&w>3)return 35.74+.6215*t+(-35.75+.4275*t)*Math.pow(w,.16);
+ if(t>=80&&isFinite(td)){var rh=rhOf(t,td),hi=-42.379+2.04901523*t+10.14333127*rh-.22475541*t*rh-.00683783*t*t-.05481717*rh*rh+.00122874*t*t*rh+.00085282*t*rh*rh-.00000199*t*t*rh*rh;return Math.max(t,hi)}return t;}
+
+var ICON={
+ t:'<path d="M14 14.5V5a2 2 0 1 0-4 0v9.5a4 4 0 1 0 4 0z"/>',
+ fl:'<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M17.5 7.5h3M17.5 11h2"/>',
+ td:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+ rh:'<path d="M8 4s4 4.4 4 7.4a4 4 0 0 1-8 0C4 8.4 8 4 8 4z"/><path d="M16.5 10s3.5 3.8 3.5 6.4a3.5 3.5 0 0 1-7 0c0-2.6 3.5-6.4 3.5-6.4z"/>',
+ ws:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/>',
+ wg:'<path d="M3 7h9a2.5 2.5 0 1 0-2.5-2.5M3 11h14a3 3 0 1 1-3 3"/><path d="M15 17l-2 4M19 17l-2 4M11 17l-2 4"/>',
+ cc:'<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/>',
+ vis:'<path d="M3 9h18M5 13h14M3 17h18M7 5h10"/>'};
+var ico=function(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[k]+'</svg>'};
+var RTMA_T='NOAA RTMA 2.5 km analysis',RTMA_C='NOAA RTMA analysis (5 km)';
+// The working layer catalogue: only layers whose data the pipeline really provides.
+var LAYERS=[
+ {k:'t',cat:'Temperature',name:'Temperature',tab:'Temp',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
+  live:function(o){return o.temperature_f},about:'Air temperature 2 m above ground. Colors are NOAA’s analysis, nudged toward our live neighborhood stations within a few miles. Lines every 10°, every 5° when zoomed in.'},
+ {k:'fl',cat:'Temperature',name:'Feels like',tab:'Feels',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
+  live:function(o){return feels(o.temperature_f,o.dew_point_f,o.wind_mph||0)},about:'Wind chill when it’s 50° or colder and breezy, heat index when it’s 80° or warmer; otherwise the air temperature.'},
+ {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:DEW,alpha:190,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',fixed:[0,70],src:RTMA_C,
+  live:function(o){return o.dew_point_f},about:'How much moisture is in the air. Above 60° feels muggy; a dew point close to the temperature means dew, frost or fog.'},
+ {k:'rh',cat:'Temperature',name:'Humidity',tab:'Humidity',col:RH,alpha:185,unit:'%',hi:'Most humid',lo:'Driest',fixed:[0,100],src:RTMA_C+', from temperature and dew point',
+  live:function(o){return isFinite(o.humidity_pct)?o.humidity_pct:rhOf(o.temperature_f,o.dew_point_f)},about:'Relative humidity. Under 20% is very dry (fire weather); near 100% means saturated air, often fog or drizzle.'},
+ {k:'ws',cat:'Wind',name:'Wind',tab:'Wind',col:WIND,alpha:178,unit:'mph',hi:'Windiest',fixed:[0,40],src:RTMA_C,arrows:true,
+  live:function(o){return o.wind_mph},about:'Sustained wind 10 m above ground. Arrows point where the wind is blowing.'},
+ {k:'wg',cat:'Wind',name:'Gusts',tab:'Gusts',col:WIND,alpha:178,unit:'mph',hi:'Strongest gust',fixed:[0,50],src:RTMA_C,arrows:true,
+  live:function(o){return o.wind_gust_mph},about:'Peak wind gusts. Arrows show the wind direction.'},
+ {k:'cc',cat:'Sky & visibility',name:'Clouds',tab:'Clouds',col:CLOUD,alpha:function(v){return Math.round(Math.min(1,v/100)*225)},unit:'%',fixed:[0,100],dark:true,src:RTMA_C,
+  about:'Total cloud cover from NOAA’s analysis of satellite and station data. Clear areas show the map.'},
+ {k:'vis',cat:'Sky & visibility',name:'Fog & visibility',tab:'Fog',col:FOG,alpha:function(v){return v>=7?0:Math.round(Math.pow((7-v)/7,.75)*235)},unit:'mi',lo:'Lowest visibility',fixed:[0,7],dark:true,src:RTMA_C,
+  about:'Shown only where visibility drops below 7 miles. Bright white is dense fog (under ¼ mile).'}];
+var BY={};LAYERS.forEach(function(l){BY[l.k]=l});
+var alphaOf=function(l,v){return typeof l.alpha==='function'?l.alpha(v):(l.k==='ws'&&v<1?90:l.alpha)};
+
+var DATA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-data/norcal_temp.json','map-data/norcal_temp.json'];
+var OBS='https://moraga-live-observations.russo-matt.workers.dev/observations?city=';
+var q=new URLSearchParams(location.search),locs=window.DWL_LOCATIONS||[];
+var home=(window.DWL_LOC||{})[q.get('loc')]||null;
+var cur=BY[q.get('layer')]||null;if(!cur){try{cur=BY[localStorage.getItem('dwl-map-layer')]}catch(_){}}cur=cur||BY.t;
+if(home)$('tm-back').href='index.html?city='+encodeURIComponent(home.key)+'#local';
+var DESK=window.matchMedia('(min-width: 900px)');
+
+// ---------- Map + basemap ----------
+var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:6,maxZoom:12,maxBounds:[[35.6,-126],[42.9,-117.8]],maxBoundsViscosity:.8,zoomSnap:.5,tap:false})
+ .setView(home?[home.lat,home.lon]:[38.4,-121.9],home?10:7);
+[['field',320],['iso',326],['roads',330],['arrows',340],['labels',450]].forEach(function(p){map.createPane(p[0]);map.getPane(p[0]).style.zIndex=p[1];map.getPane(p[0]).style.pointerEvents='none'});
+var PM='basemap/norcal.pmtiles',theme;
+try{theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':THEME==='black'?'black':'dark',lang:'en'})}catch(_){theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':'dark',lang:'en'})}
+protomapsL.leafletLayer({url:PM,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
+var lines=theme.paintRules.filter(function(r){var s=r.symbolizer&&r.symbolizer.constructor&&r.symbolizer.constructor.name;return /Line/i.test(s||'')});
+if(lines.length)protomapsL.leafletLayer({url:PM,paintRules:lines,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
+protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:theme.labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
+if(home)L.marker([home.lat,home.lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin"></div>',iconSize:[16,16]}),interactive:false,zIndexOffset:-100}).addTo(map);
+
+// ---------- Fields ----------
+var D=null,F={},rawT=null;
+function field(a,nx,ny,step,scale,nearest){return {a:a,nx:nx,ny:ny,step:step,scale:scale||1,nearest:!!nearest}}
+function val(f,lat,lon){if(!f||!D)return NaN;var fy=(D.north-lat)/f.step,fx=(lon-D.west)/f.step;
+ if(fx<0||fy<0||fx>f.nx-1||fy>f.ny-1)return NaN;var M=D.missing,g=function(x,y){var v=f.a[y*f.nx+x];return v===M?NaN:v/f.scale};
+ if(f.nearest)return g(Math.round(fx),Math.round(fy));
+ var x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(x0+1,f.nx-1),y1=Math.min(y0+1,f.ny-1),dx=fx-x0,dy=fy-y0;
+ var a=g(x0,y0),b=g(x1,y0),c=g(x0,y1),d=g(x1,y1);
+ if(!(isFinite(a)&&isFinite(b)&&isFinite(c)&&isFinite(d))){var s=0,n=0;[a,b,c,d].forEach(function(v){if(isFinite(v)){s+=v;n++}});return n?s/n:NaN}
+ return a*(1-dx)*(1-dy)+b*dx*(1-dy)+c*(1-dx)*dy+d*dx*dy;}
+function buildFields(d){D=d;F={};rawT=field(d.t,d.nx,d.ny,d.step);F.t=rawT;if(d.fl)F.fl=field(d.fl,d.nx,d.ny,d.step);
+ var c=d.coarse;if(!c)return;['td','ws','wg','cc'].forEach(function(k){if(c[k])F[k]=field(c[k],c.nx,c.ny,c.step)});
+ if(c.vis)F.vis=field(c.vis,c.nx,c.ny,c.step,c.vis_scale||10);if(c.wd)F.wd=field(c.wd,c.nx,c.ny,c.step,1,true);
+ if(c.td){var rh=new Int16Array(c.nx*c.ny);for(var y=0;y<c.ny;y++)for(var x=0;x<c.nx;x++){var i=y*c.nx+x,td=c.td[i],t=val(rawT,d.north-y*c.step,d.west+x*c.step);rh[i]=td===d.missing||!isFinite(t)?d.missing:Math.round(rhOf(t,td))}
+  F.rh=field(rh,c.nx,c.ny,c.step);}}
+
+// ---------- Live readings + station correction ----------
+// Our neighborhood stations see what a 2.5 km analysis can't (cold hollows, sheltered valleys). The temperature
+// field is nudged toward each fresh public or own station within a few km. Third-party Weather Underground
+// stations are shown as readings only and never used to adjust the field.
+var live={},corrN=0,FRESH=90*60000;
+function fresh(o){return !!o&&isFinite(o.temperature_f)&&(!o.observed_utc||Date.now()-Date.parse(o.observed_utc)<=FRESH)}
+function thirdParty(o){return o&&o.station_selection==='weather_underground'}
+function srcLabel(o){return thirdParty(o)?'Weather Underground station (third party)':o.station_selection==='configured'?'Our own station':'Public station (NWS network)'}
+function applyCorrections(){if(!D)return;var st={};
+ locs.forEach(function(l){var o=live[l.id];if(!fresh(o)||thirdParty(o))return;var k=o.station||l.id;(st[k]=st[k]||{t:o.temperature_f,la:0,lo:0,n:0});st[k].la+=l.lat;st[k].lo+=l.lon;st[k].n++;});
+ var nx=D.nx,ny=D.ny,step=D.step,num=new Float32Array(nx*ny),den=new Float32Array(nx*ny),S=0.04,R=Math.ceil(3*S/step),cl=Math.cos(38.5*Math.PI/180),n=0;
+ Object.keys(st).forEach(function(k){var s=st[k],la=s.la/s.n,lo=s.lo/s.n,base=val(rawT,la,lo);if(!isFinite(base))return;var r=s.t-base;if(Math.abs(r)>12)return;n++;
+  var cx=Math.round((lo-D.west)/step),cy=Math.round((D.north-la)/step);
+  for(var y=Math.max(0,cy-R);y<=Math.min(ny-1,cy+R);y++)for(var x=Math.max(0,cx-R);x<=Math.min(nx-1,cx+R);x++){
+   var dla=(D.north-y*step)-la,dlo=((D.west+x*step)-lo)*cl,w=Math.exp(-(dla*dla+dlo*dlo)/(2*S*S));if(w<.01)continue;num[y*nx+x]+=w*r;den[y*nx+x]+=w;}});
+ corrN=n;var M=D.missing,t=new Int16Array(nx*ny),fl=D.fl?new Int16Array(nx*ny):null;
+ for(var i=0;i<nx*ny;i++){var c=den[i]>0?num[i]/(den[i]+.12):0,v=D.t[i];t[i]=v===M?M:Math.round(v+c);if(fl){var u=D.fl[i];fl[i]=u===M?M:Math.round(u+c)}}
+ F.t=field(t,nx,ny,step);if(fl)F.fl=field(fl,nx,ny,step);}
+
+// ---------- Painting ----------
+var overlay=null,isoLayer=null,isoMinor=null,cache={},renderer=L.canvas({pane:'iso',padding:.3});
+function range(l){if(l.fixed)return l.fixed;var f=F[l.k],lo=1e9,hi=-1e9;for(var i=0;i<f.a.length;i++){var v=f.a[i];if(v===D.missing)continue;if(v<lo)lo=v;if(v>hi)hi=v}
+ lo=Math.floor(lo/10)*10;hi=Math.ceil(hi/10)*10;if(hi-lo<20)hi=lo+20;return [lo,hi];}
+function paint(){var l=cur,f=F[l.k];if(!f)return;var key=D.valid_utc+':'+l.k+(l.k==='t'||l.k==='fl'?':'+corrN+':'+Object.keys(live).length:'');
+ if(!cache[key]){var W=1100,mercY=function(la){return Math.log(Math.tan(Math.PI/4+la*Math.PI/360))},yN=mercY(D.north),yS=mercY(D.south);
+  var H=Math.round(W*(yN-yS)/((D.east-D.west)*Math.PI/180)),cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),im=g.createImageData(W,H),p=im.data;
+  for(var r=0;r<H;r++){var my=yN-(r+.5)/H*(yN-yS),lat=(2*Math.atan(Math.exp(my))-Math.PI/2)*180/Math.PI;
+   for(var c=0;c<W;c++){var v=val(f,lat,D.west+(c+.5)/W*(D.east-D.west));if(!isFinite(v))continue;var col=l.col(v),k=(r*W+c)*4;p[k]=col[0];p[k+1]=col[1];p[k+2]=col[2];p[k+3]=alphaOf(l,v);}}
+  g.putImageData(im,0,0);cache[key]=cv.toDataURL('image/png');}
+ if(overlay)overlay.setUrl(cache[key]);else overlay=L.imageOverlay(cache[key],[[D.south,D.west],[D.north,D.east]],{pane:'field',className:'tm-field'}).addTo(map);}
+// Isotherms: marching squares on the grid itself, so the lines agree exactly with the colors.
+function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}var l=cur,f=F[l.k];if(!l.iso||!f)return;
+ var nx=f.nx,ny=f.ny,M=D.missing,s=f.step,minor=[],major=[],step=l.iso,P=function(x,y){return [D.north-y*s,D.west+x*s]};
+ for(var y=0;y<ny-1;y++)for(var x=0;x<nx-1;x++){var a=f.a[y*nx+x],b=f.a[y*nx+x+1],c=f.a[(y+1)*nx+x+1],d=f.a[(y+1)*nx+x];
+  if(a===M||b===M||c===M||d===M)continue;var mn=Math.min(a,b,c,d),mx=Math.max(a,b,c,d);if(mx-mn<1e-6)continue;
+  for(var L0=Math.ceil((mn+.001)/step)*step;L0<=mx;L0+=step){var Lv=L0-.5,pts=[];
+   if((a<Lv)!==(b<Lv))pts.push(P(x+(Lv-a)/(b-a),y));if((b<Lv)!==(c<Lv))pts.push(P(x+1,y+(Lv-b)/(c-b)));
+   if((d<Lv)!==(c<Lv))pts.push(P(x+(Lv-d)/(c-d),y+1));if((a<Lv)!==(d<Lv))pts.push(P(x,y+(Lv-a)/(d-a)));
+   var out=(L0%(step*2)===0)?major:minor;
+   if(pts.length===2)out.push(pts);else if(pts.length===4){var ctr=(a+b+c+d)/4;if((ctr<Lv)===(a<Lv)){out.push([pts[0],pts[1]]);out.push([pts[2],pts[3]])}else{out.push([pts[3],pts[0]]);out.push([pts[1],pts[2]])}}}}
+ var ink=LIGHT?'#0b1724':'#fff';
+ isoMinor=L.polyline(minor,{renderer:renderer,color:ink,opacity:LIGHT?.2:.18,weight:1,interactive:false,smoothFactor:0});
+ isoLayer=L.layerGroup([L.polyline(major,{renderer:renderer,color:ink,opacity:LIGHT?.32:.3,weight:1.2,interactive:false,smoothFactor:0})]).addTo(map);isoZoom();}
+function isoZoom(){if(!isoLayer||!isoMinor)return;var want=map.getZoom()>=8.5;if(want&&!isoLayer.hasLayer(isoMinor))isoLayer.addLayer(isoMinor);else if(!want&&isoLayer.hasLayer(isoMinor))isoLayer.removeLayer(isoMinor);}
+map.on('zoomend',isoZoom);
+
+// ---------- Wind arrows ----------
+var arrowCv=document.createElement('canvas');arrowCv.className='tm-arrows';map.getPane('arrows').appendChild(arrowCv);
+function arrows(){var g=arrowCv.getContext('2d'),sz=map.getSize(),dpr=window.devicePixelRatio||1;arrowCv.width=sz.x*dpr;arrowCv.height=sz.y*dpr;arrowCv.style.width=sz.x+'px';arrowCv.style.height=sz.y+'px';
+ L.DomUtil.setPosition(arrowCv,map.containerPointToLayerPoint([0,0]));g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,sz.x,sz.y);if(!cur.arrows||!F.ws||!F.wd)return;
+ var sp=46;for(var y=sp/2;y<sz.y;y+=sp)for(var x=sp/2+((y/sp|0)%2)*sp/2;x<sz.x;x+=sp){var ll=map.containerPointToLatLng([x,y]),w=val(F.ws,ll.lat,ll.lng),d=val(F.wd,ll.lat,ll.lng);
+  if(!isFinite(w)||!isFinite(d)||w<1)continue;var len=Math.min(26,9+w*.9),ang=(d+180)*Math.PI/180;
+  g.save();g.translate(x,y);g.rotate(ang);g.lineCap='round';g.lineJoin='round';
+  for(var pass=0;pass<2;pass++){g.strokeStyle=pass?'rgba(255,255,255,.92)':'rgba(4,14,26,.55)';g.lineWidth=pass?1.8:4;g.beginPath();g.moveTo(0,len/2);g.lineTo(0,-len/2);g.moveTo(-4.5,-len/2+5.5);g.lineTo(0,-len/2);g.lineTo(4.5,-len/2+5.5);g.stroke();}
+  g.restore();}}
+map.on('moveend zoomend resize',arrows);map.on('zoomstart',function(){arrowCv.style.opacity=0});map.on('zoomend',function(){arrowCv.style.opacity=1});
+
+// ---------- Header status: analysis valid time and freshness ----------
+var lastOk=0;
+function status(){var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot stale"></span>Map data unavailable';return}
+ var v=new Date(D.valid_utc.replace(/Z?$/,'Z')),age=(Date.now()-v)/60000,cls=age<=45?'current':age<=120?'delayed':'stale',word=cls==='current'?'Current':cls==='delayed'?'Delayed':'Out of date';
+ el.innerHTML='<span class="tm-dot '+cls+'" aria-hidden="true"></span>Analysis<span class="long"> valid</span> '+v.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' · '+word;
+ el.title=word+': NOAA analysis valid '+v.toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+' (not a live observation)';}
+
+// ---------- Legend, layer button, explorer ----------
+function fmt(l,v){if(!isFinite(v))return '–';if(l.k==='vis')return v>=10?'10+':v<1?(Math.round(v*4)/4).toString().replace(/^0/,''):Math.round(v).toString();
+ if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';return Math.round(v)+(l.k==='cc'||l.k==='rh'?'%':(l.k==='ws'||l.k==='wg')?'':'°');}
+function rampCss(l,lo,hi){var st=[],n=24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
+function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=rampCss(l,lo,hi);
+ var div=l.k==='cc'||l.k==='rh'?25:l.k==='vis'?1:10,tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
+ var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh')return t+'%';return t+'°';};
+ $('tm-ticks').innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
+ $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
+ var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
+ $('tm-src').innerHTML='<span>'+esc(l.src)+(v?' · valid '+v:'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<span class="key"><i></i>live station</span>':'');
+ $('tm-name').innerHTML=esc(l.name)+' <small>Northern California</small>';$('tm-layer-ico').innerHTML=ico(l.k);$('tm-layer-name').textContent=l.tab;
+ $('mx-about').textContent=l.about;}
+function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l){if(!F[l.k])return;if(cats.indexOf(l.cat)<0)cats.push(l.cat)});
+ box.innerHTML=cats.map(function(c){return '<div class="mx-cat"><h3>'+esc(c)+'</h3><div class="mx-grid">'+LAYERS.filter(function(l){return l.cat===c&&F[l.k]}).map(function(l){var rg=range(l);
+  return '<button type="button" class="mx-item" data-k="'+l.k+'" aria-pressed="'+(l===cur)+'">'+ico(l.k)+'<b>'+esc(l.name)+'</b><span class="mini" style="background:'+rampCss(l,rg[0],rg[1])+'"></span></button>'}).join('')+'</div></div>'}).join('');
+ box.querySelectorAll('.mx-item').forEach(function(b){b.onclick=function(){setLayer(b.dataset.k);if(!DESK.matches)explorer(false)}});}
+function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));
+ if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
+$('tm-layer-btn').onclick=function(){explorer()};$('mx-x').onclick=function(){explorer(false);$('tm-layer-btn').focus()};
+function setLayer(k){if(!F[k])k='t';cur=BY[k];try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
+ var u=new URL(location.href);if(k==='t')u.searchParams.delete('layer');else u.searchParams.set('layer',k);history.replaceState(null,'',u);
+ document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k))});
+ if(!D)return;paint();isolines();legend();layout();arrows();extremes();}
+
+// ---------- Bubbles ----------
+var bubbles=L.layerGroup().addTo(map),cityLayer=L.layerGroup().addTo(map),selKey=null;
+function bubble(lat,lon,v,isLive,key,onTap){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,wide=l.k==='cc'||l.k==='vis'||l.k==='rh'||((l.k==='ws'||l.k==='wg')&&v<1);
+ var html='<div class="tm-bub'+(isLive?' live':'')+(dark?' dark':'')+(wide?' wide':'')+(key===selKey?' sel':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'</div>';
+ var m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:html,iconSize:[wide?48:40,40],iconAnchor:[wide?24:20,20]}),keyboard:true,title:key,riseOnHover:true});
+ m.on('click',function(e){L.DomEvent.stopPropagation(e);onTap()});m.on('keypress',function(e){if(e.originalEvent.key==='Enter')onTap()});return m;}
+function near(lat,lon,list,d){return list.some(function(o){return Math.abs(o.lat-lat)<d&&Math.abs(o.lon-lon)<d*1.3})}
+function locName(l){return l.neighborhood===l.area?l.area:l.neighborhood+', '+l.area}
+function cityVal(c){var l=cur;if(l.k==='t'||l.k==='fl'||l.k==='rh'){var v=val(F[l.k],c.lat,c.lon);return isFinite(v)?v:c[l.k]}return c[l.k]!=null?c[l.k]:val(F[l.k],c.lat,c.lon)}
+function layout(){if(!D)return;var z=map.getZoom(),b=map.getBounds().pad(.15),l=cur;cityLayer.clearLayers();bubbles.clearLayers();
+ var placed=[],minPx=46,ok=function(lat,lon){var p=map.latLngToLayerPoint([lat,lon]);if(placed.some(function(q){return Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<minPx}))return false;placed.push(p);return true};
+ if(z>=9&&l.live&&l.k!=='vis')locs.forEach(function(lc){var o=live[lc.id];if(!fresh(o)||!b.contains([lc.lat,lc.lon]))return;var v=l.live(o);if(!isFinite(v))return;
+  if(ok(lc.lat,lc.lon))bubble(lc.lat,lc.lon,v,true,locName(lc),function(){inspectStation(lc)}).addTo(bubbles);});
+ (D.cities||[]).forEach(function(c){if(!b.contains([c.lat,c.lon]))return;if(z>=9&&l.live&&near(c.lat,c.lon,locs,.06))return;var v=cityVal(c);if(!isFinite(v))return;
+  if(l.k==='vis'&&v>=7)return;if(ok(c.lat,c.lon))bubble(c.lat,c.lon,v,false,c.name,function(){inspectPoint(c.lat,c.lon,c.name)}).addTo(cityLayer);});}
+map.on('zoomend moveend',function(){layout();extremes()});
+
+// ---------- Location inspector ----------
+var dropPin=null;
+function cell(k,v){return '<div><dt>'+k+'</dt><dd>'+v+'</dd></div>'}
+function windTxt(ws,wd,wg){if(!isFinite(ws))return '–';if(ws<1)return 'Calm';return compass(wd)+' '+Math.round(ws)+' mph'}
+function gridAt(lat,lon){return {t:val(F.t,lat,lon),raw:val(rawT,lat,lon),fl:val(F.fl,lat,lon),td:val(F.td,lat,lon),ws:val(F.ws,lat,lon),wd:val(F.wd,lat,lon),wg:val(F.wg,lat,lon),cc:val(F.cc,lat,lon),vis:val(F.vis,lat,lon)}}
+function visTxt(v){return isFinite(v)?(v>=10?'10+ mi':(v<1?v.toFixed(1):Math.round(v))+' mi'+(v<.6?' · dense fog':v<3?' · fog':'')):'–'}
+function km(a,b,c,d){var x=(d-b)*Math.cos((a+c)/2*Math.PI/180),y=c-a;return Math.sqrt(x*x+y*y)*111.2}
+function nearby(lat,lon,skipId){var seen={},out=[];locs.forEach(function(l){var o=live[l.id];if(!fresh(o)||l.id===skipId)return;var d=km(lat,lon,l.lat,l.lon);if(d>12)return;
+  var k=o.station||l.id;if(seen[k])return;seen[k]=1;out.push({l:l,o:o,d:d})});out.sort(function(a,b){return a.d-b.d});return out.slice(0,5);}
+function nearHtml(list){if(!list.length)return '';return '<h3>Nearby live stations</h3>'+list.map(function(n){var c=TEMP(n.o.temperature_f);
+ return '<button type="button" data-id="'+n.l.id+'"><span>'+esc(locName(n.l))+'<small>'+esc(n.o.station||'')+' · '+(n.d*.621).toFixed(1)+' mi · '+(thirdParty(n.o)?'WU reading':n.o.station_selection==='configured'?'our station':'public')+'</small></span><i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+Math.round(n.o.temperature_f)+'°</i></button>'}).join('');}
+function openInspector(){explorer(DESK.matches&&!$('mx').hidden);$('mi').hidden=false;$('tm-dock').style.visibility=DESK.matches?'':'hidden';
+ $('mi-near').querySelectorAll('button').forEach(function(b){b.onclick=function(){var l=locs.filter(function(x){return x.id===b.dataset.id})[0];if(l){map.panTo([l.lat,l.lon]);inspectStation(l)}}});$('mi-x').focus({preventScroll:true});}
+function closeInspector(){if($('mi').hidden)return;$('mi').hidden=true;$('tm-dock').style.visibility='';if(dropPin){map.removeLayer(dropPin);dropPin=null}if(selKey){selKey=null;layout()}}
+$('mi-x').onclick=closeInspector;
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('mi').hidden)closeInspector();else if(!$('mx').hidden&&!DESK.matches)explorer(false)}});
+function stamp(iso){return iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):''}
+function validTxt(){return D?stamp(D.valid_utc.replace(/Z?$/,'Z')):''}
+function inspectPoint(lat,lon,title){var g=gridAt(lat,lon);if(!isFinite(g.t)){closeInspector();return}
+ if(dropPin)map.removeLayer(dropPin);dropPin=title?null:L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin drop"></div>',iconSize:[16,16]}),interactive:false}).addTo(map);
+ selKey=title||null;layout();var adj=isFinite(g.raw)?g.t-g.raw:0,adjusted=Math.abs(adj)>=.5;
+ $('mi-title').textContent=title||'Dropped pin';$('mi-sub').textContent=(title?'':placeName(lat,lon)+' · ')+lat.toFixed(3)+', '+lon.toFixed(3);
+ $('mi-temp').textContent=Math.round(g.t)+'°';
+ $('mi-badges').innerHTML=adjusted?'<span class="badge adj">Estimate · NOAA analysis adjusted by nearby stations</span>':'<span class="badge grid">NOAA gridded analysis</span>';
+ $('mi-grid').innerHTML=cell('Feels like',fmt(BY.fl,g.fl))+cell('Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–')+cell('Humidity',isFinite(rhOf(g.t,g.td))?Math.round(rhOf(g.t,g.td))+'%':'–')
+  +cell('Wind',windTxt(g.ws,g.wd))+cell('Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–')+cell('Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility',visTxt(g.vis))+cell('Pressure','<small style="color:var(--muted);font-weight:600">Station readings only</small>');
+ $('mi-note').innerHTML='<b>Source:</b> '+RTMA_T+', valid '+validTxt()+'. This is an analysis of the grid at this point, not a live reading.'+(adjusted?' Temperature adjusted '+(adj>0?'+':'')+Math.round(adj)+'° toward nearby live stations.':'');
+ $('mi-near').innerHTML=nearHtml(nearby(lat,lon));openInspector();}
+function inspectStation(l){var o=live[l.id];if(!o){inspectPoint(l.lat,l.lon,locName(l));return}var g=gridAt(l.lat,l.lon);
+ if(dropPin){map.removeLayer(dropPin);dropPin=null}selKey=locName(l);layout();var isFresh=fresh(o),wu=thirdParty(o);
+ $('mi-title').textContent=locName(l);$('mi-sub').textContent=l.region||'';
+ $('mi-temp').textContent=isFinite(o.temperature_f)?Math.round(o.temperature_f)+'°':'–';
+ $('mi-badges').innerHTML=(isFresh?'<span class="badge live">Live station reading</span>':'<span class="badge old">Reading over 90 minutes old</span>');
+ var td=isFinite(o.dew_point_f)?o.dew_point_f:NaN,rh=isFinite(o.humidity_pct)?o.humidity_pct:rhOf(o.temperature_f,td);
+ $('mi-grid').innerHTML=cell('Feels like',fmt(BY.fl,feels(o.temperature_f,td,o.wind_mph||0)))+cell('Dew point',isFinite(td)?Math.round(td)+'°':'–')+cell('Humidity',isFinite(rh)?Math.round(rh)+'%':'–')
+  +cell('Wind',windTxt(o.wind_mph,o.wind_direction_deg))+cell('Gusts',isFinite(o.wind_gust_mph)?Math.round(o.wind_gust_mph)+' mph':'–')+cell('Pressure',isFinite(o.pressure_inhg)?o.pressure_inhg.toFixed(2)+' in':'–')
+  +cell('Clouds <small>(NOAA)</small>',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility <small>(NOAA)</small>',visTxt(g.vis));
+ var diff=isFinite(g.raw)?o.temperature_f-g.raw:NaN;
+ $('mi-note').innerHTML='<b>Source:</b> '+esc(o.station||'station')+' · '+srcLabel(o)+(o.observed_utc?', observed '+stamp(o.observed_utc):'')+'. Clouds and visibility come from the NOAA analysis.'
+  +(isFinite(diff)?' NOAA’s 2.5 km analysis has '+Math.round(g.raw)+'° here'+(Math.abs(diff)>=2?' — this station is running '+Math.abs(Math.round(diff))+'° '+(diff>0?'warmer':'colder')+'.':'.'):'')
+  +(wu?' Third-party reading: shown, but not used to adjust the map.':'');
+ $('mi-near').innerHTML=nearHtml(nearby(l.lat,l.lon,l.id));openInspector();}
+map.on('click',function(e){if(!D)return;inspectPoint(e.latlng.lat,e.latlng.lng)});
+
+// ---------- Warmest / coldest in view ----------
+function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(locs.map(function(l){return {name:l.neighborhood===l.area?l.area:l.neighborhood,lat:l.lat,lon:l.lon}})).forEach(function(c){var d=Math.pow(c.lat-lat,2)+Math.pow((c.lon-lon)*.79,2);if(d<bd){bd=d;best=c}});
+ if(!best)return '';if(bd<.12)return 'near '+best.name;var b=Math.atan2((lon-best.lon)*.79,lat-best.lat)*180/Math.PI;return Math.round(Math.sqrt(bd)*69)+' mi '+compass(b).replace(/^(N|S|E|W)(?=[NSEW]{2})/,'')+' of '+best.name;}
+function extremes(){var box=$('tm-ext');box.innerHTML='';if(!D)return;var l=cur,f=F[l.k];if(!f||!(l.hi||l.lo))return;
+ var b=map.getBounds(),s=f.step,x0=Math.max(0,Math.floor((b.getWest()-D.west)/s)),x1=Math.min(f.nx-1,Math.ceil((b.getEast()-D.west)/s)),y0=Math.max(0,Math.floor((D.north-b.getNorth())/s)),y1=Math.min(f.ny-1,Math.ceil((D.north-b.getSouth())/s));
+ var st=Math.max(1,Math.round(Math.sqrt((x1-x0+1)*(y1-y0+1)/25000))),mx=null,mn=null,land=D.coarse&&D.coarse.land,cs=D.coarse&&D.coarse.step,cnx=D.coarse&&D.coarse.nx;
+ for(var y=y0;y<=y1;y+=st)for(var x=x0;x<=x1;x+=st){var v=f.a[y*f.nx+x];if(v===D.missing)continue;if(land&&land.charAt(Math.round(y*s/cs)*cnx+Math.round(x*s/cs))!=='1')continue;v/=f.scale;if(!mx||v>mx.v)mx={v:v,x:x,y:y};if(!mn||v<mn.v)mn={v:v,x:x,y:y};}
+ var chip=function(lbl,e){if(!e)return;var lat=D.north-e.y*s,lon=D.west+e.x*s,c=l.col(e.v)||[90,110,130],btn=document.createElement('button');btn.className='glass';btn.type='button';
+  btn.innerHTML='<i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+fmt(l,e.v)+'</i><span>'+lbl+' '+placeName(lat,lon)+'</span>';
+  btn.onclick=function(){map.flyTo([lat,lon],Math.max(map.getZoom(),10),{duration:.8});map.once('moveend',function(){inspectPoint(lat,lon)})};box.appendChild(btn)};
+ if(l.k==='ws'||l.k==='wg'){if(mx&&mx.v>=10)chip(l.hi,mx);return}
+ if(l.k==='vis'){if(mn&&mn.v<3)chip(l.lo,mn);else{var nb=document.createElement('button');nb.className='glass';nb.type='button';nb.tabIndex=-1;nb.innerHTML='<i style="background:var(--live);color:#0b1724">✓</i><span>No fog in view right now</span>';box.appendChild(nb)}return}
+ if(l.hi)chip(l.hi,mx);if(l.lo)chip(l.lo,mn);}
+
+// ---------- Locate me ----------
+var me=null;$('tm-locate').onclick=function(){var btn=this;if(!navigator.geolocation)return;btn.classList.add('busy');
+ navigator.geolocation.getCurrentPosition(function(p){btn.classList.remove('busy');var la=p.coords.latitude,lo=p.coords.longitude;
+  if(me)map.removeLayer(me);me=L.marker([la,lo],{icon:L.divIcon({className:'',html:'<div class="tm-pin me"></div>',iconSize:[16,16]}),interactive:false}).addTo(map);
+  map.flyTo([la,lo],11,{duration:.9});map.once('moveend',function(){if(isFinite(val(F.t,la,lo)))inspectPoint(la,lo,'Your location');})},
+  function(){btn.classList.remove('busy')},{enableHighAccuracy:false,timeout:10000,maximumAge:300000});};
+
+// ---------- Loading and refreshing (paused while the tab is hidden) ----------
+function loadGrid(i){i=i||0;return fetch(DATA_URLS[i]+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<DATA_URLS.length)return loadGrid(i+1);throw 0});}
+var tRepaint=null;function liveChanged(){clearTimeout(tRepaint);tRepaint=setTimeout(function(){if(!D)return;var n=corrN;applyCorrections();if(cur.k==='t'||cur.k==='fl'){paint();if(n!==corrN)isolines()}layout();extremes()},500);}
+function refreshGrid(first){return loadGrid().then(function(d){lastOk=Date.now();if(D&&d.valid_utc===D.valid_utc)return;buildFields(d);cache={};applyCorrections();
+  if(!F[cur.k])cur=BY.t;buildExplorer();setLayer(cur.k);status();var s=$('tm-status');if(s)s.remove();
+  if(first&&DESK.matches)explorer(true);})
+ .catch(function(){if(first){$('tm-status').textContent='Weather map data is unavailable right now. Please try again shortly.'}status();});}
+locs.forEach(function(l){try{var e=JSON.parse(localStorage.getItem('dwl-obs-'+l.id)||'null');if(e&&e.ob&&isFinite(e.ob.temperature_f)&&Date.now()-e.at<3*3600000)live[l.id]=e.ob}catch(_){}});
+function fetchObs(){var queue=locs.slice().sort(function(a,b){var c=map.getCenter();return (Math.abs(a.lat-c.lat)+Math.abs(a.lon-c.lng))-(Math.abs(b.lat-c.lat)+Math.abs(b.lon-c.lng))});
+ var next=function(){if(document.hidden)return;var l=queue.shift();if(!l)return;
+  fetch(OBS+encodeURIComponent(l.id),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){if(o&&isFinite(o.temperature_f)){live[l.id]=o;try{localStorage.setItem('dwl-obs-'+l.id,JSON.stringify({at:Date.now(),ob:o}))}catch(_){}}})
+  .catch(function(){}).then(function(){liveChanged();next();});};
+ for(var k=0;k<6;k++)next();}
+refreshGrid(true);fetchObs();
+var lastObs=Date.now();
+setInterval(function(){if(document.hidden)return;status();if(Date.now()-lastOk>10*60000)refreshGrid();if(Date.now()-lastObs>10*60000){lastObs=Date.now();fetchObs();}},60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){status();if(Date.now()-lastOk>10*60000)refreshGrid();if(Date.now()-lastObs>10*60000){lastObs=Date.now();fetchObs();}}});
+window.addEventListener('storage',function(e){if(e.key==='dwl-theme')location.reload()});
+})();
