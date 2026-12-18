@@ -95,12 +95,12 @@ function shieldPath(c,n,w,h){var x=w/2,y=h/2;c.beginPath();
  c.closePath()}
 function drawShield(c,n,t,w,h){c.save();c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=2;
  if(n==='US:I'){shieldPath(c,n,w+2.4,h+2.4);c.fillStyle='#fff';c.fill();c.shadowBlur=0;shieldPath(c,n,w,h);c.fillStyle='#1c4c9c';c.fill();
-  c.save();c.clip();c.fillStyle='#c8102e';c.fillRect(-w,-h,2*w,h/2-1.2);c.fillStyle='#fff';c.fillRect(-w,-h/2+3.4,2*w,1);c.restore();c.fillStyle='#fff';var ty=2.2;}
+  c.save();c.clip();c.fillStyle='#c8102e';c.fillRect(-w,-h,2*w,h/2+4.6);c.fillStyle='#fff';c.fillRect(-w,-h/2+4.6,2*w,1.1);c.restore();c.fillStyle='#fff';var ty=3;}
  else if(n==='US:US'){shieldPath(c,n,w+2.4,h+2.4);c.fillStyle='#111';c.fill();c.shadowBlur=0;shieldPath(c,n,w,h);c.fillStyle='#fff';c.fill();c.fillStyle='#111';ty=.2;}
  else{shieldPath(c,n,w+2.4,h+2.4);c.fillStyle='#fff';c.fill();c.shadowBlur=0;shieldPath(c,n,w,h);c.fillStyle='#1f7a3a';c.fill();c.fillStyle='#fff';ty=-.8;}
  c.font='800 '+(t.length>2?9.5:10.5)+'px Inter, system-ui, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(t,0,ty);c.restore()}
 var shieldSym={place:function(c,g,f){var n=netOf(f),t=String(f.props.shield_text||'');if(!n||!t||t.length>3||!g[0]||!g[0].length)return;
- var a=g[0][Math.floor(g[0].length/2)],h=n==='US:I'?19:18,w=t.length>2?25:t.length>1?(n==='US:I'?20:19):17;
+ var a=g[0][Math.floor(g[0].length/2)],h=n==='US:I'?21:18,w=t.length>2?25:t.length>1?(n==='US:I'?20:19):17;
  return [{anchor:a,bboxes:[{minX:a.x-w/2-2,minY:a.y-h/2-2,maxX:a.x+w/2+2,maxY:a.y+h/2+2}],draw:function(ctx){drawShield(ctx,n,t,w,h)},deduplicationKey:n+t,deduplicationDistance:140}]}};
 var shieldRule={dataLayer:'roads',minzoom:7,symbolizer:shieldSym,
  filter:function(z,f){var n=netOf(f);return !!n&&!!f.props.shield_text&&(n==='US:I'||z>=8)&&(z>=9||n!=='US:CA')&&(f.props.kind==='highway'||f.props.kind==='major_road')}};
