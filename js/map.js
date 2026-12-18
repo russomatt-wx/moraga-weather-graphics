@@ -196,7 +196,7 @@ function setLayer(k){if(!NOW[k]||(fcI&&!F[k]))k='t';cur=BY[k];try{localStorage.s
 // ---------- Bubbles ----------
 var bubbles=L.layerGroup().addTo(map),cityLayer=L.layerGroup().addTo(map),selKey=null;
 function circleW(l,v){return (l.k==='cc'||l.k==='vis'||l.k==='rh'||((l.k==='ws'||l.k==='wg')&&v<1))?40:32}
-function nameW(n){return n?Math.round(n.length*6.6)+16:0}
+function nameW(n){return n?Math.round(n.length*6.9)+8:0}
 function bubble(lat,lon,v,isLive,key,onTap,name){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,cw=circleW(l,v),wide=cw>32;
  var html='<div class="tm-mk'+(key===selKey?' sel':'')+'"><div class="tm-bub'+(isLive?' live':'')+(dark?' dark':'')+(wide?' wide':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'</div>'+(name?'<span class="tm-nm">'+esc(name)+'</span>':'')+'</div>';
  var m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:html,iconSize:[cw+(name?nameW(name)-8:0),32],iconAnchor:[cw/2,16]}),keyboard:true,title:key,riseOnHover:true});
