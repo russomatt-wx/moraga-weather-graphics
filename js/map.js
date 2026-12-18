@@ -338,7 +338,7 @@ function inspectPoint(lat,lon,title){lastInspect={lat:lat,lon:lon,title:title};i
   near:nearHtml(nearby(lat,lon)),
   prov:[['Source','NOAA RTMA 2.5 km analysis'],['Valid',validTxt()+' PT'],['Station adjustment',adjusted?(adj>0?'+':'')+Math.round(adj)+'° toward nearby live stations (NOAA had '+Math.round(g.raw)+'°)':'None nearby'],['Location',(title?esc(pl)+' · ':'')+lat.toFixed(3)+', '+lon.toFixed(3)]],
   method:'<b>NOAA analysis.</b> NOAA’s Real-Time Mesoscale Analysis blends observations, satellite and a short model run onto a 2.5 km grid every 15 minutes. It is an estimate for this point, not a live reading.'+(adjusted?'<br><br><b>Station adjustment.</b> Live stations within a few miles that reported in the last 90 minutes nudge the temperature toward what they measured, fading with distance. Third-party stations are never used.':'')});}
-function inspectStation(l){lastInspect={station:l};if(fcI){inspectPoint(l.lat,l.lon,locName(l));return}var o=live[l.id];if(!o){inspectPoint(l.lat,l.lon,locName(l));return}var g=gridAt(l.lat,l.lon);
+function inspectStation(l){if(fcI){inspectPoint(l.lat,l.lon,locName(l));lastInspect={station:l};return}lastInspect={station:l};var o=live[l.id];if(!o){inspectPoint(l.lat,l.lon,locName(l));return}var g=gridAt(l.lat,l.lon);
  if(dropPin){map.removeLayer(dropPin);dropPin=null}selKey=locName(l);layout();var isFresh=fresh(o),wu=thirdParty(o);
  var td=isFinite(o.dew_point_f)?o.dew_point_f:NaN,rh=isFinite(o.humidity_pct)?o.humidity_pct:rhOf(o.temperature_f,td),diff=isFinite(g.raw)?o.temperature_f-g.raw:NaN;
  renderInspector({title:locName(l),kind:isFresh?'live':'old',src:(o.station||'station')+(o.observed_utc?' · '+stamp(o.observed_utc):''),t:o.temperature_f,tlbl:isFresh?'Observed':'Over 90 min old',
