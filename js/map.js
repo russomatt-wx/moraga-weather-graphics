@@ -71,13 +71,32 @@ var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoo
 var PM='basemap/california.pmtiles',theme;
 try{theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':THEME==='black'?'black':'dark',lang:'en'})}catch(_){theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':'dark',lang:'en'})}
 protomapsL.leafletLayer({url:PM,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
-var lines=theme.paintRules.filter(function(r){var s=r.symbolizer&&r.symbolizer.constructor&&r.symbolizer.constructor.name;return /Line/i.test(s||'')});
-if(lines.length)protomapsL.leafletLayer({url:PM,paintRules:lines,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
+// Borders and highways sit above the color field, drawn with our own styles so they read clearly on any color.
+var zi=function(st){return function(z){for(var i=1;i<st.length;i++)if(z<=st[i][0]){var a=st[i-1],b=st[i],t=(z-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t))}return st[st.length-1][1]}};
+var INK=LIGHT?{hw:'rgba(40,52,66,.75)',cas:'rgba(255,255,255,.7)',maj:'rgba(40,52,66,.38)',st:'rgba(25,35,50,.8)',co:'rgba(25,35,50,.35)'}
+ :{hw:'rgba(255,238,205,.9)',cas:'rgba(0,0,0,.5)',maj:'rgba(255,255,255,.32)',st:'rgba(255,255,255,.82)',co:'rgba(255,255,255,.3)'};
+var hwW=zi([[5,1.5],[7,2],[9,2.1],[11,2.8],[13,3.6]]),isHw=function(z,f){return f.props.kind==='highway'&&!/link/.test(f.props.kind_detail||'')};
+var lineRules=[
+ {dataLayer:'boundaries',minzoom:7,symbolizer:new protomapsL.LineSymbolizer({color:INK.co,width:zi([[7,.6],[11,1]]),dash:[3,3]}),filter:function(z,f){return f.props.kind_detail===6}},
+ {dataLayer:'roads',minzoom:8,symbolizer:new protomapsL.LineSymbolizer({color:INK.maj,width:zi([[8,.6],[11,1.2],[13,1.8]])}),filter:function(z,f){var d=f.props.kind_detail;return f.props.kind==='major_road'&&(d==='trunk'||d==='primary')}},
+ {dataLayer:'roads',symbolizer:new protomapsL.LineSymbolizer({color:INK.cas,width:function(z){return hwW(z)+1.6}}),filter:isHw},
+ {dataLayer:'roads',symbolizer:new protomapsL.LineSymbolizer({color:INK.hw,width:hwW}),filter:isHw},
+ {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:'rgba(0,0,0,.4)',width:zi([[5,2.6],[9,3.4]])}),filter:function(z,f){return f.props.kind_detail<=4}},
+ {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.st,width:zi([[5,1.2],[9,1.8]])}),filter:function(z,f){return f.props.kind_detail<=4}}];
+protomapsL.leafletLayer({url:PM,paintRules:lineRules,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
+// Route badges: blue interstate, white US route, green state route.
+var NET={'US:I':['#1d4f9c','#fff'],'US:US':['#f4f4f2','#111'],'US:CA':['#24733a','#fff']};
+var netOf=function(f){return NET[f.props.network]?f.props.network:null};
+var spaced=function(sym,dist){return {place:function(c,g,f){var r=sym.place(c,g,f);if(r)r.forEach(function(o){o.deduplicationKey=(f.props.network||'')+(f.props.shield_text||'');o.deduplicationDistance=dist});return r}}};
+var shieldRule={dataLayer:'roads',minzoom:7,symbolizer:spaced(new protomapsL.ShieldSymbolizer({labelProps:['shield_text'],font:'700 10.5px Inter, system-ui, sans-serif',padding:2.5,
+  fill:function(z,f){return NET[netOf(f)][1]},background:function(z,f){return NET[netOf(f)][0]}}),140),
+ filter:function(z,f){var n=netOf(f);return !!n&&!!f.props.shield_text&&(n==='US:I'||z>=8)&&(z>=9||n!=='US:CA')&&(f.props.kind==='highway'||f.props.kind==='major_road')}};
 // Town names: our markers carry the names of the places they show, so the basemap's copy of those names is
 // filtered out (one label per town, attached to its value).
 var OURS=new Set(),normName=function(n){return String(n||'').toLowerCase().replace(/[^a-z]/g,'')};
 var labelRules=theme.labelRules.map(function(r){if(r.dataLayer!=='places')return r;var f0=r.filter;
  return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};return !OURS.has(normName(p['name:en']||p.name))}})});
+labelRules.push(shieldRule);
 var labelLayer=protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
 function refreshLabels(){try{labelLayer.clearLayout();labelLayer.rerenderTiles()}catch(_){}}
 if(home)L.marker([home.lat,home.lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin"></div>',iconSize:[16,16]}),interactive:false,zIndexOffset:-100}).addTo(map);
