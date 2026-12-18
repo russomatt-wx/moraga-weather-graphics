@@ -119,7 +119,7 @@ jobs:
           JOBS=[('gfs-pwat.yml',8),('marine_diagnostics_96h.yml',8),('mesoscale_dashboard.yml',8),('upper_air_forecast.yml',8),
                 ('update-extended-outlook.yml',8),('ensemble_spread.yml',8),('regional_lab_charts.yml',8),('rainfall_10day.yml',5),
                 ('update-pacific-synoptic.yml',5),('update-np-satellite.yml',3),('paddle_conditions.yml',3),('nowcast_test.yml',4),
-                ('public_daily_obs.yml',9),('town_verification.yml',15),('forecast_vs_nws.yml',27),('noaa_daily_obs.yml',27),('model_predictors.yml',27)]
+                ('public_daily_obs.yml',9),('town_verification.yml',15),('forecast_vs_nws.yml',27),('noaa_daily_obs.yml',27),('model_predictors.yml',27),('temp_map.yml',3)]
           for wf,hours in JOBS:
               try:
                   ok,runs=recent_run(wf,hours)

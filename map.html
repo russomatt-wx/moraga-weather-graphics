@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Temperature Map | Diablo Weather Lab</title>
+<meta name="description" content="Live temperature map of Northern California: NOAA's 2.5 km analysis with neighborhood readings.">
+<meta name="theme-color" content="#06101c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
+<style>
+:root { --bg: #06101c; --panel: rgba(8, 22, 38, .82); --line: rgba(150, 200, 240, .2); --text: #eef6fc; --muted: #9fb6c8; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+#map { position: absolute; inset: 0; background: var(--bg); }
+.tm-bar { position: absolute; z-index: 1000; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.tm-bar > * { pointer-events: auto; }
+.tm-close { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); display: grid; place-items: center; text-decoration: none; font-size: 22px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.tm-title { flex: 1; min-width: 0; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.tm-title b { display: block; font-size: 16px; font-weight: 800; }
+.tm-title span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-legend { position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); padding: 10px 14px 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); max-width: 520px; margin: 0 auto; }
+.tm-ramp { height: 10px; border-radius: 99px; }
+.tm-ticks { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 5px; }
+.tm-note { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.35; }
+.tm-note i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #fff; vertical-align: -1px; margin: 0 3px 0 2px; }
+.tm-bub { display: grid; place-items: center; border-radius: 50%; color: #fff; font: 800 14px Inter, system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); border: 1.5px solid rgba(255, 255, 255, .55); width: 40px; height: 40px; box-sizing: border-box; }
+.tm-bub.live { border: 2.5px solid #fff; }
+.tm-bub small { display: none; }
+.tm-pin { width: 16px; height: 16px; border-radius: 50%; background: #3fa8ff; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(63, 168, 255, .25); box-sizing: border-box; }
+.leaflet-container { font-family: Inter, system-ui, sans-serif; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #0b1d31; color: var(--text); border: 1px solid var(--line); }
+.leaflet-popup-content { margin: 10px 14px; font-size: 13px; line-height: 1.4; }
+.leaflet-popup-content b { font-size: 20px; }
+.leaflet-popup-content small { color: var(--muted); }
+.leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.tm-labels { filter: drop-shadow(0 0 1px #020a14) drop-shadow(0 0 2px #020a14); }
+.tm-temp { mix-blend-mode: normal; }
+.tm-status { position: absolute; z-index: 1000; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+</style></head>
+<body>
+<div id="map" aria-label="Temperature map of Northern California"></div>
+<div class="tm-bar"><a class="tm-close" href="index.html#local" aria-label="Close map">×</a><div class="tm-title"><b>Temperature</b><span id="tm-when">Loading…</span></div></div>
+<div class="tm-legend"><div class="tm-ramp" id="tm-ramp"></div><div class="tm-ticks" id="tm-ticks"></div>
+<div class="tm-note">Colors: NOAA's 2.5 km temperature analysis. <i></i>White-ringed circles are live readings at our neighborhoods. Tap anywhere for the temperature there.</div></div>
+<div class="tm-status" id="tm-status">Loading map…</div>
+<script src="js/vendor/leaflet-1.9.4.js"></script>
+<script src="js/vendor/protomaps-leaflet-5.1.0.js?v=navy4"></script>
+<script src="js/locations.js?v=5"></script>
+<script>
+(function(){
+'use strict';
+var STOPS=[[20,[105,68,186]],[30,[88,114,217]],[40,[54,158,224]],[50,[28,181,184]],[60,[55,185,90]],[70,[255,220,55]],[80,[255,144,36]],[90,[228,44,51]],[100,[218,42,115]],[110,[239,79,161]]];
+function rgb(t){if(t<=STOPS[0][0])return STOPS[0][1];for(var k=1;k<STOPS.length;k++)if(t<=STOPS[k][0]){var a=STOPS[k-1],b=STOPS[k],w=(t-a[0])/(b[0]-a[0]);return a[1].map(function(v,i){return Math.round(v+(b[1][i]-v)*w)})}return STOPS[STOPS.length-1][1];}
+var css=function(t){return 'rgb('+rgb(t).join(',')+')'};
+var DATA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-data/norcal_temp.json','map-data/norcal_temp.json'];
+var OBS='https://moraga-live-observations.russo-matt.workers.dev/observations?city=';
+var $=function(id){return document.getElementById(id)};
+var q=new URLSearchParams(location.search),locs=window.DWL_LOCATIONS||[];
+var home=(window.DWL_LOC||{})[q.get('loc')]||null;
+var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:6,maxZoom:12,maxBounds:[[35.6,-126],[42.9,-117.8]],maxBoundsViscosity:.8})
+ .setView(home?[home.lat,home.lon]:[38.4,-121.9],home?10:7);
+map.createPane('temp');map.getPane('temp').style.zIndex=320;map.getPane('temp').style.pointerEvents='none';
+map.createPane('roads');map.getPane('roads').style.zIndex=330;map.getPane('roads').style.pointerEvents='none';
+map.createPane('labels');map.getPane('labels').style.zIndex=450;map.getPane('labels').style.pointerEvents='none';
+var PM='basemap/norcal.pmtiles',theme=protomapsL.leafletLayer({url:PM,flavor:'dark',lang:'en'});
+protomapsL.leafletLayer({url:PM,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
+// Roads and water outlines again above the color layer, faint, so the map stays readable.
+var lines=theme.paintRules.filter(function(r){var s=r.symbolizer&&r.symbolizer.constructor&&r.symbolizer.constructor.name;return /Line/i.test(s||'')});
+if(lines.length)protomapsL.leafletLayer({url:PM,paintRules:lines,labelRules:[],pane:'roads',maxZoom:13,className:'tm-roads'}).addTo(map);
+protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:theme.labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
+if(home)L.marker([home.lat,home.lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin"></div>',iconSize:[16,16]}),interactive:false,zIndexOffset:-100}).addTo(map);
+
+var grid=null;
+function at(lat,lon){if(!grid)return NaN;var fy=(grid.north-lat)/grid.step,fx=(lon-grid.west)/grid.step;
+ if(fx<0||fy<0||fx>grid.nx-1||fy>grid.ny-1)return NaN;var x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(x0+1,grid.nx-1),y1=Math.min(y0+1,grid.ny-1),dx=fx-x0,dy=fy-y0;
+ var g=function(x,y){var v=grid.t[y*grid.nx+x];return v===grid.missing?NaN:v};var a=g(x0,y0),b=g(x1,y0),c=g(x0,y1),d=g(x1,y1);
+ if(![a,b,c,d].every(isFinite)){var f=[a,b,c,d].filter(isFinite);return f.length?f.reduce(function(s,v){return s+v},0)/f.length:NaN}
+ return a*(1-dx)*(1-dy)+b*dx*(1-dy)+c*(1-dx)*dy+d*dx*dy;}
+// Draw the field once into a canvas whose rows are spaced like the map (Web Mercator), then lay it over the map.
+function paint(){var W=900,mercY=function(la){return Math.log(Math.tan(Math.PI/4+la*Math.PI/360))},yN=mercY(grid.north),yS=mercY(grid.south);
+ var H=Math.round(W*(yN-yS)/((grid.east-grid.west)*Math.PI/180));var cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),im=g.createImageData(W,H),p=im.data;
+ for(var r=0;r<H;r++){var my=yN-(r+.5)/H*(yN-yS),lat=(2*Math.atan(Math.exp(my))-Math.PI/2)*180/Math.PI;
+  for(var c=0;c<W;c++){var lon=grid.west+(c+.5)/W*(grid.east-grid.west),t=at(lat,lon),k=(r*W+c)*4;if(!isFinite(t))continue;var col=rgb(t);p[k]=col[0];p[k+1]=col[1];p[k+2]=col[2];p[k+3]=255;}}
+ g.putImageData(im,0,0);L.imageOverlay(cv.toDataURL('image/png'),[[grid.south,grid.west],[grid.north,grid.east]],{pane:'temp',opacity:.72,className:'tm-temp'}).addTo(map);}
+function legend(){var vals=grid.t.filter(function(v){return v!==grid.missing}),lo=Math.floor(Math.min.apply(null,vals)/10)*10,hi=Math.ceil(Math.max.apply(null,vals)/10)*10;
+ if(hi-lo<20)hi=lo+20;var st=[];for(var t=lo;t<=hi;t+=2)st.push(css(t)+' '+((t-lo)/(hi-lo)*100).toFixed(1)+'%');$('tm-ramp').style.background='linear-gradient(90deg,'+st.join(',')+')';
+ var tk='';for(var u=lo;u<=hi;u+=10)tk+='<span>'+u+'°</span>';$('tm-ticks').innerHTML=tk;}
+
+var bubbles=L.layerGroup().addTo(map),cityLayer=L.layerGroup().addTo(map),live={};
+function bubble(lat,lon,t,cls,title,sub){var m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="tm-bub '+cls+'" style="background:'+css(t)+'">'+Math.round(t)+'°</div>',iconSize:[40,40],iconAnchor:[20,20]}),keyboard:false,title:title});
+ m.bindPopup('<b>'+Math.round(t)+'°</b><br>'+title+(sub?'<br><small>'+sub+'</small>':''));return m;}
+function near(lat,lon,list,d){return list.some(function(o){return Math.abs(o.lat-lat)<d&&Math.abs(o.lon-lon)<d*1.3})}
+function layout(){var z=map.getZoom(),b=map.getBounds().pad(.2);cityLayer.clearLayers();bubbles.clearLayers();
+ // Spread markers out: at each zoom keep a minimum on-screen spacing so bubbles don't pile up.
+ var placed=[],minPx=44,ok=function(lat,lon){var p=map.latLngToLayerPoint([lat,lon]);if(placed.some(function(q){return Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<minPx}))return false;placed.push(p);return true};
+ if(z>=9)locs.forEach(function(l){var o=live[l.id];if(!o||!b.contains([l.lat,l.lon]))return;if(ok(l.lat,l.lon))bubble(l.lat,l.lon,o.t,'live',(l.neighborhood===l.area?l.area:l.neighborhood+', '+l.area),'Live reading · '+o.src).addTo(bubbles);});
+ (grid&&grid.cities||[]).forEach(function(c){if(!b.contains([c.lat,c.lon]))return;if(z>=9&&near(c.lat,c.lon,locs,.06))return;if(ok(c.lat,c.lon))bubble(c.lat,c.lon,c.t,'',c.name,'NOAA analysis').addTo(cityLayer);});}
+map.on('zoomend moveend',layout);
+map.on('click',function(e){var t=at(e.latlng.lat,e.latlng.lng);if(!isFinite(t))return;L.popup().setLatLng(e.latlng).setContent('<b>'+Math.round(t)+'°</b><br><small>NOAA analysis · '+e.latlng.lat.toFixed(2)+', '+e.latlng.lng.toFixed(2)+'</small>').openOn(map);});
+
+function loadGrid(i){i=i||0;return fetch(DATA_URLS[i]+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<DATA_URLS.length)return loadGrid(i+1);throw 0});}
+loadGrid().then(function(d){grid=d;paint();legend();layout();$('tm-status').remove();
+ var v=new Date(d.valid_utc.replace(/Z?$/,'Z'));$('tm-when').textContent='Northern California · NOAA analysis '+v.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'});
+}).catch(function(){$('tm-status').textContent='Temperature map unavailable right now.'});
+
+// Live readings at our neighborhoods: show any reading this phone already has, then refresh in small batches.
+locs.forEach(function(l){try{var e=JSON.parse(localStorage.getItem('dwl-obs-'+l.id)||'null');if(e&&Date.now()-e.at<20*60000&&isFinite(e.ob.temperature_f))live[l.id]={t:e.ob.temperature_f,src:e.ob.station||'station'}}catch(_){}});
+var queue=locs.slice().sort(function(a,b){var c=map.getCenter();return (Math.abs(a.lat-c.lat)+Math.abs(a.lon-c.lng))-(Math.abs(b.lat-c.lat)+Math.abs(b.lon-c.lng))});
+var pending=0;function next(){var l=queue.shift();if(!l)return;pending++;
+ fetch(OBS+encodeURIComponent(l.id),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){if(o&&isFinite(o.temperature_f)){live[l.id]={t:o.temperature_f,src:o.station||'station'};try{localStorage.setItem('dwl-obs-'+l.id,JSON.stringify({at:Date.now(),ob:o}))}catch(_){}}})
+ .catch(function(){}).then(function(){pending--;if(pending===0||queue.length%6===0)layout();next();});}
+for(var k=0;k<6;k++)next();
+})();
+</script>
+</body></html>

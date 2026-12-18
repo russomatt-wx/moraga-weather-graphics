@@ -2656,3 +2656,11 @@ html[data-theme="light"] .sc-table .miss, html[data-theme="light"] .sc-big.down 
 html[data-theme="light"] #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { background: rgba(13, 34, 54, .04) !important; border-color: rgba(13, 34, 54, .12) !important; color: #5d7489 !important; }
 @media (max-width: 440px) { #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip svg { display: none !important; } #public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h, #public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h { column-gap: 8px !important; } #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { padding: 2px 7px !important; font-size: 10.5px !important; } }
 #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { flex: 0 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Local Weather → temperature map entry */
+#public-shell .dwl-map-link { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 14px 16px; border-radius: 18px; text-decoration: none; color: var(--text); background: rgba(13, 34, 54, .55); border: 1px solid rgba(150, 200, 240, .18); }
+#public-shell .dwl-map-ramp { flex: none; width: 44px; height: 44px; border-radius: 12px; background: conic-gradient(from 200deg, #6944ba, #5872d9, #369ee0, #1cb5b8, #37b95a, #ffdc37, #ff9024, #e42c33, #6944ba); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+#public-shell .dwl-map-txt { flex: 1; min-width: 0; }
+#public-shell .dwl-map-txt b { display: block; font-size: 17px; font-weight: 700; }
+#public-shell .dwl-map-txt small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+#public-shell .dwl-map-go { font-size: 22px; color: #7dd3fc; }
+html[data-theme="light"] #public-shell .dwl-map-link { background: #fff; border-color: rgba(13, 34, 54, .1); }

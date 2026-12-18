@@ -1,0 +1,40 @@
+name: Temperature map data
+# Twice an hour: NOAA RTMA 2.5 km temperature for Northern California (scripts/temp_map.py), published to
+# the map-data branch as a single commit that replaces the previous one, so hourly data never piles up in
+# the repo's history. map.html reads it from raw.githubusercontent.com.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/temp_map.py'
+      - '.github/workflows/temp_map.yml'
+  schedule:
+    - cron: '22,52 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: temp-map
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install numpy xarray cfgrib eccodes scipy
+      - run: python scripts/temp_map.py
+      - name: Publish to the map-data branch (latest only)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd map-data
+          git init -q -b map-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add norcal_temp.json
+          git commit -q -m "Temperature map data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" map-data:map-data
