@@ -1,8 +1,9 @@
 name: Ensemble forecast map data
 # Every 3 hours: if ECMWF has published a newer ensemble run, average its 50 members over Northern California
-# for the next ~54 hours (scripts/eps_map.py) and publish map-eps/norcal_eps.json to the map-eps branch as a
-# single commit that replaces the previous one. map.html's forecast timeline reads it. Skips the ~3 GB
-# download when the run hasn't changed.
+# for the next 5 days (scripts/eps_map.py), then update the learned ensemble-vs-NOAA-analysis temperature bias
+# (scripts/eps_bias.py), and publish map-eps/norcal_eps.json + eps_bias.json to the map-eps branch as a single
+# commit that replaces the previous one. map.html's forecast timeline reads both. Skips the ensemble download
+# when the run hasn't changed (the bias still updates).
 on:
   workflow_dispatch:
     inputs:
@@ -10,10 +11,15 @@ on:
         description: Rebuild even if the run is unchanged
         type: boolean
         default: false
+      backfill_days:
+        description: Relearn the bias from this many past days (0 = normal update)
+        type: number
+        default: 0
   push:
     branches: [main]
     paths:
       - 'scripts/eps_map.py'
+      - 'scripts/eps_bias.py'
       - '.github/workflows/eps_map.yml'
   schedule:
     - cron: '41 */3 * * *'
@@ -25,13 +31,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install numpy eccodes
+      - run: pip install numpy eccodes xarray cfgrib scipy
       - name: Build the forecast grids
         env:
           FORCE: ${{ (github.event_name == 'push' || inputs.force) && '1' || '' }}
@@ -39,8 +45,21 @@ jobs:
           export LAST_INIT=$(curl -sf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/map-eps/norcal_eps.json" | python3 -c "import json,sys;print(json.load(sys.stdin)['init_utc'])" 2>/dev/null || true)
           echo "published run: ${LAST_INIT:-none}"
           python scripts/eps_map.py
+      - name: Update the calibration
+        env:
+          BACKFILL: ${{ inputs.backfill_days || 0 }}
+        run: |
+          R="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/map-eps"
+          mkdir -p map-eps
+          [ -f map-eps/norcal_eps.json ] || curl -sf "$R/norcal_eps.json" -o map-eps/norcal_eps.json || rm -f map-eps/norcal_eps.json
+          if [ "$BACKFILL" -gt 0 ]; then
+            python -W ignore scripts/eps_bias.py --backfill "$BACKFILL"
+          else
+            curl -sf "$R/eps_bias.json" -o map-eps/eps_bias.json || rm -f map-eps/eps_bias.json
+            python -W ignore scripts/eps_bias.py || echo "::warning::bias update failed; keeping the previous one"
+          fi
       - name: Publish to the map-eps branch (latest only)
-        if: hashFiles('map-eps/norcal_eps.json') != ''
+        if: hashFiles('map-eps/norcal_eps.json') != '' && hashFiles('map-eps/eps_bias.json') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -48,6 +67,6 @@ jobs:
           git init -q -b map-eps
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add norcal_eps.json
+          git add norcal_eps.json eps_bias.json
           git commit -q -m "Ensemble forecast map data $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" map-eps:map-eps

@@ -353,14 +353,26 @@ function inspectStation(l){if(fcI){inspectPoint(l.lat,l.lon,locName(l));lastInsp
 map.on('click',function(e){if(!D)return;inspectPoint(e.latlng.lat,e.latlng.lng)});
 
 
-// ---------- 48-hour forecast: ECMWF ensemble mean, as a change from now on top of the 2.5 km analysis ----------
+// ---------- 5-day forecast: ECMWF ensemble mean, as a change from now on top of the 2.5 km analysis ----------
 // map-eps/norcal_eps.json (scripts/eps_map.py): 50-member mean on a 0.25-degree grid every 3 hours. For each
 // step the page takes the ensemble's change since the analysis time and adds it to NOAA's 2.5 km field, so
 // terrain detail stays while the weather evolves. The station adjustment fades out over the first hours.
 var EPS_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/norcal_eps.json','map-eps/norcal_eps.json'];
 var EKEYS=['t','td','ws','wg','cc','u','v','t10','t90'];
+// Learned calibration (scripts/eps_bias.py): how far the terrain-adjusted ensemble temperature has been from NOAA's
+// analysis, per 0.1 degree block and Pacific time of day (buckets centred 1, 7, 13, 19 h). Added to forecast steps.
+var BIAS=null,BIAS_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/eps_bias.json','map-eps/eps_bias.json'];
+function loadBias(){var go=function(i){return fetch(BIAS_URLS[i]+'?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){return i+1<BIAS_URLS.length?go(i+1):null})};
+ return go(0).then(function(b){if(!b||!b.b||b.b.length!==4*b.nx*b.ny)return;var n=b.nx*b.ny,sc=b.scale||10;b.g=[0,1,2,3].map(function(q){var a=new Float32Array(n);for(var j=0;j<n;j++)a[j]=b.b[q*n+j]/sc;return a});BIAS=b})}
+function biasGrid(ms){if(!BIAS)return null;var pt=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'numeric',hourCycle:'h23',timeZone:'America/Los_Angeles'}).formatToParts(new Date(ms)),hr=0;
+ pt.forEach(function(p){if(p.type==='hour')hr+=(+p.value)%24;if(p.type==='minute')hr+=p.value/60});
+ var C=BIAS.centres_pt||[1,7,13,19],i=3;for(var q=0;q<4;q++)if(hr>=C[q])i=q;var a=C[i],b=i<3?C[i+1]:C[0]+24,hh=hr<C[0]?hr+24:hr,f=(hh-a)/(b-a),g0=BIAS.g[i],g1=BIAS.g[(i+1)%4],o=new Float32Array(g0.length);
+ for(var j=0;j<o.length;j++)o[j]=g0[j]*(1-f)+g1[j]*f;return o}
+function biasDays(){var h=BIAS&&BIAS.history;if(!h||!h.length)return 'recent days';var d=Math.max(1,Math.round((Date.parse(h[h.length-1][0])-Date.parse(h[0][0]))/864e5));return d+(d===1?' day':' days')}
+function bBil(g,lat,lon){var B=BIAS,fy=Math.max(0,Math.min(B.ny-1,(B.north-lat)/B.step)),fx=Math.max(0,Math.min(B.nx-1,(lon-B.west)/B.step)),x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(x0+1,B.nx-1),y1=Math.min(y0+1,B.ny-1),dx=fx-x0,dy=fy-y0,n=B.nx;
+ return g[y0*n+x0]*(1-dx)*(1-dy)+g[y0*n+x1]*dx*(1-dy)+g[y1*n+x0]*(1-dx)*dy+g[y1*n+x1]*dx*dy}
 function loadEps(){var go=function(i){return fetch(EPS_URLS[i]+'?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<EPS_URLS.length)return go(i+1);return null})};
- return Promise.all([go(0),TER?Promise.resolve(TER):fetch('basemap/california_terrain.json?v=1').then(function(r){return r.ok?r.json():null}).catch(function(){return null})]).then(function(x){var e=x[0];TER=x[1];
+ return Promise.all([go(0),loadBias(),TER?Promise.resolve(TER):fetch('basemap/california_terrain.json?v=1').then(function(r){return r.ok?r.json():null}).catch(function(){return null})]).then(function(x){var e=x[0];TER=x[2];
   if(TER&&TER.ens)TER.zsA=Float32Array.from(TER.ens.zs);if(!e||!e.steps||!e.steps.length||!D)return;E=e;prepareEps();});}
 // Terrain: z on the map grid and zs, the same terrain averaged over each ensemble box (basemap/california_terrain.json).
 var TER=null,LAPSE=0.0117,LAPSE_D=0.006; // deg F per metre: 6.5 C/km for temperature, gentler for dew point
@@ -371,7 +383,7 @@ function prepareEps(){if(!E||!D)return;var ta=Date.parse(D.valid_utc.replace(/Z?
   EKEYS.forEach(function(k){if(s[k])o[k]=eArr(s[k],k==='cc'?1:E.scale||10)});return o});
  var i=0;while(i<st.length-1&&st[i+1].ms<=ta)i++;var a=st[i],b=st[Math.min(i+1,st.length-1)],w=b.ms>a.ms?Math.max(0,Math.min(1,(ta-a.ms)/(b.ms-a.ms))):0,ref={};
  EKEYS.forEach(function(k){if(!a[k]||!b[k])return;ref[k]=new Float32Array(a[k].length);for(var j=0;j<a[k].length;j++)ref[k][j]=a[k][j]*(1-w)+b[k][j]*w});E.ref=ref;
- var lim=Date.now()+48*3600000;fcSteps=[{now:true}].concat(st.filter(function(s){return s.ms>ta+20*60000&&s.ms<=lim}));fcCache={};
+ var lim=Date.now()+120*3600000;fcSteps=[{now:true}].concat(st.filter(function(s){return s.ms>ta+20*60000&&s.ms<=lim}));fcCache={};
  if(fcI>=fcSteps.length)fcI=0;F=fcI?stepFields(fcI):NOW;timeline();if(fcI){paint();legend();layout();}}
 function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fcSteps[i],ref=E.ref,M=D.missing,h=(s.ms-Date.parse(D.valid_utc.replace(/Z?$/,'Z')))/3600000,decay=Math.exp(-h/6),out={};
  // Near-term: tonight's detailed analysis plus the ensemble's change. Later: the ensemble itself, adjusted for
@@ -379,9 +391,12 @@ function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fc
  // tonight's valley-and-ridge pattern doesn't get carried into tomorrow afternoon.
  var wN=TER&&TER.z&&TER.z.length===D.nx*D.ny&&TER.ens&&TER.ens.nx===E.nx&&TER.ens.ny===E.ny?Math.exp(-h/6):1,Z=TER&&TER.z;
  var dl=function(k){if(!s[k]||!ref[k])return null;var o=new Float32Array(s[k].length);for(var j=0;j<o.length;j++)o[j]=s[k][j]-ref[k][j];return o};
- var dT=dl('t'),dTd=dl('td'),dWs=dl('ws'),dWg=dl('wg');
- var nx=D.nx,ny=D.ny,t=new Int16Array(nx*ny);for(var y=0;y<ny;y++){var la=D.north-y*D.step;for(var x=0;x<nx;x++){var k=y*nx+x,r=D.t[k];if(r===M){t[k]=M;continue}var c=NOW.t.a[k],lo=D.west+x*D.step,near=r+(c-r)*decay+(dT?eBil(dT,la,lo):0);
-  t[k]=Math.round(wN>=1||!s.t?near:wN*near+(1-wN)*(eBil(s.t,la,lo)+LAPSE*(eBil(TER.zsA,la,lo)-Z[k])))}}
+ var dT=dl('t'),dTd=dl('td'),dWs=dl('ws'),dWg=dl('wg'),bS=biasGrid(s.ms),bR=bS&&biasGrid(Date.parse(D.valid_utc.replace(/Z?$/,'Z')));
+ var nx=D.nx,ny=D.ny,t=new Int16Array(nx*ny);for(var y=0;y<ny;y++){var la=D.north-y*D.step;for(var x=0;x<nx;x++){var k=y*nx+x,r=D.t[k];if(r===M){t[k]=M;continue}var c=NOW.t.a[k],lo=D.west+x*D.step,near=r+(c-r)*decay+(dT?eBil(dT,la,lo):0),bs=bS?bBil(bS,la,lo):0;
+  // Calibration: the far term gets the learned bias for that time of day; the near term (analysis + ensemble change)
+  // gets only how that bias differs from the bias at analysis time.
+  if(bS)near+=bs-bBil(bR,la,lo);
+  t[k]=Math.round(wN>=1||!s.t?near:wN*near+(1-wN)*(eBil(s.t,la,lo)+bs+LAPSE*(eBil(TER.zsA,la,lo)-Z[k])))}}
  out.t=field(t,nx,ny,D.step);
  var C=D.coarse;if(C){var n2=C.nx*C.ny,mk=function(){var a=new Int16Array(n2);a.fill(M);return a},td=mk(),ws=mk(),wg=mk(),cc=mk(),wd=mk(),rh=mk();
   for(var y2=0;y2<C.ny;y2++){var la2=D.north-y2*C.step;for(var x2=0;x2<C.nx;x2++){var j=y2*C.nx+x2,lo2=D.west+x2*C.step,tt=val(out.t,la2,lo2);if(!isFinite(tt))continue;
@@ -401,12 +416,15 @@ function fcWhen(s,withH){if(!s||s.now)return 'Now';var d=new Date(s.ms),txt=d.to
  return txt+(withH?' (+'+Math.round((s.ms-Date.now())/3600000)+'h)':'');}
 var playT=null;
 function longWhen(s){var d=new Date(s.ms);return d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'America/Los_Angeles'})+' · '+d.toLocaleTimeString('en-US',{hour:'numeric',timeZone:'America/Los_Angeles'})}
+function shortWhen(s){var d=new Date(s.ms);return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'America/Los_Angeles'})+' · '+d.toLocaleTimeString('en-US',{hour:'numeric',timeZone:'America/Los_Angeles'})}
 function dayTicks(){var n=fcSteps.length-1,out='',last='';fcSteps.forEach(function(s,i){var d=new Date(s.now?Date.now():s.ms).toLocaleDateString('en-US',{weekday:'short',timeZone:'America/Los_Angeles'});
   if(d!==last){if(i>0&&i/n>.12)out+='<span style="left:'+(i/n*100).toFixed(1)+'%">'+d+'</span>';last=d}});return '<span style="left:0">Now</span>'+out}
 function timeline(){var box=$('tm-time');if(fcSteps.length<2){if(!box.hidden){box.hidden=true;dockFit()}return}if(box.hidden){box.hidden=false;setTimeout(dockFit,0)}var sl=$('tm-slider');sl.max=fcSteps.length-1;sl.value=fcI;
  sl.style.setProperty('--pct',(fcI/(fcSteps.length-1)*100)+'%');$('tm-days').innerHTML=dayTicks();
- $('tm-tday').textContent=fcI?longWhen(fcSteps[fcI]):'Now';
- $('tm-tsub').textContent=fcI?'+'+Math.round((fcSteps[fcI].ms-Date.now())/3600000)+' hr':'Current conditions';$('tm-tsub').className=fcI?'fc':'';
+ $('tm-tday').textContent=fcI?(innerWidth<600?shortWhen(fcSteps[fcI]):longWhen(fcSteps[fcI])):'Now';
+ var hAh=fcI?Math.round((fcSteps[fcI].ms-Date.now())/3600000):0,low=hAh>72;
+ $('tm-tsub').innerHTML=fcI?(hAh>=48?'+'+Math.round(hAh/24)+' days':'+'+hAh+' hr')+(low?'<span class="lc"> · lower confidence</span><span class="lcs"> · less certain</span>':''):'Current conditions';$('tm-tsub').className='tm-tsub'+(fcI?(low?' fc low':' fc'):'');
+ var lc=fcSteps.findIndex(function(s){return !s.now&&s.ms-Date.now()>72*3600000});sl.parentNode.style.setProperty('--lc-f',lc>0?String(lc/(fcSteps.length-1)):'1.01');sl.parentNode.classList.toggle('lc-on',lc>0);
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
  document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog: current analysis only, no forecast':''});}
 function setStep(i){i=Math.max(0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&!F[cur.k]){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
@@ -424,8 +442,8 @@ function inspectForecast(lat,lon,title){var g=gridAt(lat,lon),s=fcSteps[fcI];if(
    windTile(g.ws,g.wd),['wg','Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–'],['cc','Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–']],
   sec:[['rg','Likely range',isFinite(lo)?Math.round(lo)+'° – '+Math.round(hi)+'°':'–'],['vis','Visibility',dim('Current analysis only')]],
   near:'',
-  prov:[['Model','ECMWF ensemble, '+(s.m||50)+' members'],['Run started',runTxt()+' PT'],['Valid',esc(fcWhen(s,true))],['Terrain','Adjusted to 2.5 km elevation'],['Early hours','Blended from NOAA analysis valid '+validTxt()],['Location',(title?esc(pl)+' · ':'')+lat.toFixed(3)+', '+lon.toFixed(3)]],
-  method:'<b>Ensemble mean.</b> ECMWF runs its model '+(s.m||50)+' times with slightly different starting conditions; the value shown is the average of those runs.<br><br><b>Likely range.</b> The middle 80% of the runs: 1 in 10 came in colder than the low end and 1 in 10 warmer than the high end.<br><br><b>Terrain adjustment.</b> The ensemble grid is about 25 km, so temperature and dew point are adjusted to the 2.5 km terrain using elevation.<br><br><b>NOAA analysis.</b> The first hours start from NOAA’s current analysis and nearby live stations, then hand off to the ensemble over about a day.<br><br><b>Forecast, not observation.</b> Nothing here was measured. Visibility has no forecast, and live stations are not shown for future times.'});}
+  prov:[['Model','ECMWF ensemble, '+(s.m||50)+' members'],['Run started',runTxt()+' PT'],['Valid',esc(fcWhen(s,true))],['Terrain','Adjusted to 2.5 km elevation'],['Calibration',BIAS?'Temperature corrected by place and time of day, learned from '+biasDays()+' of NOAA analyses':'Not available right now'],['Early hours','Blended from NOAA analysis valid '+validTxt()],['Location',(title?esc(pl)+' · ':'')+lat.toFixed(3)+', '+lon.toFixed(3)]],
+  method:'<b>Ensemble mean.</b> ECMWF runs its model '+(s.m||50)+' times with slightly different starting conditions; the value shown is the average of those runs.<br><br><b>Likely range.</b> The middle 80% of the runs: 1 in 10 came in colder than the low end and 1 in 10 warmer than the high end.<br><br><b>Terrain adjustment.</b> The ensemble grid is about 25 km, so temperature and dew point are adjusted to the 2.5 km terrain using elevation.<br><br><b>Calibration.</b> The ensemble has habits, such as running cool in some valleys on sunny afternoons. Each day its forecasts are compared with NOAA’s analysis, and the typical error for each 10 km area and time of day is removed from the temperature.<br><br><b>Days 4 and 5.</b> Beyond 3 days the forecast is less certain and the likely range widens; use it for the trend, not the exact degree.<br><br><b>NOAA analysis.</b> The first hours start from NOAA’s current analysis and nearby live stations, then hand off to the ensemble over about a day.<br><br><b>Forecast, not observation.</b> Nothing here was measured. Visibility has no forecast, and live stations are not shown for future times.'});}
 
 // ---------- Warmest / coldest in view ----------
 function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(locs.map(function(l){return {name:shortName(l),lat:l.lat,lon:l.lon}})).forEach(function(c){var d=Math.pow(c.lat-lat,2)+Math.pow((c.lon-lon)*.79,2);if(d<bd){bd=d;best=c}});

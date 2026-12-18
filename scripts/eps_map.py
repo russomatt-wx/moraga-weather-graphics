@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""48-hour ECMWF ensemble (EPS) forecast for the weather map.
+"""5-day ECMWF ensemble (EPS) forecast for the weather map.
 
 Source: ECMWF open data (CC-BY 4.0), the 50-member IFS ensemble at 0.25 degrees, read from the public
-Google Cloud mirror (no key). For each 3-hour step that falls between about 3 hours ago and 54 hours ahead,
-it downloads only the needed fields (2 m temperature and dew point, 10 m wind, gusts, total cloud) by byte
+Google Cloud mirror (no key). For each step from about 3 hours ago to 126 hours ahead (every 3 hours for the
+first ~2 days, then every 6 hours, since a day-4 forecast has no 3-hour detail worth the download), it downloads only the needed fields (2 m temperature and dew point, 10 m wind, gusts, total cloud) by byte
 range, cuts out California and averages the members. Temperature also gets the member spread
 (10th and 90th percentile).
 
-Output: map-data/norcal_eps.json, small (about 25 x 25 points per step). The map page adds the forecast
+Output: map-eps/norcal_eps.json, small (about 45 x 41 points per step). The map page adds the forecast
 CHANGE from now (ensemble mean at each step minus the ensemble mean at the analysis time) to NOAA's 2.5 km
 analysis, so terrain detail is kept while the large-scale evolution comes from the ensemble.
 """
@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://storage.googleapis.com/ecmwf-open-data"
 SOUTH, WEST, NORTH, EAST = 32.25, -124.75, 42.25, -113.75     # covers the map box (all of California) with one point to spare
 PARAMS = ["2t", "2d", "10u", "10v", "10fg", "tcc"]
-PAST_H, AHEAD_H = 3, 54
+PAST_H, AHEAD_H, FINE_H = 3, 126, 51        # hours back, hours ahead, 3-hourly up to here
+STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))   # what ECMWF publishes (06/18 UTC runs stop at 144)
 
 
 def get(url, rng=None, tries=4):
@@ -54,8 +55,9 @@ def latest_run(now):
     t = now.replace(minute=0, second=0, microsecond=0)
     t -= timedelta(hours=t.hour % 6)
     for _ in range(8):
-        need = int(((now - t).total_seconds() / 3600 + AHEAD_H) // 3 * 3)
-        if need <= 144 and exists(url_for(t, min(need, 144), "index")):
+        ahead = (now - t).total_seconds() / 3600 + AHEAD_H
+        need = max(s for s in STEPS if s <= ahead)
+        if exists(url_for(t, need, "index")):
             return t
         t -= timedelta(hours=6)
     raise SystemExit("No recent ECMWF ensemble run found")
@@ -85,6 +87,10 @@ def box(msg_bytes):
 
 def step_fields(run, step):
     idx = [json.loads(l) for l in get(url_for(run, step, "index")).decode().splitlines() if l.strip()]
+    # Past 90 hours ECMWF names the gust field by its window ("10fg3", later "10fg6"); it is the same quantity.
+    for d in idx:
+        if str(d.get("param", "")).startswith("10fg"):
+            d["param"] = "10fg"
     want = [d for d in idx if d.get("param") in PARAMS and d.get("levtype") == "sfc"]
     url = url_for(run, step, "grib2")
     with ThreadPoolExecutor(16) as ex:
@@ -102,7 +108,8 @@ def main():
     if os.environ.get("LAST_INIT") == run.strftime("%Y-%m-%dT%H:%MZ") and not os.environ.get("FORCE"):
         print("ECMWF run", run.isoformat(), "already published; nothing to do")
         return
-    steps = [s for s in range(0, 145, 3) if -PAST_H <= ((run + timedelta(hours=s)) - now).total_seconds() / 3600 <= AHEAD_H]
+    lead = lambda s: ((run + timedelta(hours=s)) - now).total_seconds() / 3600
+    steps = [s for s in STEPS if -PAST_H <= lead(s) <= AHEAD_H and (lead(s) <= FINE_H or s % 6 == 0)]
     print("run", run.isoformat(), "steps", steps[0], "..", steps[-1], len(steps))
     K = lambda a: (a - 273.15) * 9 / 5 + 32
     MPH = 2.23694
