@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
-<link rel="stylesheet" href="css/map.css?v=7">
+<link rel="stylesheet" href="css/map.css?v=8">
 </head>
 <body>
 <div id="map" role="application" aria-label="Weather map of California. Tap anywhere for conditions there."></div>
@@ -28,6 +28,7 @@
 </div>
 
 <div class="tm-dock glass" id="tm-dock">
+ <button type="button" class="tm-dock-grab" id="tm-dock-grab" aria-label="Collapse timeline" aria-expanded="true"></button>
  <div class="tm-time" id="tm-time" hidden>
   <div class="tm-time-top"><span class="tm-tday" id="tm-tday">Now</span><span class="tm-tsub" id="tm-tsub">Current conditions</span></div>
   <div class="tm-time-row"><button type="button" class="tm-play" id="tm-play" aria-label="Play forecast"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
@@ -48,17 +49,21 @@
 
 <aside class="mi glass" id="mi" hidden role="dialog" aria-labelledby="mi-title">
  <div class="mi-top"><div class="mi-grab" aria-hidden="true"></div>
- <div class="mi-head"><div><h2 id="mi-title"></h2><div class="mi-sub" id="mi-sub"></div></div><div style="display:flex;align-items:flex-start;gap:4px"><div class="mi-temp" id="mi-temp"></div><button class="x-btn" type="button" id="mi-x" aria-label="Close details">×</button></div></div>
- <div class="mi-badges" id="mi-badges"></div></div>
- <dl class="mi-grid" id="mi-grid"></dl>
- <p class="mi-src" id="mi-src"></p>
+  <div class="mi-head"><div class="mi-id"><h2 id="mi-title"></h2><button type="button" class="mi-srcline" id="mi-srcline"></button></div>
+   <div class="mi-tblk"><div class="mi-temp" id="mi-temp"></div><div class="mi-tlbl" id="mi-tlbl"></div></div><button class="x-btn" type="button" id="mi-x" aria-label="Close details">×</button></div></div>
+ <div class="mi-grid" id="mi-grid"></div>
+ <div class="mi-sec" id="mi-sec"></div>
  <div class="mi-near" id="mi-near"></div>
- <details class="mi-method" id="mi-method"><summary>How this is made</summary><p class="mi-note" id="mi-note"></p></details>
+ <section class="mi-more" id="mi-more">
+  <div class="mi-insight"><div><b>Diablo Weather Insight</b><span>Coming soon</span></div><p>A plain-language read on what’s driving conditions here, built only from the data above.</p></div>
+  <h3>Data sources</h3><dl class="mi-prov" id="mi-prov"></dl>
+  <details class="mi-method" id="mi-method"><summary>How this is made</summary><p class="mi-note" id="mi-note"></p></details>
+ </section>
 </aside>
 
 <div class="tm-status glass" id="tm-status" role="status">Loading map…</div>
 <script src="js/vendor/leaflet-1.9.4.js"></script>
 <script src="js/vendor/protomaps-leaflet-5.1.0.js?v=navy4"></script>
 <script src="js/locations.js?v=5"></script>
-<script src="js/map.js?v=13"></script>
+<script src="js/map.js?v=14"></script>
 </body></html>

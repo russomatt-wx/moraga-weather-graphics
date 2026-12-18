@@ -264,67 +264,91 @@ map.on('zoomend moveend',function(){layout();extremes()});
 
 // ---------- Location inspector ----------
 var dropPin=null;
-function cell(k,v){return '<div><dt>'+k+'</dt><dd>'+v+'</dd></div>'}
+// ---------- Location inspector ----------
+var IC={fl:'<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>',td:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/>',
+ rh:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/><path d="M14.4 12.6l-4.8 4.8M10 13h.01M14 17h.01"/>',ws:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
+ wg:'<path d="M3 7h9a2.5 2.5 0 1 0-2.5-2.5M3 11h14a3 3 0 1 1-3 3M3 15h6M3 19h10"/>',cc:'<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z"/>',
+ vis:'<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',p:'<path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/>',
+ rg:'<path d="M4 12h16M7 8l-3 4 3 4M17 8l3 4-3 4"/>',st:'<circle cx="12" cy="12" r="1.6"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'};
+function svg(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+IC[k]+'</svg>'}
+var dim=function(t){return '<small class="mi-dim">'+t+'</small>'};
+function tile(ic,k,v,note){return '<div class="mi-t">'+svg(ic)+'<div><span>'+k+'</span><b>'+v+'</b>'+(note?'<em>'+note+'</em>':'')+'</div></div>'}
+// Wind: direction rides in the label so the value (speed) fits a narrow tile.
+function windTile(ws,wd){return isFinite(ws)&&ws>=1&&isFinite(wd)?['ws','Wind · '+compass(wd),Math.round(ws)+' mph']:['ws','Wind',isFinite(ws)?(ws<1?'Calm':Math.round(ws)+' mph'):'–']}
+var KIND={live:'Live station',grid:'NOAA analysis',adj:'Estimated',fc:'Forecast',old:'Old reading'};
+// One renderer for every kind of point: the source line says plainly whether a number is measured, analysed,
+// estimated or forecast; tapping it opens the provenance.
+function renderInspector(o){$('mi-title').textContent=o.title;$('mi-srcline').innerHTML='<i class="k-'+o.kind+'"></i><span><b>'+KIND[o.kind]+'</b> · '+esc(o.src)+'</span>';
+ $('mi-srcline').setAttribute('aria-label',KIND[o.kind]+', '+o.src+'. Show sources');
+ $('mi-temp').textContent=isFinite(o.t)?Math.round(o.t)+'°':'–';$('mi-tlbl').textContent=o.tlbl||'';
+ $('mi-grid').innerHTML=o.prim.map(function(a){return tile.apply(null,a)}).join('');$('mi-sec').innerHTML=o.sec.map(function(a){return tile.apply(null,a)}).join('');
+ $('mi-near').innerHTML=o.near||'';$('mi-prov').innerHTML=o.prov.map(function(r){return '<div><dt>'+r[0]+'</dt><dd>'+r[1]+'</dd></div>'}).join('');$('mi-note').innerHTML=o.method;openInspector();}
 function windTxt(ws,wd,wg){if(!isFinite(ws))return '–';if(ws<1)return 'Calm';return compass(wd)+' '+Math.round(ws)+' mph'}
 function gridAt(lat,lon){return {t:val(F.t,lat,lon),raw:val(rawT,lat,lon),fl:val(F.fl,lat,lon),td:val(F.td,lat,lon),ws:val(F.ws,lat,lon),wd:val(F.wd,lat,lon),wg:val(F.wg,lat,lon),cc:val(F.cc,lat,lon),vis:val(F.vis,lat,lon)}}
 function visTxt(v){return isFinite(v)?(v>=10?'10+ mi':(v<1?v.toFixed(1):Math.round(v))+' mi'+(v<.6?' · dense fog':v<3?' · fog':'')):'–'}
 function km(a,b,c,d){var x=(d-b)*Math.cos((a+c)/2*Math.PI/180),y=c-a;return Math.sqrt(x*x+y*y)*111.2}
 function nearby(lat,lon,skipId){var seen={},out=[];locs.forEach(function(l){var o=live[l.id];if(!fresh(o)||l.id===skipId)return;var d=km(lat,lon,l.lat,l.lon);if(d>12)return;
   var k=o.station||l.id;if(seen[k])return;seen[k]=1;out.push({l:l,o:o,d:d})});out.sort(function(a,b){return a.d-b.d});return out.slice(0,5);}
-function nearHtml(list){if(!list.length)return '';return '<h3>Nearby live stations</h3>'+list.map(function(n){var c=TEMP(n.o.temperature_f);
- return '<button type="button" data-id="'+n.l.id+'"><span>'+esc(locName(n.l))+'<small>'+esc(n.o.station||'')+' · '+(n.d*.621).toFixed(1)+' mi · '+(thirdParty(n.o)?'WU reading':n.o.station_selection==='configured'?'our station':'public')+'</small></span><i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+Math.round(n.o.temperature_f)+'°</i></button>'}).join('');}
-function openInspector(){explorer(DESK.matches&&!$('mx').hidden);var was=!$('mi').hidden;$('mi').hidden=false;sheet(was?sheetSt:'med');$('tm-dock').style.visibility=DESK.matches?'':'hidden';
- $('mi-near').querySelectorAll('button').forEach(function(b){b.onclick=function(){var l=locs.filter(function(x){return x.id===b.dataset.id})[0];if(l){map.panTo([l.lat,l.lon]);inspectStation(l)}}});if(DESK.matches)$('mi-x').focus({preventScroll:true});}
-function closeInspector(){if($('mi').hidden)return;$('mi').hidden=true;$('mi').style.height='';$('tm-dock').style.visibility='';if(dropPin){map.removeLayer(dropPin);dropPin=null}lastInspect=null;if(selKey){selKey=null;layout()}}
+function nearHtml(list){if(!list.length)return '';var more=list.length-1;
+ return '<div class="mi-nh"><h3>Nearby live station'+(list.length>1?'s':'')+'</h3>'+(more?'<button type="button" class="mi-more-btn" id="mi-near-more">'+more+' more</button>':'')+'</div>'
+ +list.map(function(n){var c=TEMP(n.o.temperature_f);
+ return '<button type="button" class="mi-nr" data-id="'+n.l.id+'">'+svg('st')+'<span>'+esc(locName(n.l))+'<small>'+esc(n.o.station||'')+' · '+(n.d*.621).toFixed(1)+' mi · '+(thirdParty(n.o)?'third-party reading':n.o.station_selection==='configured'?'our station':'public station')+'</small></span><i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+Math.round(n.o.temperature_f)+'°</i><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>'}).join('');}
+function openInspector(){explorer(DESK.matches&&!$('mx').hidden);var was=!$('mi').hidden;$('mi').hidden=false;document.body.classList.add('mi-open');dockFit();sheet(was?sheetSt:'med');
+ var nm=$('mi-near-more');if(nm)nm.onclick=function(){sheet('exp')};
+ $('mi-near').querySelectorAll('.mi-nr').forEach(function(b){b.onclick=function(){var l=locs.filter(function(x){return x.id===b.dataset.id})[0];if(l){map.panTo([l.lat,l.lon]);inspectStation(l)}}});if(DESK.matches)$('mi-x').focus({preventScroll:true});}
+function closeInspector(){if($('mi').hidden)return;$('mi').hidden=true;$('mi').style.height='';document.body.classList.remove('mi-open');dockFit();if(dropPin){map.removeLayer(dropPin);dropPin=null}lastInspect=null;if(selKey){selKey=null;layout()}}
 $('mi-x').onclick=closeInspector;
 // Phone bottom sheet with three heights: peek (name, value, badge), medium (metrics and source) and expanded
 // (everything, with the methodology open). Drag the handle or header; drag below peek to dismiss.
 var sheetSt='med',MI=$('mi');L.DomEvent.disableClickPropagation(MI);L.DomEvent.disableScrollPropagation(MI);
-function sheetH(){var top=MI.getBoundingClientRect().top-MI.scrollTop,pb=parseFloat(getComputedStyle(MI).paddingBottom)||0,vh=window.innerHeight,
- b=function(id){var r=$(id).getBoundingClientRect();return r.bottom-top};var peek=Math.min(b('mi-badges')+Math.max(4,pb-12),vh*.4),med=Math.max(peek+60,Math.min(b('mi-src')+pb,vh*.62));
- return {peek:peek,med:med,exp:Math.max(med,Math.min(vh*.88,MI.scrollHeight+2))}}
+function sheetH(){var top=MI.getBoundingClientRect().top-MI.scrollTop,vh=window.innerHeight,
+ pb=parseFloat(getComputedStyle(MI).paddingBottom)||0,b=function(el){return el.getBoundingClientRect().bottom-top},nr=MI.querySelector('.mi-nr');var peek=b(MI.querySelector('.mi-top'))+pb,
+ med=Math.max(peek+60,Math.min((nr?b(nr):b($('mi-sec')))+pb,vh*.5));return {peek:peek,med:med,exp:Math.max(med,Math.min(vh*.82,MI.scrollHeight+2))}}
+// Phones: while the sheet is open the timeline shrinks to a strip under it (still scrubbable, so the sheet follows
+// the selected time); it can also be shrunk by hand with its handle.
+var dockMin=false;try{dockMin=localStorage.getItem('dwl-dock-min')==='1'}catch(_){}
+function dockFit(){var d=$('tm-dock'),small=!DESK.matches&&!$('tm-time').hidden&&(dockMin||document.body.classList.contains('mi-open'));d.classList.toggle('min',small);
+ var none=document.body.classList.contains('mi-open')&&!DESK.matches&&$('tm-time').hidden;d.style.visibility=none?'hidden':'';
+ document.documentElement.style.setProperty('--dock-h',(none||DESK.matches?0:d.getBoundingClientRect().height)+'px');}
+$('tm-dock-grab').onclick=function(){if(document.body.classList.contains('mi-open')){closeInspector();return}dockMin=!dockMin;try{localStorage.setItem('dwl-dock-min',dockMin?'1':'0')}catch(_){}dockFit();this.setAttribute('aria-expanded',String(!dockMin))};
 function sheet(st){sheetSt=st;MI.classList.remove('st-peek','st-med','st-exp');if(DESK.matches){MI.style.height='';return}MI.classList.add('st-'+st);
- $('mi-method').open=st==='exp';MI.style.height='auto';var h=sheetH();MI.style.height=h[st]+'px';if(st!=='exp')MI.scrollTop=0;}
+ if(st!=='exp')$('mi-method').open=false;MI.style.height='auto';var h=sheetH();MI.style.height=h[st]+'px';if(st!=='exp')MI.scrollTop=0;}
+$('mi-srcline').onclick=function(){sheet('exp');$('mi-method').open=true;setTimeout(function(){$('mi-more').scrollIntoView({block:'start',behavior:'smooth'})},280)};
 (function(){var y0,h0,t0,drag=false,moved=0;function zone(t){return t.closest&&t.closest('.mi-top')&&!t.closest('button')}
  MI.addEventListener('pointerdown',function(e){if(DESK.matches||!zone(e.target))return;drag=true;moved=0;y0=e.clientY;t0=Date.now();h0=MI.getBoundingClientRect().height;MI.classList.add('dragging');try{MI.setPointerCapture(e.pointerId)}catch(_){}});
- MI.addEventListener('pointermove',function(e){if(!drag)return;moved=e.clientY-y0;MI.style.height=Math.max(40,Math.min(window.innerHeight*.92,h0-moved))+'px';e.preventDefault()});
+ window.addEventListener('pointermove',function(e){if(!drag)return;moved=e.clientY-y0;MI.style.height=Math.max(40,Math.min(window.innerHeight*.92,h0-moved))+'px';e.preventDefault()});
  var end=function(e){if(!drag)return;drag=false;MI.classList.remove('dragging');var h=sheetH(),cur=MI.getBoundingClientRect().height,v=moved/Math.max(1,Date.now()-t0),order=['peek','med','exp'];
   if(Math.abs(moved)<6){sheet(sheetSt==='exp'?'med':order[order.indexOf(sheetSt)+1]);return}
   if(cur<h.peek-40||(sheetSt==='peek'&&v>.6)){closeInspector();return}
   var best='peek';order.forEach(function(k){if(Math.abs(h[k]-cur)<Math.abs(h[best]-cur))best=k});
   if(Math.abs(v)>.5){var i=order.indexOf(sheetSt)+(v<0?1:-1);best=order[Math.max(0,Math.min(2,i))]}sheet(best)};
- MI.addEventListener('pointerup',end);MI.addEventListener('pointercancel',end);
+ window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
  $('mi-method').addEventListener('toggle',function(){if(DESK.matches||MI.hidden)return;if($('mi-method').open&&sheetSt!=='exp')sheet('exp')});
- window.addEventListener('resize',function(){if(!MI.hidden)sheet(sheetSt)});})();
+ window.addEventListener('resize',function(){dockFit();if(!MI.hidden)sheet(sheetSt)});})();
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('mi').hidden)closeInspector();else if(!$('mx').hidden&&!DESK.matches)explorer(false)}});
 function stamp(iso){return iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):''}
 function validTxt(){return D?stamp(D.valid_utc.replace(/Z?$/,'Z')):''}
 function inspectPoint(lat,lon,title){lastInspect={lat:lat,lon:lon,title:title};if(fcI){inspectForecast(lat,lon,title);return}var g=gridAt(lat,lon);if(!isFinite(g.t)){closeInspector();return}
  if(dropPin)map.removeLayer(dropPin);dropPin=title?null:L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin drop"></div>',iconSize:[16,16]}),interactive:false}).addTo(map);
- selKey=title||null;layout();var adj=isFinite(g.raw)?g.t-g.raw:0,adjusted=Math.abs(adj)>=.5;
- $('mi-title').textContent=title||'Dropped pin';$('mi-sub').textContent=(title?'':placeName(lat,lon)+' · ')+lat.toFixed(3)+', '+lon.toFixed(3);
- $('mi-temp').textContent=Math.round(g.t)+'°';
- $('mi-badges').innerHTML=adjusted?'<span class="badge adj">Estimate · NOAA analysis adjusted by nearby stations</span>':'<span class="badge grid">NOAA gridded analysis</span>';
- $('mi-grid').innerHTML=cell('Feels like',fmt(BY.fl,g.fl))+cell('Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–')+cell('Humidity',isFinite(rhOf(g.t,g.td))?Math.round(rhOf(g.t,g.td))+'%':'–')
-  +cell('Wind',windTxt(g.ws,g.wd))+cell('Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–')+cell('Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility',visTxt(g.vis))+cell('Pressure','<small style="color:var(--muted);font-weight:600">Station readings only</small>');
- $('mi-src').textContent='NOAA 2.5 km analysis · valid '+validTxt()+(adjusted?' · station-adjusted':'');
- $('mi-note').innerHTML='<b>NOAA analysis.</b> '+RTMA_T+', valid '+validTxt()+'. An analysis blends observations, satellite and a short model run onto a 2.5 km grid every 15 minutes. It is an estimate for this point, not a live reading.'+(adjusted?' Temperature adjusted '+(adj>0?'+':'')+Math.round(adj)+'° toward nearby live stations.':'');
- $('mi-near').innerHTML=nearHtml(nearby(lat,lon));openInspector();}
+ selKey=title||null;layout();var adj=isFinite(g.raw)?g.t-g.raw:0,adjusted=Math.abs(adj)>=.5,pl=placeName(lat,lon),rh=rhOf(g.t,g.td);
+ renderInspector({title:title||(pl.charAt(0).toUpperCase()+pl.slice(1)),kind:adjusted?'adj':'grid',src:adjusted?'NOAA analysis (station adjusted)':'NOAA 2.5 km analysis · '+validTxt(),t:g.t,tlbl:adjusted?'Estimated':'Analysis',
+  prim:[['fl','Feels like',fmt(BY.fl,g.fl)],['td','Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–'],['rh','Humidity',isFinite(rh)?Math.round(rh)+'%':'–'],
+   windTile(g.ws,g.wd),['wg','Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–'],['cc','Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–']],
+  sec:[['vis','Visibility',visTxt(g.vis)],['p','Pressure',dim('Station readings only')]],
+  near:nearHtml(nearby(lat,lon)),
+  prov:[['Source','NOAA RTMA 2.5 km analysis'],['Valid',validTxt()+' PT'],['Station adjustment',adjusted?(adj>0?'+':'')+Math.round(adj)+'° toward nearby live stations (NOAA had '+Math.round(g.raw)+'°)':'None nearby'],['Location',(title?esc(pl)+' · ':'')+lat.toFixed(3)+', '+lon.toFixed(3)]],
+  method:'<b>NOAA analysis.</b> NOAA’s Real-Time Mesoscale Analysis blends observations, satellite and a short model run onto a 2.5 km grid every 15 minutes. It is an estimate for this point, not a live reading.'+(adjusted?'<br><br><b>Station adjustment.</b> Live stations within a few miles that reported in the last 90 minutes nudge the temperature toward what they measured, fading with distance. Third-party stations are never used.':'')});}
 function inspectStation(l){lastInspect={station:l};if(fcI){inspectPoint(l.lat,l.lon,locName(l));return}var o=live[l.id];if(!o){inspectPoint(l.lat,l.lon,locName(l));return}var g=gridAt(l.lat,l.lon);
  if(dropPin){map.removeLayer(dropPin);dropPin=null}selKey=locName(l);layout();var isFresh=fresh(o),wu=thirdParty(o);
- $('mi-title').textContent=locName(l);$('mi-sub').textContent=l.region||'';
- $('mi-temp').textContent=isFinite(o.temperature_f)?Math.round(o.temperature_f)+'°':'–';
- $('mi-badges').innerHTML=(isFresh?'<span class="badge live">Live station reading</span>':'<span class="badge old">Reading over 90 minutes old</span>');
- var td=isFinite(o.dew_point_f)?o.dew_point_f:NaN,rh=isFinite(o.humidity_pct)?o.humidity_pct:rhOf(o.temperature_f,td);
- $('mi-grid').innerHTML=cell('Feels like',fmt(BY.fl,feels(o.temperature_f,td,o.wind_mph||0)))+cell('Dew point',isFinite(td)?Math.round(td)+'°':'–')+cell('Humidity',isFinite(rh)?Math.round(rh)+'%':'–')
-  +cell('Wind',windTxt(o.wind_mph,o.wind_direction_deg))+cell('Gusts',isFinite(o.wind_gust_mph)?Math.round(o.wind_gust_mph)+' mph':'–')+cell('Pressure',isFinite(o.pressure_inhg)?o.pressure_inhg.toFixed(2)+' in':'–')
-  +cell('Clouds <small>(NOAA)</small>',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility <small>(NOAA)</small>',visTxt(g.vis));
- var diff=isFinite(g.raw)?o.temperature_f-g.raw:NaN;
- $('mi-src').textContent=(o.station||'Station')+' · '+srcLabel(o)+(o.observed_utc?' · observed '+stamp(o.observed_utc):'');
- $('mi-note').innerHTML='<b>Station observation.</b> '+esc(o.station||'station')+' · '+srcLabel(o)+(o.observed_utc?', observed '+stamp(o.observed_utc):'')+'. Clouds and visibility are not measured here; they come from the NOAA analysis.'
-  +(isFinite(diff)?' NOAA’s 2.5 km analysis has '+Math.round(g.raw)+'° here'+(Math.abs(diff)>=2?' — this station is running '+Math.abs(Math.round(diff))+'° '+(diff>0?'warmer':'colder')+'.':'.'):'')
-  +(wu?' Third-party reading: shown, but not used to adjust the map.':'');
- $('mi-near').innerHTML=nearHtml(nearby(l.lat,l.lon,l.id));openInspector();}
+ var td=isFinite(o.dew_point_f)?o.dew_point_f:NaN,rh=isFinite(o.humidity_pct)?o.humidity_pct:rhOf(o.temperature_f,td),diff=isFinite(g.raw)?o.temperature_f-g.raw:NaN;
+ renderInspector({title:locName(l),kind:isFresh?'live':'old',src:(o.station||'station')+(o.observed_utc?' · '+stamp(o.observed_utc):''),t:o.temperature_f,tlbl:isFresh?'Observed':'Over 90 min old',
+  prim:[['fl','Feels like',fmt(BY.fl,feels(o.temperature_f,td,o.wind_mph||0))],['td','Dew point',isFinite(td)?Math.round(td)+'°':'–'],['rh','Humidity',isFinite(rh)?Math.round(rh)+'%':'–'],
+   windTile(o.wind_mph,o.wind_direction_deg),['wg','Gusts',isFinite(o.wind_gust_mph)?Math.round(o.wind_gust_mph)+' mph':'–'],['cc','Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–','NOAA']],
+  sec:[['vis','Visibility',visTxt(g.vis),'NOAA analysis'],['p','Pressure',isFinite(o.pressure_inhg)?o.pressure_inhg.toFixed(2)+' in':'Unavailable']],
+  near:nearHtml(nearby(l.lat,l.lon,l.id)),
+  prov:[['Station',esc(o.station||'–')+' · '+esc(srcLabel(o))],['Observed',o.observed_utc?stamp(o.observed_utc)+' PT':'–'],['NOAA analysis here',isFinite(g.raw)?Math.round(g.raw)+'°'+(Math.abs(diff)>=2?' (station '+Math.abs(Math.round(diff))+'° '+(diff>0?'warmer':'colder')+')':''):'–'],
+   ['Clouds & visibility','NOAA analysis, valid '+validTxt()],['Location',esc(l.region||'')+(l.region?' · ':'')+l.lat.toFixed(3)+', '+l.lon.toFixed(3)]],
+  method:'<b>Station observation.</b> Temperature, dew point, humidity, wind and pressure are measured by '+esc(o.station||'this station')+' ('+esc(srcLabel(o))+'). Readings older than 90 minutes are flagged and never used to adjust the map.<br><br><b>Not measured here.</b> Cloud cover and visibility come from NOAA’s 2.5 km analysis.'+(wu?'<br><br><b>Third-party station.</b> Shown for reference only; it does not adjust the map.':'')});}
 map.on('click',function(e){if(!D)return;inspectPoint(e.latlng.lat,e.latlng.lng)});
 
 
@@ -378,7 +402,7 @@ var playT=null;
 function longWhen(s){var d=new Date(s.ms);return d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'America/Los_Angeles'})+' · '+d.toLocaleTimeString('en-US',{hour:'numeric',timeZone:'America/Los_Angeles'})}
 function dayTicks(){var n=fcSteps.length-1,out='',last='';fcSteps.forEach(function(s,i){var d=new Date(s.now?Date.now():s.ms).toLocaleDateString('en-US',{weekday:'short',timeZone:'America/Los_Angeles'});
   if(d!==last){if(i>0&&i/n>.12)out+='<span style="left:'+(i/n*100).toFixed(1)+'%">'+d+'</span>';last=d}});return '<span style="left:0">Now</span>'+out}
-function timeline(){var box=$('tm-time');if(fcSteps.length<2){box.hidden=true;return}box.hidden=false;var sl=$('tm-slider');sl.max=fcSteps.length-1;sl.value=fcI;
+function timeline(){var box=$('tm-time');if(fcSteps.length<2){if(!box.hidden){box.hidden=true;dockFit()}return}if(box.hidden){box.hidden=false;setTimeout(dockFit,0)}var sl=$('tm-slider');sl.max=fcSteps.length-1;sl.value=fcI;
  sl.style.setProperty('--pct',(fcI/(fcSteps.length-1)*100)+'%');$('tm-days').innerHTML=dayTicks();
  $('tm-tday').textContent=fcI?longWhen(fcSteps[fcI]):'Now';
  $('tm-tsub').textContent=fcI?'+'+Math.round((fcSteps[fcI].ms-Date.now())/3600000)+' hr':'Current conditions';$('tm-tsub').className=fcI?'fc':'';
@@ -393,14 +417,14 @@ $('tm-play').onclick=function(){if(playT){stopPlay();return}if(fcI>=fcSteps.leng
  playT=setInterval(function(){if(document.hidden)return;if(fcI>=fcSteps.length-1){stopPlay();return}setStep(fcI+1)},1100);};
 function inspectForecast(lat,lon,title){var g=gridAt(lat,lon),s=fcSteps[fcI];if(!isFinite(g.t)){closeInspector();return}
  if(dropPin)map.removeLayer(dropPin);dropPin=title?null:L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin drop"></div>',iconSize:[16,16]}),interactive:false}).addTo(map);selKey=title||null;layout();
- var r=E.ref,lo=s.t10&&r.t?g.t+eBil(s.t10,lat,lon)-eBil(s.t,lat,lon):NaN,hi=s.t90&&r.t?g.t+eBil(s.t90,lat,lon)-eBil(s.t,lat,lon):NaN;
- $('mi-title').textContent=title||'Dropped pin';$('mi-sub').textContent=(title?'':placeName(lat,lon)+' · ')+fcWhen(s,true);
- $('mi-temp').textContent=Math.round(g.t)+'°';$('mi-badges').innerHTML='<span class="badge fc">EPS forecast · '+esc(fcWhen(s))+'</span>';
- $('mi-grid').innerHTML=cell('Likely range',isFinite(lo)?Math.round(lo)+'° – '+Math.round(hi)+'°':'–')+cell('Feels like',fmt(BY.fl,g.fl))+cell('Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–')+cell('Humidity',isFinite(rhOf(g.t,g.td))?Math.round(rhOf(g.t,g.td))+'%':'–')
-  +cell('Wind',windTxt(g.ws,g.wd))+cell('Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–')+cell('Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility','<small style="color:var(--muted);font-weight:600">Current analysis only</small>');
- $('mi-src').textContent='ECMWF ensemble · '+(s.m||50)+' members · run '+runTxt()+' PT · terrain-adjusted';
- $('mi-note').innerHTML='<b>Ensemble mean.</b> ECMWF runs its model '+(s.m||50)+' times with slightly different starting conditions (run started '+runTxt()+' PT); the value shown is the average of those runs, valid '+esc(fcWhen(s,true))+'.<br><br><b>Likely range.</b> The middle 80% of the runs: 1 in 10 came in colder than the low end and 1 in 10 warmer than the high end.<br><br><b>Terrain adjustment.</b> The ensemble grid is about 25 km, so temperature and dew point are adjusted to the 2.5 km terrain using elevation.<br><br><b>NOAA analysis.</b> The first hours start from NOAA’s current analysis (valid '+validTxt()+') and nearby live stations, then hand off to the ensemble over about a day.<br><br><b>Forecast, not observation.</b> Nothing here was measured; visibility has no forecast and shows the current analysis only.';
- $('mi-near').innerHTML='';openInspector();}
+ var r=E.ref,lo=s.t10&&r.t?g.t+eBil(s.t10,lat,lon)-eBil(s.t,lat,lon):NaN,hi=s.t90&&r.t?g.t+eBil(s.t90,lat,lon)-eBil(s.t,lat,lon):NaN,pl=placeName(lat,lon),rh=rhOf(g.t,g.td);
+ renderInspector({title:title||(pl.charAt(0).toUpperCase()+pl.slice(1)),kind:'fc',src:'ECMWF · '+fcWhen(s),t:g.t,tlbl:'Forecast',
+  prim:[['fl','Feels like',fmt(BY.fl,g.fl)],['td','Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–'],['rh','Humidity',isFinite(rh)?Math.round(rh)+'%':'–'],
+   windTile(g.ws,g.wd),['wg','Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–'],['cc','Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–']],
+  sec:[['rg','Likely range',isFinite(lo)?Math.round(lo)+'° – '+Math.round(hi)+'°':'–'],['vis','Visibility',dim('Current analysis only')]],
+  near:'',
+  prov:[['Model','ECMWF ensemble, '+(s.m||50)+' members'],['Run started',runTxt()+' PT'],['Valid',esc(fcWhen(s,true))],['Terrain','Adjusted to 2.5 km elevation'],['Early hours','Blended from NOAA analysis valid '+validTxt()],['Location',(title?esc(pl)+' · ':'')+lat.toFixed(3)+', '+lon.toFixed(3)]],
+  method:'<b>Ensemble mean.</b> ECMWF runs its model '+(s.m||50)+' times with slightly different starting conditions; the value shown is the average of those runs.<br><br><b>Likely range.</b> The middle 80% of the runs: 1 in 10 came in colder than the low end and 1 in 10 warmer than the high end.<br><br><b>Terrain adjustment.</b> The ensemble grid is about 25 km, so temperature and dew point are adjusted to the 2.5 km terrain using elevation.<br><br><b>NOAA analysis.</b> The first hours start from NOAA’s current analysis and nearby live stations, then hand off to the ensemble over about a day.<br><br><b>Forecast, not observation.</b> Nothing here was measured. Visibility has no forecast, and live stations are not shown for future times.'});}
 
 // ---------- Warmest / coldest in view ----------
 function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(locs.map(function(l){return {name:shortName(l),lat:l.lat,lon:l.lon}})).forEach(function(c){var d=Math.pow(c.lat-lat,2)+Math.pow((c.lon-lon)*.79,2);if(d<bd){bd=d;best=c}});
