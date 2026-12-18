@@ -303,11 +303,12 @@ $('mi-x').onclick=closeInspector;
 var sheetSt='med',MI=$('mi');L.DomEvent.disableClickPropagation(MI);L.DomEvent.disableScrollPropagation(MI);
 function sheetH(){var top=MI.getBoundingClientRect().top-MI.scrollTop,vh=window.innerHeight,
  pb=parseFloat(getComputedStyle(MI).paddingBottom)||0,b=function(el){return el.getBoundingClientRect().bottom-top},nr=MI.querySelector('.mi-nr');var peek=b(MI.querySelector('.mi-top'))+pb,
- med=Math.max(peek+60,Math.min((nr?b(nr):b($('mi-sec')))+pb,vh*.5));return {peek:peek,med:med,exp:Math.max(med,Math.min(vh*.82,MI.scrollHeight+2))}}
+ med=Math.max(peek+60,Math.min((nr?b(nr):b($('mi-sec')))+pb,vh*.5));var room=MI.getBoundingClientRect().bottom-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0)-10,cap=function(v){return Math.max(60,Math.min(v,room))};
+ return {peek:cap(peek),med:cap(med),exp:cap(Math.max(med,Math.min(vh*.82,MI.scrollHeight+2)))}}
 // Phones: while the sheet is open the timeline shrinks to a strip under it (still scrubbable, so the sheet follows
 // the selected time); it can also be shrunk by hand with its handle.
 var dockMin=false;try{dockMin=localStorage.getItem('dwl-dock-min')==='1'}catch(_){}
-function dockFit(){var d=$('tm-dock'),small=!DESK.matches&&!$('tm-time').hidden&&(dockMin||document.body.classList.contains('mi-open'));d.classList.toggle('min',small);
+function dockFit(){var d=$('tm-dock'),small=!DESK.matches&&!$('tm-time').hidden&&(dockMin||window.innerHeight<500||document.body.classList.contains('mi-open'));d.classList.toggle('min',small);
  var none=document.body.classList.contains('mi-open')&&!DESK.matches&&$('tm-time').hidden;d.style.visibility=none?'hidden':'';
  document.documentElement.style.setProperty('--dock-h',(none||DESK.matches?0:d.getBoundingClientRect().height)+'px');}
 $('tm-dock-grab').onclick=function(){if(document.body.classList.contains('mi-open')){closeInspector();return}dockMin=!dockMin;try{localStorage.setItem('dwl-dock-min',dockMin?'1':'0')}catch(_){}dockFit();this.setAttribute('aria-expanded',String(!dockMin))};
