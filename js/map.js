@@ -16,7 +16,8 @@ var hx=function(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),p
 var T_MIN=-20,T_MAX=130,TEMP=ramp([[-20,'#F7DCEB'],[0,'#D6B8F4'],[20,'#7696E8'],[30,'#438DDF'],[40,'#35B9D5'],[50,'#24B99A'],[60,'#43B94F'],[70,'#D6D93D'],[80,'#FF941F'],[90,'#F04432'],[100,'#E51B57'],[110,'#D80B79'],[120,'#CE008C'],[130,'#C00083']].map(function(a){return [a[0],hx(a[1])]}));
 var DEW=ramp([[0,[146,104,66]],[20,[186,142,84]],[32,[208,190,118]],[42,[132,196,104]],[52,[38,172,132]],[60,[28,138,190]],[68,[70,86,200]],[76,[132,56,170]]]);
 // Rain per period (inches) and chance of rain (%)
-var RAIN=ramp([[0,[120,200,150]],[.05,[64,190,110]],[.1,[30,150,90]],[.25,[240,210,50]],[.5,[245,140,40]],[1,[220,40,60]],[2,[190,40,170]]]);
+// Accumulated rain: fixed inch anchors, same everywhere in the state; under .01" is dry and left uncolored.
+var RAIN_ST=[[.01,'#D8F0FF'],[.05,'#80C9F2'],[.1,'#35A9DB'],[.25,'#35B878'],[.5,'#9BCB45'],[.75,'#F1D43B'],[1,'#F49A32'],[1.5,'#EA542D'],[2,'#C91F32']],RAIN=ramp(RAIN_ST.map(function(a){return [a[0],hx(a[1])]}));
 var CHANCE=ramp([[0,[150,190,220]],[30,[90,160,220]],[60,[40,110,210]],[100,[30,50,170]]]);
 var RH=ramp([[0,[160,98,52]],[20,[204,150,78]],[40,[214,204,120]],[60,[96,188,120]],[80,[30,150,180]],[100,[40,84,190]]]);
 var WIND=ramp([[0,[44,74,120]],[4,[48,128,190]],[9,[40,184,170]],[14,[132,206,84]],[20,[250,212,60]],[28,[246,140,40]],[38,[222,52,60]],[50,[196,56,176]]]);
@@ -59,7 +60,7 @@ var LAYERS=[
   about:'Total cloud cover from NOAA’s analysis of satellite and station data. Clear areas show the map.'},
  {k:'vis',cat:'Sky & visibility',name:'Fog & visibility',tab:'Fog',col:FOG,alpha:function(v){return v>=7?0:Math.round(Math.pow((7-v)/7,.75)*235)},unit:'mi',lo:'Lowest visibility',fixed:[0,7],dark:true,src:RTMA_C,
   about:'Shown only where visibility drops below 7 miles. Bright white is dense fog (under ¼ mile).'},
- {k:'rp',cat:'Rain',name:'Rainfall',tab:'Rain',col:RAIN,alpha:function(v){return v<.01?0:Math.round(Math.min(1,.55+v*1.2)*215)},unit:'in',hi:'Wettest',fixed:[0,1],fcOnly:true,src:'ECMWF ensemble',
+ {k:'rp',cat:'Rain',name:'Rainfall',tab:'Rain',col:RAIN,alpha:function(v){return v<.01?0:215},unit:'in',hi:'Wettest',fixed:[.01,2],fcOnly:true,src:'ECMWF ensemble',
   about:'Forecast rain for each timeline period (3 hours for the first two days, then 6 hours): the average of the ensemble’s 50 runs, on a 25 km grid. Snow counts as melted water. Forecast only; there is no current rainfall layer.'},
  {k:'pp',cat:'Rain',name:'Chance of rain',tab:'Rain %',col:CHANCE,alpha:function(v){return v<10?0:Math.round(Math.min(1,.35+v/150)*215)},unit:'%',hi:'Most likely rain',fixed:[0,100],fcOnly:true,src:'ECMWF ensemble',
   about:'Chance of at least 0.01 inch of rain in each timeline period: the share of the ensemble’s 50 runs that produce it. Forecast only.'}];
@@ -242,13 +243,14 @@ function status(){var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot s
 function fmt(l,v){if(!isFinite(v))return '–';if(l.k==='rp')return v<.005?'0':v<.995?v.toFixed(2).replace(/^0/,''):v.toFixed(1);if(l.k==='vis')return v>=10?'10+':v<1?(Math.round(v*4)/4).toString().replace(/^0/,''):Math.round(v).toString();
  if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';return Math.round(v)+(l.k==='cc'||l.k==='rh'||l.k==='pp'?'%':(l.k==='ws'||l.k==='wg')?'':'°');}
 function rampCss(l,lo,hi){var st=[],n=24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
-function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=rampCss(l,lo,hi);
+function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=l.k==='rp'?'linear-gradient(90deg,'+RAIN_ST.map(function(a,i){return a[1]+' '+(i/(RAIN_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':rampCss(l,lo,hi);
  var div=l.k==='rp'?.25:l.k==='cc'||l.k==='rh'||l.k==='pp'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
- var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return (t===0?'0':String(t).replace(/^0/,''))+(last?' in':'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
+ var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
+ if(l.k==='rp')tk=[.01,.1,.5,1,2];
  $('tm-ticks').innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
- $('tm-src').innerHTML=!fcI&&l.fcOnly?'<span>Rain is forecast only: move the timeline ahead to see each period</span>':fcI?'<span>'+(l.fcOnly&&F[l.k]?'Rain in the '+(fcSteps[fcI].rh||3)+' hours ending '+fcWhen(fcSteps[fcI])+' · ':'')+(F[l.k]?'ECMWF ensemble, 50 members · run '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<button type="button" class="key stn-tg" id="tm-stn" aria-pressed="'+stnOn+'" title="Show or hide station observations"><i></i>Stations</button>':'');
+ $('tm-src').innerHTML=!fcI&&l.fcOnly?'<span>Rain is forecast only: move the timeline ahead to see each period</span>':fcI?'<span>'+(l.fcOnly&&F[l.k]?'Rain in the '+(fcSteps[fcI].rh||3)+' hours ending '+fcWhen(fcSteps[fcI])+(l.k==='rp'?' · uncolored = dry (under .01 in)':'')+' · ':'')+(F[l.k]?'ECMWF ensemble, 50 members · run '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<button type="button" class="key stn-tg" id="tm-stn" aria-pressed="'+stnOn+'" title="Show or hide station observations"><i></i>Stations</button>':'');
  var tg=$('tm-stn');if(tg)tg.onclick=function(){stnOn=!stnOn;try{localStorage.setItem('dwl-map-stn',stnOn?'1':'0')}catch(_){}tg.setAttribute('aria-pressed',String(stnOn));layout()};
  $('tm-name').innerHTML=esc(l.name)+' <small>California</small>';$('tm-layer-ico').innerHTML=ico(l.k);$('tm-layer-name').textContent=l.tab;
  $('mx-about').textContent=l.about;}
@@ -520,7 +522,7 @@ $('tm-play').onclick=function(){if(playT){stopPlay();return}if(fcI>=fcSteps.leng
 // Rain for the period ending at this step: ensemble average, the chance of at least 0.01", and the wetter end
 // (1 run in 10 gives more than this).
 function rainTile(s,lat,lon){if(!s.rp)return null;var a=Math.max(0,eBil(s.rp,lat,lon)),c=Math.round(Math.max(0,Math.min(100,eBil(s.pp,lat,lon)))),w=s.r90?Math.max(0,eBil(s.r90,lat,lon)):NaN,h=s.rh||3;
- var amt=a<.005?(c>=10?'Trace':'None'):(a<.995?a.toFixed(2):a.toFixed(1))+' in';
+ var amt=a<.005?(c>=10?'Trace':'None'):(a<.995?a.toFixed(2):a.toFixed(1))+' in';if(a>=.01)amt='<i class="mi-sw" style="background:rgb('+RAIN(a).join(',')+')"></i>'+amt;
  return ['rn','Rain · '+h+' h',amt,c+'% chance'+(isFinite(w)&&w>=.05&&w>a+.02?' · up to '+w.toFixed(2)+'"':'')]}
 function inspectForecast(lat,lon,title){var g=gridAt(lat,lon),s=fcSteps[fcI];if(!isFinite(g.t)){closeInspector();return}
  if(dropPin)map.removeLayer(dropPin);dropPin=title?null:L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin drop"></div>',iconSize:[16,16]}),interactive:false}).addTo(map);selKey=title||null;layout();
