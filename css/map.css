@@ -124,3 +124,21 @@ html[data-theme="light"] .badge.adj { color: #7a3fc9; }
 html[data-theme="light"] .leaflet-roads-pane { opacity: .4; }
 @media (max-width: 599px) { .tm-title b small { display: none; } .tm-when .long { display: none; } }
 @media (min-width: 900px) { .mx { width: 340px; } .mx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mx-item { min-height: 50px; padding: 8px 10px; } .mx-item b { font-size: 13px; } }
+
+/* Smaller station / city dots */
+.tm-bub { width: 32px; height: 32px; font-size: 12.5px; border-width: 1.5px; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); }
+.tm-bub.live { border-width: 2px; }
+.tm-bub.wide { min-width: 40px; padding: 0 6px; border-radius: 16px; font-size: 12px; }
+.tm-bub.sel { box-shadow: 0 0 0 3px var(--accent), 0 1px 5px rgba(0, 0, 0, .45); }
+/* Forecast timeline */
+.tm-time { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tm-play { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--accent-soft); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.tm-play svg { width: 16px; height: 16px; fill: currentColor; }
+#tm-slider { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.tm-tlabel { flex: none; width: 86px; text-align: right; line-height: 1.15; }
+.tm-tlabel b { display: block; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+.tm-tlabel small { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.badge.fc { color: #ffb547; border-color: currentColor; }
+html[data-theme="light"] .badge.fc { color: #b26a00; }
+.tm-dot.fc { background: #ffb547; }
+.mx-item:disabled { opacity: .4; cursor: not-allowed; }

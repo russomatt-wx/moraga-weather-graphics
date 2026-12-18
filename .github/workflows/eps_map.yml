@@ -1,0 +1,53 @@
+name: Ensemble forecast map data
+# Every 3 hours: if ECMWF has published a newer ensemble run, average its 50 members over Northern California
+# for the next ~54 hours (scripts/eps_map.py) and publish map-eps/norcal_eps.json to the map-eps branch as a
+# single commit that replaces the previous one. map.html's forecast timeline reads it. Skips the ~3 GB
+# download when the run hasn't changed.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if the run is unchanged
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/eps_map.py'
+      - '.github/workflows/eps_map.yml'
+  schedule:
+    - cron: '41 */3 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: eps-map
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install numpy eccodes
+      - name: Build the forecast grids
+        env:
+          FORCE: ${{ (github.event_name == 'push' || inputs.force) && '1' || '' }}
+        run: |
+          export LAST_INIT=$(curl -sf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/map-eps/norcal_eps.json" | python3 -c "import json,sys;print(json.load(sys.stdin)['init_utc'])" 2>/dev/null || true)
+          echo "published run: ${LAST_INIT:-none}"
+          python scripts/eps_map.py
+      - name: Publish to the map-eps branch (latest only)
+        if: hashFiles('map-eps/norcal_eps.json') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd map-eps
+          git init -q -b map-eps
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add norcal_eps.json
+          git commit -q -m "Ensemble forecast map data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" map-eps:map-eps

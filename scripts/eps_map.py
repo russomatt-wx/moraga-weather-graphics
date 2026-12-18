@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""48-hour ECMWF ensemble (EPS) forecast for the weather map.
+
+Source: ECMWF open data (CC-BY 4.0), the 50-member IFS ensemble at 0.25 degrees, read from the public
+Google Cloud mirror (no key). For each 3-hour step that falls between about 3 hours ago and 54 hours ahead,
+it downloads only the needed fields (2 m temperature and dew point, 10 m wind, gusts, total cloud) by byte
+range, cuts out Northern California and averages the members. Temperature also gets the member spread
+(10th and 90th percentile).
+
+Output: map-data/norcal_eps.json, small (about 25 x 25 points per step). The map page adds the forecast
+CHANGE from now (ensemble mean at each step minus the ensemble mean at the analysis time) to NOAA's 2.5 km
+analysis, so terrain detail is kept while the large-scale evolution comes from the ensemble.
+"""
+import json
+import os
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import eccodes
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "https://storage.googleapis.com/ecmwf-open-data"
+SOUTH, WEST, NORTH, EAST = 36.25, -124.75, 42.25, -119.0      # covers the map box with one point to spare
+PARAMS = ["2t", "2d", "10u", "10v", "10fg", "tcc"]
+PAST_H, AHEAD_H = 3, 54
+
+
+def get(url, rng=None, tries=4):
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "weather-map-builder"} | ({"Range": rng} if rng else {}))
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except Exception:
+            if k == tries - 1:
+                raise
+            time.sleep(2 + 3 * k)
+
+
+def exists(url):
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers={"User-Agent": "weather-map-builder"}), timeout=30)
+        return True
+    except Exception:
+        return False
+
+
+def latest_run(now):
+    """Newest run (00/06/12/18 UTC) whose files reach far enough ahead."""
+    t = now.replace(minute=0, second=0, microsecond=0)
+    t -= timedelta(hours=t.hour % 6)
+    for _ in range(8):
+        need = int(((now - t).total_seconds() / 3600 + AHEAD_H) // 3 * 3)
+        if need <= 144 and exists(url_for(t, min(need, 144), "index")):
+            return t
+        t -= timedelta(hours=6)
+    raise SystemExit("No recent ECMWF ensemble run found")
+
+
+def url_for(run, step, ext):
+    d = run.strftime("%Y%m%d")
+    return f"{BASE}/{d}/{run:%H}z/ifs/0p25/enfo/{d}{run:%H}0000-{step}h-enfo-ef.{ext}"
+
+
+def box(msg_bytes):
+    h = eccodes.codes_new_from_message(msg_bytes)
+    try:
+        ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
+        la0, lo0 = eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees"), eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
+        d = eccodes.codes_get(h, "iDirectionIncrementInDegrees")
+        v = eccodes.codes_get_values(h).reshape(nj, ni)
+    finally:
+        eccodes.codes_release(h)
+    lats = la0 - np.arange(nj) * d
+    lons = ((lo0 + np.arange(ni) * d) + 180) % 360 - 180
+    yi = np.where((lats <= NORTH + 1e-6) & (lats >= SOUTH - 1e-6))[0]
+    xi = np.where((lons >= WEST - 1e-6) & (lons <= EAST + 1e-6))[0]
+    xi = xi[np.argsort(lons[xi])]
+    return v[np.ix_(yi, xi)], lats[yi], lons[xi]
+
+
+def step_fields(run, step):
+    idx = [json.loads(l) for l in get(url_for(run, step, "index")).decode().splitlines() if l.strip()]
+    want = [d for d in idx if d.get("param") in PARAMS and d.get("levtype") == "sfc"]
+    url = url_for(run, step, "grib2")
+    with ThreadPoolExecutor(16) as ex:
+        blobs = list(ex.map(lambda d: get(url, f"bytes={d['_offset']}-{d['_offset'] + d['_length'] - 1}"), want))
+    out, lat, lon = {}, None, None
+    for d, b in zip(want, blobs):
+        arr, lat, lon = box(b)
+        out.setdefault(d["param"], []).append(arr)
+    return {k: np.stack(v) for k, v in out.items()}, lat, lon
+
+
+def main():
+    now = datetime.now(timezone.utc)
+    run = latest_run(now)
+    if os.environ.get("LAST_INIT") == run.strftime("%Y-%m-%dT%H:%MZ") and not os.environ.get("FORCE"):
+        print("ECMWF run", run.isoformat(), "already published; nothing to do")
+        return
+    steps = [s for s in range(0, 145, 3) if -PAST_H <= ((run + timedelta(hours=s)) - now).total_seconds() / 3600 <= AHEAD_H]
+    print("run", run.isoformat(), "steps", steps[0], "..", steps[-1], len(steps))
+    K = lambda a: (a - 273.15) * 9 / 5 + 32
+    MPH = 2.23694
+    out_steps, lat, lon = [], None, None
+    for s in steps:
+        t0 = time.time()
+        f, lat, lon = step_fields(run, s)
+        t = K(f["2t"])
+        row = {"h": s, "valid_utc": (run + timedelta(hours=s)).strftime("%Y-%m-%dT%H:%MZ"), "members": int(t.shape[0]),
+               "t": np.round(t.mean(0) * 10).astype(int).ravel().tolist(),
+               "t10": np.round(np.percentile(t, 10, axis=0) * 10).astype(int).ravel().tolist(),
+               "t90": np.round(np.percentile(t, 90, axis=0) * 10).astype(int).ravel().tolist()}
+        if "2d" in f:
+            row["td"] = np.round(K(f["2d"]).mean(0) * 10).astype(int).ravel().tolist()
+        if "10u" in f and "10v" in f:
+            u, v = f["10u"] * MPH, f["10v"] * MPH
+            row["u"] = np.round(u.mean(0) * 10).astype(int).ravel().tolist()
+            row["v"] = np.round(v.mean(0) * 10).astype(int).ravel().tolist()
+            row["ws"] = np.round(np.hypot(u, v).mean(0) * 10).astype(int).ravel().tolist()   # mean speed, not speed of the mean
+        if "10fg" in f:
+            row["wg"] = np.round(f["10fg"].mean(0) * MPH * 10).astype(int).ravel().tolist()
+        if "tcc" in f:
+            tc = f["tcc"].mean(0)
+            row["cc"] = np.round(tc * (100 if np.nanmax(tc) <= 1.5 else 1)).astype(int).ravel().tolist()
+        out_steps.append(row)
+        print(f"  +{s}h {row['members']} members {time.time() - t0:.0f}s  mean T {np.mean(row['t']) / 10:.1f}F")
+    out = {"source": "ECMWF IFS ensemble (50 members, 0.25 deg), ECMWF open data, CC-BY 4.0",
+           "init_utc": run.strftime("%Y-%m-%dT%H:%MZ"), "generated_utc": now.strftime("%Y-%m-%dT%H:%MZ"),
+           "north": float(lat[0]), "south": float(lat[-1]), "west": float(lon[0]), "east": float(lon[-1]),
+           "step": 0.25, "nx": int(len(lon)), "ny": int(len(lat)), "scale": 10, "steps": out_steps}
+    dest = ROOT / "map-eps"
+    dest.mkdir(exist_ok=True)
+    (dest / "norcal_eps.json").write_text(json.dumps(out, separators=(",", ":")))
+    print("wrote", len(out_steps), "steps", (dest / "norcal_eps.json").stat().st_size // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()
