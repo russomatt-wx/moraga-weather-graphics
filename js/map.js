@@ -259,7 +259,7 @@ function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l)
  box.innerHTML=cats.map(function(c){return '<div class="mx-cat"><h3>'+esc(c)+'</h3><div class="mx-grid">'+LAYERS.filter(function(l){return l.cat===c&&hasLayer(l)}).map(function(l){var rg=range(l);
   return '<button type="button" class="mx-item" data-k="'+l.k+'" aria-pressed="'+(l===cur)+'">'+ico(l.k)+'<b>'+esc(l.name)+'</b><span class="mini" style="background:'+rampCss(l,rg[0],rg[1])+'"></span></button>'}).join('')+'</div></div>'}).join('');
  box.querySelectorAll('.mx-item').forEach(function(b){b.onclick=function(){setLayer(b.dataset.k);if(!DESK.matches)explorer(false)}});}
-function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));if(D&&DESK.matches){layout();extremes()}
+function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));if(D){layout();extremes()}
  if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
 $('tm-layer-btn').onclick=function(){explorer()};$('mx-x').onclick=function(){explorer(false);$('tm-layer-btn').focus()};
 function setLayer(k){var L0=BY[k];if(!L0||!hasLayer(L0)||(fcI&&!F[k]))k='t';cur=BY[k];
@@ -321,7 +321,7 @@ function layout(){if(!D)return;var z=map.getZoom(),b=map.getBounds().pad(.15),l=
  // The screen edges and the floating panels (header, extremes, timeline dock) count as occupied, so no marker or
  // name ends up cut off or hidden underneath them.
  var o=map.containerPointToLayerPoint([0,0]),ms=map.getSize(),V=[o.x+2,o.y+2,o.x+ms.x-2,o.y+ms.y-2];
- ['.tm-top','#tm-dock','#mx'].forEach(function(sel){var e=document.querySelector(sel);if(!e||e.hidden||e.style.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.width&&r.height)boxes.push([o.x+r.left,o.y+r.top,o.x+r.right,o.y+r.bottom])});
+ ['.tm-top','#tm-dock'].concat(DESK.matches?['#mx']:[]).forEach(function(sel){var e=document.querySelector(sel);if(!e||e.hidden||e.style.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.width&&r.height)boxes.push([o.x+r.left,o.y+r.top,o.x+r.right,o.y+r.bottom])});
  var sz=SZ(z),lh=Math.round(sz.f*1.25);
  // Every place marker carries its name: the name tries the right, left, below and above the circle; if none fits,
  // the marker waits for a closer zoom rather than showing an unnamed value.
