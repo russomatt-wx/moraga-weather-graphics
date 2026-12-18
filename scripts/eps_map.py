@@ -3,7 +3,7 @@
 
 Source: ECMWF open data (CC-BY 4.0), the 50-member IFS ensemble at 0.25 degrees, read from the public
 Google Cloud mirror (no key). For each step from about 3 hours ago to 126 hours ahead (every 3 hours for the
-first ~2 days, then every 6 hours, since a day-4 forecast has no 3-hour detail worth the download), it downloads only the needed fields (2 m temperature and dew point, 10 m wind, gusts, total cloud) by byte
+first ~2 days, then every 6 hours, since a day-4 forecast has no 3-hour detail worth the download), it downloads only the needed fields (2 m temperature and dew point, 10 m wind, gusts, total cloud, precipitation) by byte
 range, cuts out California and averages the members. Temperature also gets the member spread
 (10th and 90th percentile).
 
@@ -25,7 +25,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://storage.googleapis.com/ecmwf-open-data"
 SOUTH, WEST, NORTH, EAST = 32.25, -124.75, 42.25, -113.75     # covers the map box (all of California) with one point to spare
-PARAMS = ["2t", "2d", "10u", "10v", "10fg", "tcc"]
+PARAMS = ["2t", "2d", "10u", "10v", "10fg", "tcc", "tp"]
 PAST_H, AHEAD_H, FINE_H = 3, 126, 51        # hours back, hours ahead, 3-hourly up to here
 STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))   # what ECMWF publishes (06/18 UTC runs stop at 144)
 
@@ -85,13 +85,15 @@ def box(msg_bytes):
     return v[np.ix_(yi, xi)], lats[yi], lons[xi]
 
 
-def step_fields(run, step):
+def step_fields(run, step, params=None):
+    params = params or PARAMS
     idx = [json.loads(l) for l in get(url_for(run, step, "index")).decode().splitlines() if l.strip()]
     # Past 90 hours ECMWF names the gust field by its window ("10fg3", later "10fg6"); it is the same quantity.
     for d in idx:
         if str(d.get("param", "")).startswith("10fg"):
             d["param"] = "10fg"
-    want = [d for d in idx if d.get("param") in PARAMS and d.get("levtype") == "sfc"]
+    want = [d for d in idx if d.get("param") in params and d.get("levtype") == "sfc"]
+    want.sort(key=lambda d: (d["param"], int(d.get("number", 0))))   # same member order at every step
     url = url_for(run, step, "grib2")
     with ThreadPoolExecutor(16) as ex:
         blobs = list(ex.map(lambda d: get(url, f"bytes={d['_offset']}-{d['_offset'] + d['_length'] - 1}"), want))
@@ -114,6 +116,11 @@ def main():
     K = lambda a: (a - 273.15) * 9 / 5 + 32
     MPH = 2.23694
     out_steps, lat, lon = [], None, None
+    # Rain per period: ECMWF's total precipitation accumulates from the start of the run, so each period's amount
+    # is this step minus the previous one, member by member, before averaging.
+    prev = STEPS[STEPS.index(steps[0]) - 1] if steps[0] > 0 else None
+    tp_prev = step_fields(run, prev, ["tp"])[0].get("tp") if prev is not None else None
+    prev_h = prev if prev is not None else 0
     for s in steps:
         t0 = time.time()
         f, lat, lon = step_fields(run, s)
@@ -134,8 +141,17 @@ def main():
         if "tcc" in f:
             tc = f["tcc"].mean(0)
             row["cc"] = np.round(tc * (100 if np.nanmax(tc) <= 1.5 else 1)).astype(int).ravel().tolist()
+        if "tp" in f:
+            tp = f["tp"]
+            per = np.maximum(0.0, tp - (tp_prev if tp_prev is not None and tp_prev.shape == tp.shape else 0.0)) * 39.37
+            row["rh"] = int(s - prev_h)                                                  # hours in the period
+            row["rp"] = np.round(per.mean(0) * 100).astype(int).ravel().tolist()        # mean, hundredths of an inch
+            row["r90"] = np.round(np.percentile(per, 90, axis=0) * 100).astype(int).ravel().tolist()
+            row["pp"] = np.round((per >= 0.01).mean(0) * 100).astype(int).ravel().tolist()   # chance of 0.01"+ (%)
+            tp_prev, prev_h = tp, s
         out_steps.append(row)
-        print(f"  +{s}h {row['members']} members {time.time() - t0:.0f}s  mean T {np.mean(row['t']) / 10:.1f}F")
+        print(f"  +{s}h {row['members']} members {time.time() - t0:.0f}s  mean T {np.mean(row['t']) / 10:.1f}F"
+              + (f"  max rain {max(row['rp']) / 100:.2f}in" if "rp" in row else ""))
     out = {"source": "ECMWF IFS ensemble (50 members, 0.25 deg), ECMWF open data, CC-BY 4.0",
            "init_utc": run.strftime("%Y-%m-%dT%H:%MZ"), "generated_utc": now.strftime("%Y-%m-%dT%H:%MZ"),
            "north": float(lat[0]), "south": float(lat[-1]), "west": float(lon[0]), "east": float(lon[-1]),
