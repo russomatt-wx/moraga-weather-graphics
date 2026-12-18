@@ -1,4 +1,4 @@
-name: Build dark basemap (Northern California)
+name: Build dark basemaps (Northern California and California)
 
 # Cuts a Northern California extract from the daily Protomaps OpenStreetMap build into one
 # PMTiles file served from GitHub Pages (basemap/norcal.pmtiles). OpenStreetMap data is free
@@ -39,12 +39,18 @@ jobs:
             if [ "$SIZE" -lt 90000000 ]; then break; fi
           done
           ./pmtiles show basemap/norcal.pmtiles | head -20
+          # All of California for the weather map (map.html); the NorCal file above stays for the home page radar.
+          for z in $Z 10 9; do
+            ./pmtiles extract "https://build.protomaps.com/$KEY" basemap/california.pmtiles --bbox=-124.6,32.4,-114.0,42.05 --maxzoom=$z
+            SIZE=$(stat -c %s basemap/california.pmtiles); echo "California maxzoom $z -> $SIZE bytes"
+            if [ "$SIZE" -lt 90000000 ]; then break; fi
+          done
           echo "$KEY" > basemap/SOURCE.txt
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add basemap/norcal.pmtiles basemap/SOURCE.txt
+          git add basemap/norcal.pmtiles basemap/california.pmtiles basemap/SOURCE.txt
           git commit -m "Update Northern California dark basemap" || exit 0
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
       - name: Publish
