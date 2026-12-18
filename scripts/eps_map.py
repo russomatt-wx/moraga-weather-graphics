@@ -4,7 +4,7 @@
 Source: ECMWF open data (CC-BY 4.0), the 50-member IFS ensemble at 0.25 degrees, read from the public
 Google Cloud mirror (no key). For each 3-hour step that falls between about 3 hours ago and 54 hours ahead,
 it downloads only the needed fields (2 m temperature and dew point, 10 m wind, gusts, total cloud) by byte
-range, cuts out Northern California and averages the members. Temperature also gets the member spread
+range, cuts out California and averages the members. Temperature also gets the member spread
 (10th and 90th percentile).
 
 Output: map-data/norcal_eps.json, small (about 25 x 25 points per step). The map page adds the forecast
@@ -24,7 +24,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://storage.googleapis.com/ecmwf-open-data"
-SOUTH, WEST, NORTH, EAST = 36.25, -124.75, 42.25, -119.0      # covers the map box with one point to spare
+SOUTH, WEST, NORTH, EAST = 32.25, -124.75, 42.25, -113.75     # covers the map box (all of California) with one point to spare
 PARAMS = ["2t", "2d", "10u", "10v", "10fg", "tcc"]
 PAST_H, AHEAD_H = 3, 54
 

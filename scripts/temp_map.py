@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Northern California temperature map data (hourly job).
+"""California weather map data (half-hourly job).
 
 Takes the newest NOAA Real-Time Mesoscale Analysis (RTMA rapid update: 2.5 km, every 15 minutes,
 public domain), cuts out the box covered by the site's basemap, resamples it to a regular lat/lon grid
@@ -27,7 +27,7 @@ import tempfile  # noqa: E402
 import xarray as xr  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-SOUTH, WEST, NORTH, EAST = 36.4, -124.6, 42.05, -119.2   # basemap/norcal.pmtiles extent
+SOUTH, WEST, NORTH, EAST = 32.4, -124.6, 42.05, -114.0   # basemap/california.pmtiles extent (all of California)
 STEP = 0.025                                              # ~2.5 km, the analysis' own spacing
 CITIES = [("Redding", 40.5865, -122.3917), ("Chico", 39.7285, -121.8375), ("Eureka", 40.8021, -124.1637),
           ("Ukiah", 39.1502, -123.2078), ("Santa Rosa", 38.4405, -122.7144), ("Napa", 38.2975, -122.2869),
@@ -43,7 +43,19 @@ CITIES = [("Redding", 40.5865, -122.3917), ("Chico", 39.7285, -121.8375), ("Eure
           ("Fort Bragg", 39.4457, -123.8053), ("Lakeport", 39.0430, -122.9158), ("Woodland", 38.6785, -121.7733),
           ("Lodi", 38.1302, -121.2724), ("Tracy", 37.7397, -121.4252), ("Gilroy", 37.0058, -121.5683),
           ("Salinas", 36.6777, -121.6555), ("Hollister", 36.8525, -121.4016), ("Crescent City", 41.7558, -124.2026),
-          ("Susanville", 40.4163, -120.6530), ("Quincy", 39.9368, -120.9472), ("Mammoth Lakes", 37.6485, -118.9721)]
+          ("Susanville", 40.4163, -120.6530), ("Quincy", 39.9368, -120.9472), ("Mammoth Lakes", 37.6485, -118.9721),
+          ("Alturas", 41.4871, -120.5424), ("Bishop", 37.3635, -118.3951), ("Lone Pine", 36.6060, -118.0629),
+          ("Death Valley", 36.4616, -116.8656), ("Visalia", 36.3302, -119.2921), ("Bakersfield", 35.3733, -119.0187),
+          ("Paso Robles", 35.6266, -120.6910), ("San Luis Obispo", 35.2828, -120.6596), ("Santa Maria", 34.9530, -120.4357),
+          ("Santa Barbara", 34.4208, -119.6982), ("Ventura", 34.2746, -119.2290), ("Lancaster", 34.6868, -118.1542),
+          ("Ridgecrest", 35.6225, -117.6709), ("Barstow", 34.8958, -117.0173), ("Needles", 34.8481, -114.6141),
+          ("Los Angeles", 34.0522, -118.2437), ("Santa Monica", 34.0195, -118.4912), ("Pasadena", 34.1478, -118.1445),
+          ("Long Beach", 33.7701, -118.1937), ("Anaheim", 33.8366, -117.9143), ("Irvine", 33.6846, -117.8265),
+          ("Victorville", 34.5362, -117.2928), ("Big Bear Lake", 34.2439, -116.9114), ("San Bernardino", 34.1083, -117.2898),
+          ("Riverside", 33.9806, -117.3755), ("Palm Springs", 33.8303, -116.5453), ("Indio", 33.7206, -116.2156),
+          ("Twentynine Palms", 34.1356, -116.0542), ("Blythe", 33.6103, -114.5964), ("Temecula", 33.4936, -117.1484),
+          ("Oceanside", 33.1959, -117.3795), ("Escondido", 33.1192, -117.0864), ("San Diego", 32.7157, -117.1611),
+          ("El Centro", 32.7920, -115.5631), ("Borrego Springs", 33.2559, -116.3750)]
 
 
 FIELDS = {  # idx record prefix -> cfgrib shortName
@@ -52,6 +64,33 @@ FIELDS = {  # idx record prefix -> cfgrib shortName
     "wg": ("GUST:10 m above ground", "i10fg"), "vis": ("VIS:surface", "vis"),
     "cc": ("TCDC:entire atmosphere", "tcc")}
 MS_TO_MPH = 2.23694
+
+# California outline (lon, lat), simplified, from the PublicaMundi us-states GeoJSON (US Census boundaries).
+# The map shows California plus coastal water within MARINE_DEG of it, so offshore fog and stratus stay visible
+# while Nevada, Oregon and Mexico are left blank.
+CA_OUTLINE = [(-123.233,42.006),(-122.379,42.012),(-121.037,41.995),(-120.002,41.995),(-119.996,40.265),(-120.002,38.999),(-118.715,38.101),(-117.499,37.219),(-116.540,36.502),(-115.850,35.971),(-114.634,35.001),(-114.634,34.875),(-114.470,34.711),(-114.333,34.448),(-114.136,34.306),(-114.257,34.174),(-114.415,34.108),(-114.536,33.933),(-114.498,33.698),(-114.525,33.550),(-114.728,33.407),(-114.662,33.035),(-114.525,33.029),(-114.470,32.843),(-114.525,32.756),(-114.722,32.717),(-116.048,32.624),(-117.126,32.537),(-117.247,32.668),(-117.252,32.876),(-117.329,33.123),(-117.472,33.298),(-117.784,33.539),(-118.184,33.763),(-118.260,33.703),(-118.414,33.741),(-118.392,33.840),(-118.567,34.043),(-118.802,33.999),(-119.219,34.147),(-119.279,34.267),(-119.558,34.415),(-119.876,34.410),(-120.139,34.475),(-120.473,34.448),(-120.648,34.579),(-120.610,34.859),(-120.670,34.903),(-120.632,35.100),(-120.895,35.248),(-120.906,35.450),(-121.004,35.461),(-121.168,35.637),(-121.283,35.675),(-121.333,35.784),(-121.716,36.195),(-121.897,36.316),(-121.935,36.639),(-121.859,36.611),(-121.787,36.803),(-121.930,36.978),(-122.105,36.956),(-122.335,37.115),(-122.417,37.241),(-122.401,37.362),(-122.516,37.521),(-122.516,37.783),(-122.330,37.783),(-122.406,38.150),(-122.488,38.112),(-122.505,37.931),(-122.702,37.893),(-122.938,38.030),(-122.976,38.265),(-123.129,38.452),(-123.332,38.567),(-123.441,38.698),(-123.737,38.956),(-123.688,39.032),(-123.825,39.366),(-123.765,39.553),(-123.852,39.832),(-124.110,40.106),(-124.362,40.259),(-124.411,40.440),(-124.159,40.878),(-124.110,41.026),(-124.159,41.141),(-124.066,41.442),(-124.148,41.716),(-124.257,41.782),(-124.214,42.001),(-123.233,42.006)]
+MARINE_DEG = 0.35
+
+
+def in_polygon(lon, lat, poly):
+    """Even-odd ray casting, vectorised over numpy arrays of points."""
+    inside = np.zeros(lon.shape, bool)
+    xs, ys = np.array([p[0] for p in poly]), np.array([p[1] for p in poly])
+    for i in range(len(poly)):
+        x1, y1, x2, y2 = xs[i - 1], ys[i - 1], xs[i], ys[i]
+        cross = ((y1 > lat) != (y2 > lat)) & (lon < (x2 - x1) * (lat - y1) / np.where(y2 == y1, 1e-12, y2 - y1) + x1)
+        inside ^= cross
+    return inside
+
+
+def display_mask(LA, LO, land):
+    """True where the map should show colors: inside California, or water within MARINE_DEG of it."""
+    inside = in_polygon(LO, LA, CA_OUTLINE)
+    if land is None:
+        return inside
+    pts = np.column_stack([LA[inside], LO[inside] * np.cos(np.radians(LA[inside]))])
+    d, _ = cKDTree(pts).query(np.column_stack([LA.ravel(), (LO * np.cos(np.radians(LA))).ravel()]))
+    return inside | ((~land) & (d.reshape(LA.shape) <= MARINE_DEG))
 
 
 def analysis_fields():
@@ -141,20 +180,33 @@ def main():
     glon = WEST + np.arange(nx) * STEP
     LA, LO = np.meshgrid(glat, glon, indexing="ij")
     grid = regrid(tree, src_t, LA, LO, c)
+    try:
+        from global_land_mask import globe
+        land_f = globe.is_land(LA, LO)
+    except Exception:
+        land_f = None
+    show_f = display_mask(LA, LO, land_f)
+    grid[~show_f.ravel()] = np.nan
     out_fields = {}
     if "td" in src and "ws" in src:
         fl_src = feels_like(src_t, src["td"], src["ws"])
-        out_fields["fl"] = ints(regrid(tree, fl_src, LA, LO, c))
+        flg = regrid(tree, fl_src, LA, LO, c)
+        flg[~show_f.ravel()] = np.nan
+        out_fields["fl"] = ints(flg)
     # Other layers on a 5 km grid (every other point): plenty for dew point, wind, cloud and fog.
     STEP2 = STEP * 2
     ny2, nx2 = (ny - 1) // 2 + 1, (nx - 1) // 2 + 1
     LA2, LO2 = np.meshgrid(NORTH - np.arange(ny2) * STEP2, WEST + np.arange(nx2) * STEP2, indexing="ij")
     coarse = {}
+    show_c = show_f[::2, ::2].ravel()   # the 5 km grid is every other point of the 2.5 km grid
+    def masked(g):
+        g[~show_c] = np.nan
+        return g
     for k, scale in (("td", 1), ("ws", 1), ("wg", 1), ("cc", 1), ("vis", 10)):
         if k in src:
-            coarse[k] = ints(regrid(tree, src[k], LA2, LO2, c), scale)
+            coarse[k] = ints(masked(regrid(tree, src[k], LA2, LO2, c)), scale)
     if "wd" in src:   # direction: nearest point (averaging angles across 0/360 would be wrong)
-        coarse["wd"] = ints(regrid(tree, src["wd"], LA2, LO2, c, idw=False))
+        coarse["wd"] = ints(masked(regrid(tree, src["wd"], LA2, LO2, c, idw=False)))
     try:   # land/water on the 5 km grid, so "warmest/coldest" callouts skip the open ocean
         from global_land_mask import globe
         coarse["land"] = "".join("1" if v else "0" for v in globe.is_land(LA2.ravel(), LO2.ravel()))

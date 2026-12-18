@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-off: terrain heights for the weather map's forecast downscaling (basemap/norcal_terrain.json).
+"""One-off: terrain heights for the weather map's forecast downscaling (basemap/california_terrain.json).
 
 z:  surface height (m) on the map's 2.5 km grid, from the NOAA RTMA terrain field (same grid as norcal_temp.json).
 zs: the same terrain averaged over each 0.25-degree ensemble grid box, standing in for the smoother terrain the
@@ -43,5 +43,5 @@ for y in range(eny):
 out = {"source": "NOAA RTMA terrain (" + key + ")", "south": SOUTH, "west": WEST, "north": NORTH, "east": EAST, "step": STEP, "nx": nx, "ny": ny,
        "z": np.round(zf).astype(int).tolist(),
        "ens": {"north": eps_map.NORTH, "west": eps_map.WEST, "step": .25, "nx": enx, "ny": eny, "zs": zs}}
-(ROOT / "basemap" / "norcal_terrain.json").write_text(json.dumps(out, separators=(",", ":")))
+(ROOT / "basemap" / "california_terrain.json").write_text(json.dumps(out, separators=(",", ":")))
 print(nx, ny, enx, eny, "z max", int(zf.max()), "zs max", max(zs))
