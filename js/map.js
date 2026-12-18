@@ -65,8 +65,8 @@ if(home)$('tm-back').href='index.html?city='+encodeURIComponent(home.key)+'#loca
 var DESK=window.matchMedia('(min-width: 900px)');
 
 // ---------- Map + basemap ----------
-var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:12,maxBounds:[[31.2,-127],[43.2,-112.6]],maxBoundsViscosity:.8,zoomSnap:.5,tap:false})
- .setView(home?[home.lat,home.lon]:[37.25,-119.3],home?10:(window.innerWidth<600?5.5:6.5));
+var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:12,maxBounds:[[29.6,-127],[44.2,-112.6]],maxBoundsViscosity:.8,zoomSnap:.5,tap:false})
+ .setView(home?[home.lat,home.lon]:(window.innerWidth<600?[36.6,-119.3]:[37.25,-119.3]),home?10:(window.innerWidth<600?5.5:6.5));
 [['field',320],['iso',326],['roads',330],['arrows',340],['labels',450]].forEach(function(p){map.createPane(p[0]);map.getPane(p[0]).style.zIndex=p[1];map.getPane(p[0]).style.pointerEvents='none'});
 var PM='basemap/california.pmtiles',theme;
 try{theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':THEME==='black'?'black':'dark',lang:'en'})}catch(_){theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':'dark',lang:'en'})}

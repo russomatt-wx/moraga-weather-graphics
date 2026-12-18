@@ -173,3 +173,29 @@ html[data-theme="light"] .tm-tsub.fc { color: #b26a00; }
 .tm-days span::before { content: ""; position: absolute; left: 50%; top: -6px; width: 1px; height: 5px; background: var(--line); }
 .tm-days span:first-child::before { left: 8px; }
 .tm-tlabel { display: none; }
+/* Fill the whole screen in the home-screen app too (iOS can report a short page height there). */
+html, body { min-height: 100%; }
+#map { position: fixed; inset: 0; height: auto; }
+.tm-top, .tm-dock, .mx, .mi { position: fixed; }
+/* Phones: a compact dock so more of the map stays visible. */
+@media (max-width: 599px) {
+  .tm-dock { left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); padding: 6px 10px 6px; border-radius: 16px; }
+  .tm-time { margin-bottom: 5px; padding-bottom: 5px; }
+  .tm-time-top { margin: 0 2px 1px; }
+  .tm-tday { font-size: 14.5px; }
+  .tm-tsub { font-size: 12px; }
+  .tm-time-row { gap: 9px; align-items: center; }
+  .tm-play { width: 32px; height: 32px; }
+  .tm-play svg { width: 13px; height: 13px; }
+  .tm-track { padding-bottom: 12px; }
+  .tm-track #tm-slider { height: 24px; }
+  .tm-days { height: 12px; }
+  .tm-days span { font-size: 10px; }
+  .tm-days span::before { top: -4px; height: 3px; }
+  .tm-dock-row { gap: 8px; }
+  .tm-layer-btn { min-height: 34px; padding: 0 9px 0 8px; gap: 6px; font-size: 13px; border-radius: 10px; }
+  .tm-layer-btn svg { width: 17px; height: 17px; }
+  .tm-ramp { height: 8px; }
+  .tm-ticks { font-size: 10px; margin-top: 2px; }
+  .tm-src { font-size: 10.5px; margin-top: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+}
