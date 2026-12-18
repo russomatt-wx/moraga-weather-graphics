@@ -41,7 +41,7 @@ var LAYERS=[
   live:function(o){return o.temperature_f},about:'Air temperature 2 m above ground. Colors are NOAA’s analysis, nudged toward our live neighborhood stations within a few miles. Lines every 10°, every 5° when zoomed in.'},
  {k:'fl',cat:'Temperature',name:'Feels like',tab:'Feels',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
   live:function(o){return feels(o.temperature_f,o.dew_point_f,o.wind_mph||0)},about:'Wind chill when it’s 50° or colder and breezy, heat index when it’s 80° or warmer; otherwise the air temperature.'},
- {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:DEW,alpha:190,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',fixed:[0,70],src:RTMA_C,
+ {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',src:RTMA_C,
   live:function(o){return o.dew_point_f},about:'How much moisture is in the air. Above 60° feels muggy; a dew point close to the temperature means dew, frost or fog.'},
  {k:'rh',cat:'Temperature',name:'Humidity',tab:'Humidity',col:RH,alpha:185,unit:'%',hi:'Most humid',lo:'Driest',fixed:[0,100],src:RTMA_C+', from temperature and dew point',
   live:function(o){return isFinite(o.humidity_pct)?o.humidity_pct:rhOf(o.temperature_f,o.dew_point_f)},about:'Relative humidity. Under 20% is very dry (fire weather); near 100% means saturated air, often fog or drizzle.'},
