@@ -152,7 +152,7 @@ map.on('moveend zoomend resize',arrows);map.on('zoomstart',function(){arrowCv.st
 // ---------- Header status: analysis valid time and freshness ----------
 var lastOk=0;
 function status(){var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot stale"></span>Map data unavailable';return}
- var v=new Date(D.valid_utc.replace(/Z?$/,'Z')),age=(Date.now()-v)/60000,cls=age<=45?'current':age<=120?'delayed':'stale',word=cls==='current'?'Current':cls==='delayed'?'Delayed':'Out of date';
+ var v=new Date(D.valid_utc.replace(/Z?$/,'Z')),age=(Date.now()-v)/60000,cls=age<=60?'current':age<=150?'delayed':'stale',word=cls==='current'?'Current':cls==='delayed'?'Delayed':'Out of date';
  el.innerHTML='<span class="tm-dot '+cls+'" aria-hidden="true"></span>Analysis<span class="long"> valid</span> '+v.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' · '+word;
  el.title=word+': NOAA analysis valid '+v.toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+' (not a live observation)';}
 
