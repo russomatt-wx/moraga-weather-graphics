@@ -68,7 +68,7 @@ if(home)$('tm-back').href='index.html?city='+encodeURIComponent(home.key)+'#loca
 var DESK=window.matchMedia('(min-width: 900px)');
 
 // ---------- Map + basemap ----------
-var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:12,maxBounds:[[29.6,-127],[44.2,-112.6]],maxBoundsViscosity:.8,zoomSnap:.5,tap:false})
+var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:12,maxBounds:window.innerWidth<900?[[28,-128],[46.5,-111.5]]:[[27,-140],[47,-95]],maxBoundsViscosity:.8,zoomSnap:.25,zoomDelta:.5,tap:false})
  .setView(home?[home.lat,home.lon]:(window.innerWidth<600?[36.6,-119.3]:[37.25,-119.3]),home?10:(window.innerWidth<600?5.5:6.5));
 [['field',320],['iso',326],['roads',330],['arrows',340],['labels',450]].forEach(function(p){map.createPane(p[0]);map.getPane(p[0]).style.zIndex=p[1];map.getPane(p[0]).style.pointerEvents='none'});
 var PM='basemap/california.pmtiles',theme;
@@ -114,7 +114,7 @@ var shieldRule={dataLayer:'roads',minzoom:7,symbolizer:shieldSym,
 // filtered out (one label per town, attached to its value).
 var OURS=new Set(),normName=function(n){return String(n||'').toLowerCase().replace(/[^a-z]/g,'')};
 var labelRules=theme.labelRules.map(function(r){if(r.dataLayer!=='places')return r;var f0=r.filter;
- return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};return !OURS.has(normName(p['name:en']||p.name))}})});
+ return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};if(map.getZoom()<8&&p.kind!=='region'&&p.kind!=='country')return false;return !OURS.has(normName(p['name:en']||p.name))}})});
 labelRules.push(shieldRule);
 var labelLayer=protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
 function refreshLabels(){try{labelLayer.clearLayout();labelLayer.rerenderTiles()}catch(_){}}
@@ -183,10 +183,12 @@ var overlay=null,isoLayer=null,isoMinor=null,cache={},renderer=L.canvas({pane:'i
 // Legend range: the current field plus the ensemble's own range over the forecast (cheap, and keeps the scale
 // fixed while the timeline plays).
 var rangeCache={};
-function range(l){if(l.fixed)return l.fixed;var key=l.k+':'+(D&&D.valid_utc)+':'+fcSteps.length;if(rangeCache[key])return rangeCache[key];var lo=1e9,hi=-1e9,f=NOW[l.k];
+// Temperature layers always use the full statewide scale, so a color means the same degree everywhere and at
+// every time step.
+function range(l){if(l.fixed)return l.fixed;if(l.col===TEMP)return [T_MIN,T_MAX];var key=l.k+':'+(D&&D.valid_utc)+':'+fcSteps.length;if(rangeCache[key])return rangeCache[key];var lo=1e9,hi=-1e9,f=NOW[l.k];
  if(f)for(var i=0;i<f.a.length;i++){var v=f.a[i];if(v===D.missing)continue;v/=f.scale;if(v<lo)lo=v;if(v>hi)hi=v}
  var ek=l.k==='fl'?'t':l.k;fcSteps.forEach(function(st){var a=st[ek];if(!a)return;for(var j=0;j<a.length;j++){if(a[j]<lo)lo=a[j];if(a[j]>hi)hi=a[j]}});
- lo=Math.floor(lo/10)*10;hi=Math.ceil(hi/10)*10;if(hi-lo<20)hi=lo+20;var r=[lo,hi];if(l.col===TEMP){r=[Math.max(lo,T_MIN),Math.min(hi,T_MAX)];r.under=lo<T_MIN;r.over=hi>T_MAX;}return (rangeCache[key]=r);}
+ lo=Math.floor(lo/10)*10;hi=Math.ceil(hi/10)*10;if(hi-lo<20)hi=lo+20;var r=[lo,hi];return (rangeCache[key]=r);}
 function paint(){var l=cur,f=F[l.k];if(!f){if(overlay)overlay.setOpacity(0);return}if(overlay)overlay.setOpacity(1);var key=D.valid_utc+':'+fcI+':'+l.k+(l.k==='t'||l.k==='fl'||fcI?':'+corrV:'');
  if(!cache[key]){var W=1700,mercY=function(la){return Math.log(Math.tan(Math.PI/4+la*Math.PI/360))},yN=mercY(D.north),yS=mercY(D.south);
   var H=Math.round(W*(yN-yS)/((D.east-D.west)*Math.PI/180)),cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),im=g.createImageData(W,H),p=im.data;
@@ -234,7 +236,7 @@ function fmt(l,v){if(!isFinite(v))return '–';if(l.k==='vis')return v>=10?'10+'
  if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';return Math.round(v)+(l.k==='cc'||l.k==='rh'?'%':(l.k==='ws'||l.k==='wg')?'':'°');}
 function rampCss(l,lo,hi){var st=[],n=24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
 function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=rampCss(l,lo,hi);
- var div=l.k==='cc'||l.k==='rh'?25:l.k==='vis'?1:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
+ var div=l.k==='cc'||l.k==='rh'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
  var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh')return t+'%';if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
  $('tm-ticks').innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
@@ -247,7 +249,7 @@ function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l)
  box.innerHTML=cats.map(function(c){return '<div class="mx-cat"><h3>'+esc(c)+'</h3><div class="mx-grid">'+LAYERS.filter(function(l){return l.cat===c&&NOW[l.k]}).map(function(l){var rg=range(l);
   return '<button type="button" class="mx-item" data-k="'+l.k+'" aria-pressed="'+(l===cur)+'">'+ico(l.k)+'<b>'+esc(l.name)+'</b><span class="mini" style="background:'+rampCss(l,rg[0],rg[1])+'"></span></button>'}).join('')+'</div></div>'}).join('');
  box.querySelectorAll('.mx-item').forEach(function(b){b.onclick=function(){setLayer(b.dataset.k);if(!DESK.matches)explorer(false)}});}
-function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));
+function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));if(D&&DESK.matches){layout();extremes()}
  if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
 $('tm-layer-btn').onclick=function(){explorer()};$('mx-x').onclick=function(){explorer(false);$('tm-layer-btn').focus()};
 function setLayer(k){if(!NOW[k]||(fcI&&!F[k]))k='t';cur=BY[k];try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
@@ -257,11 +259,15 @@ function setLayer(k){if(!NOW[k]||(fcI&&!F[k]))k='t';cur=BY[k];try{localStorage.s
 
 // ---------- Bubbles ----------
 var bubbles=L.layerGroup().addTo(map),cityLayer=L.layerGroup().addTo(map),selKey=null;
-function circleW(l,v){return (l.k==='cc'||l.k==='vis'||l.k==='rh'||((l.k==='ws'||l.k==='wg')&&v<1))?40:32}
-function nameW(n){return n?Math.round(n.length*6.9)+8:0}
-function bubble(lat,lon,v,isLive,key,onTap,name){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,cw=circleW(l,v),wide=cw>32;
- var html='<div class="tm-mk'+(key===selKey?' sel':'')+'"><div class="tm-bub'+(isLive?' live':'')+(dark?' dark':'')+(wide?' wide':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'</div>'+(name?'<span class="tm-nm">'+esc(name)+'</span>':'')+'</div>';
- var m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:html,iconSize:[cw+(name?nameW(name)-8:0),32],iconAnchor:[cw/2,16]}),keyboard:true,title:key,riseOnHover:true});
+// Marker size follows zoom: small with the name underneath statewide, a little larger with the name beside it
+// from regional zoom in.
+function SZ(z){return z<7?{c:26,f:11,cls:' s1'}:z<9?{c:29,f:11.5,cls:' s2'}:{c:32,f:12.5,cls:''}}
+function circleW(l,v){var c=SZ(map.getZoom()).c;return (l.k==='cc'||l.k==='vis'||l.k==='rh'||((l.k==='ws'||l.k==='wg')&&v<1))?c+8:c}
+function nameW(n,f){return n?Math.round(n.length*(f||12.5)*.6)+8:0}
+// pos: where the name sits relative to the circle (r, l, b, t), chosen by layout() to avoid collisions.
+function bubble(lat,lon,v,isLive,key,onTap,name,pos){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,sz=SZ(map.getZoom()),cw=circleW(l,v),wide=cw>sz.c;
+ var html='<div class="tm-mk'+sz.cls+' at-'+(pos||'r')+(key===selKey?' sel':'')+'"><div class="tm-bub'+(isLive?' live':'')+(dark?' dark':'')+(wide?' wide':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'</div>'+(name?'<span class="tm-nm">'+esc(name)+'</span>':'')+'</div>';
+ var m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:html,iconSize:[cw,cw],iconAnchor:[cw/2,cw/2]}),keyboard:true,title:key,riseOnHover:true});
  m.on('click',function(e){L.DomEvent.stopPropagation(e);onTap()});m.on('keypress',function(e){if(e.originalEvent.key==='Enter')onTap()});return m;}
 function near(lat,lon,list,d){return list.some(function(o){return Math.abs(o.lat-lat)<d&&Math.abs(o.lon-lon)<d*1.3})}
 function locName(l){return l.neighborhood===l.area?l.area:l.neighborhood+', '+l.area}
@@ -280,8 +286,14 @@ function shortName(lc){var n=lc.neighborhood;return !n||n===lc.area||GENERIC.tes
 // only their circle when the name doesn't fit.
 // Modeled markers: the statewide place list (D.cities) and, zoomed in, the site's neighborhoods, each valued from the
 // selected analysis or forecast field. Ordered so the zoomed-out map keeps one marker per climate region.
-function modelSet(z){var out=[],seen=new Set();(D.cities||[]).forEach(function(c){out.push({name:c.name,key:c.name,lat:c.lat,lon:c.lon,r:rank(c.name),c:c})});
- if(z>=9)locs.forEach(function(lc){out.push({name:shortName(lc),key:locName(lc),lat:lc.lat,lon:lc.lon,r:150,loc:lc})});
+function tierOf(c){if(c.tier)return c.tier;var r=rank(c.name);return r<28?1:r<99?2:3}
+var TIERZ={1:0,2:6.5,3:8};
+// Neighborhood names people recognize: "Moraga", not the street-level name; "Downtown" becomes the town.
+function locLabel(lc){var n=lc.short||lc.neighborhood;return !n||/downtown|civic center/i.test(n)||GENERIC.test(n.trim())?lc.area:n}
+// all=true: every place in the dataset, whatever the zoom (the comparison set for warmest / coldest).
+function modelSet(z,all){var out=[],seen=new Set(),cs=D.cities||[];
+ cs.forEach(function(c){var t=tierOf(c);if(!all&&z<TIERZ[t])return;out.push({name:c.name,key:c.name,lat:c.lat,lon:c.lon,r:t*100+rank(c.name),c:c})});
+ if(z>=9)locs.forEach(function(lc){if(cs.some(function(c){return Math.abs(c.lat-lc.lat)<.02&&Math.abs(c.lon-lc.lon)<.025}))return;out.push({name:locLabel(lc),key:locName(lc),lat:lc.lat,lon:lc.lon,r:400,loc:lc})});
  out.sort(function(a,b){return a.r-b.r});return out.filter(function(m){var k=normName(m.name);if(seen.has(k))return false;seen.add(k);return true})}
 function mval(m){return m.c?cityVal(m.c):val(F[cur.k],m.lat,m.lon)}
 // Station observations: a separate, optional layer with its own symbol (a tagged square pinned to the station).
@@ -293,21 +305,29 @@ function stnMarker(e,v){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,key='
  m.on('click',function(ev){L.DomEvent.stopPropagation(ev);inspectStn(e.s.id)});m.on('keypress',function(ev){if(ev.originalEvent.key==='Enter')inspectStn(e.s.id)});return m}
 // Markers that would overlap are dropped, or keep only their circle when the name doesn't fit.
 function layout(){if(!D)return;var z=map.getZoom(),b=map.getBounds().pad(.15),l=cur;cityLayer.clearLayers();bubbles.clearLayers();
- var boxes=[],names=new Set(),hit=function(r){return boxes.some(function(q){return r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]})};
- var place=function(lat,lon,v,name){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),x0=p.x-cw/2-2,y0=p.y-18,y1=p.y+18;
-  var full=[x0,y0,p.x+cw/2+(name?nameW(name)-6:0)+2,y1];if(name&&!hit(full)){boxes.push(full);return name}
-  var dot=[x0,y0,p.x+cw/2+2,y1];if(!hit(dot)){boxes.push(dot);return ''}return null};
+ var boxes=[],names=new Set(),hit=function(r){return r[0]<V[0]||r[2]>V[2]||r[1]<V[1]||r[3]>V[3]||boxes.some(function(q){return r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]})};
+ // The screen edges and the floating panels (header, extremes, timeline dock) count as occupied, so no marker or
+ // name ends up cut off or hidden underneath them.
+ var o=map.containerPointToLayerPoint([0,0]),ms=map.getSize(),V=[o.x+2,o.y+2,o.x+ms.x-2,o.y+ms.y-2];
+ ['.tm-top','#tm-dock','#mx'].forEach(function(sel){var e=document.querySelector(sel);if(!e||e.hidden||e.style.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.width&&r.height)boxes.push([o.x+r.left,o.y+r.top,o.x+r.right,o.y+r.bottom])});
+ var sz=SZ(z),lh=Math.round(sz.f*1.25);
+ // Every place marker carries its name: the name tries the right, left, below and above the circle; if none fits,
+ // the marker waits for a closer zoom rather than showing an unnamed value.
+ var place=function(lat,lon,v,name){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),h=cw/2,nw=nameW(name,sz.f)-4,C=[p.x-h-1,p.y-h-1,p.x+h+1,p.y+h+1];if(hit(C))return null;
+  var cand={r:[p.x+h,p.y-lh/2,p.x+h+nw,p.y+lh/2],l:[p.x-h-nw,p.y-lh/2,p.x-h,p.y+lh/2],b:[p.x-nw/2,p.y+h,p.x+nw/2,p.y+h+lh],t:[p.x-nw/2,p.y-h-lh,p.x+nw/2,p.y-h]};
+  for(var k in cand)if(!hit(cand[k])){boxes.push(C,cand[k]);return k}return null};
  var model=function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(!isFinite(v))return;if(l.k==='vis'&&v>=7)return;
-  var nm=place(m.lat,m.lon,v,m.name);if(nm===null)return;names.add(normName(m.name));if(m.loc&&rank(m.loc.area)>10)names.add(normName(m.loc.area));
-  bubble(m.lat,m.lon,v,false,m.key,function(){inspectPoint(m.lat,m.lon,m.key)},nm).addTo(cityLayer)};
- var set=modelSet(z),i=0,stop=z<10?set.length:set.filter(function(m){return m.r<150}).length;
+  var pos=place(m.lat,m.lon,v,m.name);if(pos===null)return;names.add(normName(m.name));if(m.loc&&rank(m.loc.area)>10)names.add(normName(m.loc.area));
+  bubble(m.lat,m.lon,v,false,m.key,function(){inspectPoint(m.lat,m.lon,m.key)},m.name,pos).addTo(cityLayer)};
+ var set=modelSet(z),i=0,stop=z<10?set.length:set.filter(function(m){return m.r<400}).length;
  // Modeled places are the foundation: below zoom 10 all of them are placed first and stations fill the gaps;
  // closer in, the towns go first, then stations, then the neighborhood estimates.
  for(;i<stop;i++)model(set[i]);
  if(obsLayerOn()&&z>=7.5)obsStations().forEach(function(e){var st=e.s;if(!b.contains([st.lat,st.lon]))return;var v=l.live(e.o);if(!isFinite(v))return;
   var p=map.latLngToLayerPoint([st.lat,st.lon]),bx=[p.x-16,p.y-34,p.x+16,p.y];if(hit(bx))return;boxes.push(bx);stnMarker(e,v).addTo(bubbles)});
  for(;i<set.length;i++)model(set[i]);
- var changed=names.size!==OURS.size||[].some.call(Array.from(names),function(n){return !OURS.has(n)});if(changed){OURS=names;refreshLabels();}}
+ var band=z<8,changed=band!==lastBand||names.size!==OURS.size||[].some.call(Array.from(names),function(n){return !OURS.has(n)});lastBand=band;if(changed){OURS=names;refreshLabels();}}
+var lastBand=null;
 map.on('zoomend moveend',function(){layout();extremes()});
 
 // ---------- Location inspector ----------
@@ -505,10 +525,11 @@ function shortPlace(lat,lon){var p=placeName(lat,lon);return p.replace(/^near /,
 // callout always names a real place and says it is an estimate.
 function extremes(){var box=$('tm-ext');box.innerHTML='';if(!D)return;var l=cur,f=F[l.k];if(!f||!(l.hi||l.lo))return;
  var b=map.getBounds(),mx=null,mn=null;
- if(l.k!=='vis')modelSet(map.getZoom()).forEach(function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(!isFinite(v))return;if(!mx||v>mx.v)mx={v:v,m:m};if(!mn||v<mn.v)mn={v:v,m:m}});
+ b=visBounds();var whole=b.getSouth()<33.2&&b.getNorth()>41.4&&b.getWest()<-123.6&&b.getEast()>-114.9,scope=whole?'statewide':'in view';
+ if(l.k!=='vis')modelSet(map.getZoom(),true).forEach(function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(!isFinite(v))return;if(!mx||v>mx.v)mx={v:v,m:m};if(!mn||v<mn.v)mn={v:v,m:m}});
  var chip=function(lbl,e){if(!e)return;var m=e.m,c=l.col(e.v)||[90,110,130],btn=document.createElement('button');btn.className='glass';btn.type='button';
-  btn.innerHTML='<i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+fmt(l,e.v)+'</i><span><small>'+lbl+' <em>'+(fcI?'fcst':'est.')+'</em></small>'+esc(m.name)+'</span>';
-  btn.setAttribute('aria-label',lbl+' of the places in view, '+(fcI?'forecast':'estimated')+': '+fmt(l,e.v)+' at '+m.key);
+  btn.innerHTML='<i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+fmt(l,e.v)+'</i><span><small>'+lbl+' <em>'+scope+' · '+(fcI?'fcst':'est.')+'</em></small>'+esc(m.name)+'</span>';
+  btn.setAttribute('aria-label',lbl+' of the places '+scope+', '+(fcI?'forecast':'estimated')+': '+fmt(l,e.v)+' at '+m.key);
   btn.onclick=function(){map.flyTo([m.lat,m.lon],Math.max(map.getZoom(),10),{duration:.8});map.once('moveend',function(){inspectPoint(m.lat,m.lon,m.key)})};box.appendChild(btn)};
  if(l.k==='ws'||l.k==='wg'){if(mx&&mx.v>=10)chip(l.hi,mx);return}
  if(l.k==='vis'){var s=f.step,x0=Math.max(0,Math.floor((b.getWest()-D.west)/s)),x1=Math.min(f.nx-1,Math.ceil((b.getEast()-D.west)/s)),y0=Math.max(0,Math.floor((D.north-b.getNorth())/s)),y1=Math.min(f.ny-1,Math.ceil((D.north-b.getSouth())/s)),lo=null;
@@ -529,7 +550,7 @@ function loadGrid(i){i=i||0;return fetch(DATA_URLS[i]+'?t='+Math.floor(Date.now(
 var tRepaint=null;function liveChanged(){clearTimeout(tRepaint);tRepaint=setTimeout(function(){if(!D)return;applyCorrections();if(cur.k==='t'||cur.k==='fl'){paint();isolines()}layout();extremes()},500);}
 function refreshGrid(first){return loadGrid().then(function(d){lastOk=Date.now();if(D&&d.valid_utc===D.valid_utc)return;buildFields(d);cache={};applyCorrections();if(E)prepareEps();
   if(!NOW[cur.k])cur=BY.t;buildExplorer();setLayer(cur.k);status();var s=$('tm-status');if(s)s.remove();
-  if(first&&DESK.matches)explorer(true);})
+  })
  .catch(function(){if(first){$('tm-status').textContent='Weather map data is unavailable right now. Please try again shortly.'}status();});}
 locs.forEach(function(l){try{var e=JSON.parse(localStorage.getItem('dwl-obs-'+l.id)||'null');if(e&&e.ob&&isFinite(e.ob.temperature_f)&&Date.now()-e.at<3*3600000)live[l.id]=e.ob}catch(_){}});
 function fetchObs(){var queue=locs.slice().sort(function(a,b){var c=map.getCenter();return (Math.abs(a.lat-c.lat)+Math.abs(a.lon-c.lng))-(Math.abs(b.lat-c.lat)+Math.abs(b.lon-c.lng))});
@@ -538,7 +559,17 @@ function fetchObs(){var queue=locs.slice().sort(function(a,b){var c=map.getCente
   .catch(function(){}).then(function(){liveChanged();next();});};
  for(var k=0;k<6;k++)next();}
 loadStations().then(liveChanged);
-refreshGrid(true).then(loadEps).then(function(){if(D&&TER&&TER.z)liveChanged()});fetchObs();
+// Phones open on all of California, fitted into the space between the header and the timeline.
+var userMoved=false;map.getContainer().addEventListener('pointerdown',function(){userMoved=true},{passive:true});
+// The part of the map not covered by the header, the layers panel (desktop) or the timeline dock.
+function clearArea(){var t=document.querySelector('.tm-top').getBoundingClientRect().bottom,d=$('tm-dock').getBoundingClientRect(),mx=$('mx'),l=0;
+ if(DESK.matches){if(!mx.hidden)l=mx.getBoundingClientRect().right;return {l:l+4,t:t+2,r:(d.width?d.left:window.innerWidth)-8,b:window.innerHeight-8}} // desktop dock: bottom-right
+ return {l:4,t:t+2,r:window.innerWidth-4,b:(d.height?d.top:window.innerHeight)-2}}
+function visBounds(){var a=clearArea();return L.latLngBounds(map.containerPointToLatLng([a.l,a.b]),map.containerPointToLatLng([a.r,a.t]))}
+// Opens on all of California, fitted into that clear area.
+function fitState(){if(home||userMoved)return;var a=clearArea();
+ map.fitBounds([[32.55,-124.35],[41.95,-114.2]],{paddingTopLeft:[a.l,a.t],paddingBottomRight:[window.innerWidth-a.r,window.innerHeight-a.b],animate:false})}
+refreshGrid(true).then(function(){fitState()}).then(loadEps).then(function(){setTimeout(fitState,50);if(D&&TER&&TER.z)liveChanged()});fetchObs();
 var lastObs=Date.now();
 setInterval(function(){if(document.hidden)return;status();if(Date.now()-lastOk>10*60000)refreshGrid().then(loadEps);if(Date.now()-lastObs>10*60000){lastObs=Date.now();fetchObs();}},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){status();if(Date.now()-lastOk>10*60000)refreshGrid();if(Date.now()-lastObs>10*60000){lastObs=Date.now();fetchObs();}}});

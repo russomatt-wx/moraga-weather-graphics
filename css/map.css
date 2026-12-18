@@ -120,7 +120,9 @@ html[data-theme="light"] .badge.adj { color: #7a3fc9; }
   .mx-grid { grid-template-columns: 1fr; }
   .mi { left: auto; right: 16px; top: 16px; bottom: auto; width: 360px; max-height: calc(100vh - 32px); border-radius: 20px; padding-bottom: 16px; margin: 0; }
   .mi-grab { display: none; }
-  .tm-dock { bottom: 16px; }
+  .tm-dock { bottom: 16px; left: auto; right: 16px; width: 560px; margin: 0; }
+  /* Inspector stops above the timeline dock, which sits bottom-right */
+  .mi { max-height: calc(100vh - 248px); }
 }
 /* Tuning */
 .leaflet-roads-pane { opacity: 1; }
@@ -312,3 +314,18 @@ html[data-theme="light"] .mi-sec .mi-t { background: transparent; border-color: 
   .mi-temp { font-size: 40px; }
 }
 .mi-t em { display: block; font-style: normal; font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+/* Zoom-responsive place markers: statewide (s1) small, regional (s2) a bit larger. The name is placed right, left,
+   below or above the circle, whichever is free (at-r / at-l / at-b / at-t). */
+.tm-mk { position: relative; display: block; }
+.tm-mk .tm-nm { position: absolute; margin: 0; white-space: nowrap; }
+.tm-mk.at-r .tm-nm { left: 100%; top: 50%; transform: translateY(-50%); margin-left: 3px; }
+.tm-mk.at-l .tm-nm { right: 100%; top: 50%; transform: translateY(-50%); margin-right: 3px; }
+.tm-mk.at-b .tm-nm { top: 100%; left: 50%; transform: translateX(-50%); }
+.tm-mk.at-t .tm-nm { bottom: 100%; left: 50%; transform: translateX(-50%); }
+.tm-mk.s1 .tm-nm { font-size: 11px; line-height: 1.2; }
+.tm-mk.s1 .tm-bub { width: 26px; height: 26px; font-size: 11px; border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.tm-mk.s1 .tm-bub.wide { min-width: 34px; padding: 0 4px; font-size: 10.5px; }
+.tm-mk.s2 .tm-bub { width: 29px; height: 29px; font-size: 12px; border: 1.5px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.tm-mk.s2 .tm-bub.wide { min-width: 37px; }
+.tm-mk.s2 .tm-nm { font-size: 11.5px; line-height: 1.2; }
+.tm-mk .tm-bub { border-color: #fff; }

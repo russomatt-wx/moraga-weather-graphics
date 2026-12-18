@@ -29,6 +29,19 @@ import xarray as xr  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 SOUTH, WEST, NORTH, EAST = 32.4, -124.6, 42.05, -114.0   # basemap/california.pmtiles extent (all of California)
 STEP = 0.025                                              # ~2.5 km, the analysis' own spacing
+# Marker tiers (the map's hierarchy): 1 = statewide reference points, one per climate region; 2 = shown from
+# regional zoom; anything else (3) from closer in, typically a place within ~20 km of a larger one.
+TIER = {n: 1 for n in ("Crescent City", "Eureka", "Redding", "Mount Shasta", "Alturas", "Ukiah", "Chico", "Susanville",
+                       "Santa Rosa", "Sacramento", "South Lake Tahoe", "San Francisco", "San Jose", "Monterey", "Modesto",
+                       "Yosemite Valley", "Fresno", "Bishop", "Paso Robles", "Bakersfield", "Death Valley", "Santa Barbara",
+                       "Los Angeles", "Barstow", "Palm Springs", "San Diego", "El Centro", "Needles")}
+TIER.update({n: 2 for n in ("Oakland", "Stockton", "Merced", "Visalia", "Truckee", "Mammoth Lakes", "Lone Pine", "Ridgecrest",
+                            "Lancaster", "Riverside", "Twentynine Palms", "Blythe", "Big Bear Lake", "Long Beach",
+                            "San Luis Obispo", "Santa Maria", "Ventura", "Santa Cruz", "Napa", "Fort Bragg", "Yreka",
+                            "Weaverville", "Quincy", "Red Bluff", "Grass Valley", "Placerville", "Coalinga", "Kernville",
+                            "Tehachapi", "Bridgeport", "Big Sur", "King City", "Oceanside", "Temecula", "Indio", "Victorville",
+                            "Baker", "Julian", "Borrego Springs", "Garberville", "Chester", "Walnut Creek", "Half Moon Bay",
+                            "Livermore", "Lakeport", "Sonora", "Los Banos", "Lompoc")})
 CITIES = [("Redding", 40.5865, -122.3917), ("Chico", 39.7285, -121.8375), ("Eureka", 40.8021, -124.1637),
           ("Ukiah", 39.1502, -123.2078), ("Santa Rosa", 38.4405, -122.7144), ("Napa", 38.2975, -122.2869),
           ("Sacramento", 38.5816, -121.4944), ("Davis", 38.5449, -121.7405), ("Stockton", 37.9577, -121.2908),
@@ -227,7 +240,7 @@ def main():
         if SOUTH <= la <= NORTH and WEST <= lo <= EAST:
             d, j = tree.query([la, lo * c])
             if d < 0.05:
-                row = {"name": name, "lat": la, "lon": lo, "t": round(float(src_t[j]), 1)}
+                row = {"name": name, "lat": la, "lon": lo, "tier": TIER.get(name, 3), "t": round(float(src_t[j]), 1)}
                 for k in ("td", "ws", "wg", "wd", "cc", "vis"):
                     if k in src and np.isfinite(src[k][j]):
                         row[k] = round(float(src[k][j]), 1)
