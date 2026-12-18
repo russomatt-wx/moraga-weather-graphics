@@ -73,7 +73,13 @@ try{theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':THEME==='black'?'
 protomapsL.leafletLayer({url:PM,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
 var lines=theme.paintRules.filter(function(r){var s=r.symbolizer&&r.symbolizer.constructor&&r.symbolizer.constructor.name;return /Line/i.test(s||'')});
 if(lines.length)protomapsL.leafletLayer({url:PM,paintRules:lines,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
-protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:theme.labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
+// Town names: our markers carry the names of the places they show, so the basemap's copy of those names is
+// filtered out (one label per town, attached to its value).
+var OURS=new Set(),normName=function(n){return String(n||'').toLowerCase().replace(/[^a-z]/g,'')};
+var labelRules=theme.labelRules.map(function(r){if(r.dataLayer!=='places')return r;var f0=r.filter;
+ return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};return !OURS.has(normName(p['name:en']||p.name))}})});
+var labelLayer=protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
+function refreshLabels(){try{labelLayer.rerenderTiles()}catch(_){}}
 if(home)L.marker([home.lat,home.lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin"></div>',iconSize:[16,16]}),interactive:false,zIndexOffset:-100}).addTo(map);
 
 // ---------- Fields ----------
@@ -157,7 +163,7 @@ map.on('moveend zoomend resize',arrows);map.on('zoomstart',function(){arrowCv.st
 // ---------- Header status: analysis valid time and freshness ----------
 var lastOk=0;
 function status(){var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot stale"></span>Map data unavailable';return}
- if(fcI){var s=fcSteps[fcI];el.innerHTML='<span class="tm-dot fc" aria-hidden="true"></span>EPS forecast · '+fcWhen(s,true);el.title='ECMWF ensemble forecast valid '+new Date(s.ms).toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+', from the '+runTxt()+' run';return}
+ if(fcI){var s=fcSteps[fcI];el.innerHTML='<span class="tm-dot fc" aria-hidden="true"></span>Forecast · '+fcWhen(s);el.title='ECMWF ensemble forecast valid '+new Date(s.ms).toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+', from the run started '+runTxt();return}
  var v=new Date(D.valid_utc.replace(/Z?$/,'Z')),age=(Date.now()-v)/60000,cls=age<=60?'current':age<=150?'delayed':'stale',word=cls==='current'?'Current':cls==='delayed'?'Delayed':'Out of date';
  el.innerHTML='<span class="tm-dot '+cls+'" aria-hidden="true"></span>Analysis<span class="long"> valid</span> '+v.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' · '+word;
  el.title=word+': NOAA analysis valid '+v.toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+' (not a live observation)';}
@@ -172,7 +178,7 @@ function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.bac
  $('tm-ticks').innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
- $('tm-src').innerHTML=fcI?'<span>'+(F[l.k]?'ECMWF ensemble (50) on 2.5 km terrain · valid '+fcWhen(fcSteps[fcI])+' · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<span class="key"><i></i>live station</span>':'');
+ $('tm-src').innerHTML=fcI?'<span>'+(F[l.k]?'ECMWF ensemble, 50 members · run '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<span class="key"><i></i>live station</span>':'');
  $('tm-name').innerHTML=esc(l.name)+' <small>California</small>';$('tm-layer-ico').innerHTML=ico(l.k);$('tm-layer-name').textContent=l.tab;
  $('mx-about').textContent=l.about;}
 function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l){if(!NOW[l.k])return;if(cats.indexOf(l.cat)<0)cats.push(l.cat)});
@@ -189,19 +195,33 @@ function setLayer(k){if(!NOW[k]||(fcI&&!F[k]))k='t';cur=BY[k];try{localStorage.s
 
 // ---------- Bubbles ----------
 var bubbles=L.layerGroup().addTo(map),cityLayer=L.layerGroup().addTo(map),selKey=null;
-function bubble(lat,lon,v,isLive,key,onTap){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,wide=l.k==='cc'||l.k==='vis'||l.k==='rh'||((l.k==='ws'||l.k==='wg')&&v<1);
- var html='<div class="tm-bub'+(isLive?' live':'')+(dark?' dark':'')+(wide?' wide':'')+(key===selKey?' sel':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'</div>';
- var m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:html,iconSize:[wide?40:32,32],iconAnchor:[wide?20:16,16]}),keyboard:true,title:key,riseOnHover:true});
+function circleW(l,v){return (l.k==='cc'||l.k==='vis'||l.k==='rh'||((l.k==='ws'||l.k==='wg')&&v<1))?40:32}
+function nameW(n){return n?Math.round(n.length*6.6)+16:0}
+function bubble(lat,lon,v,isLive,key,onTap,name){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,cw=circleW(l,v),wide=cw>32;
+ var html='<div class="tm-mk'+(key===selKey?' sel':'')+'"><div class="tm-bub'+(isLive?' live':'')+(dark?' dark':'')+(wide?' wide':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'</div>'+(name?'<span class="tm-nm">'+esc(name)+'</span>':'')+'</div>';
+ var m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:html,iconSize:[cw+(name?nameW(name)-8:0),32],iconAnchor:[cw/2,16]}),keyboard:true,title:key,riseOnHover:true});
  m.on('click',function(e){L.DomEvent.stopPropagation(e);onTap()});m.on('keypress',function(e){if(e.originalEvent.key==='Enter')onTap()});return m;}
 function near(lat,lon,list,d){return list.some(function(o){return Math.abs(o.lat-lat)<d&&Math.abs(o.lon-lon)<d*1.3})}
 function locName(l){return l.neighborhood===l.area?l.area:l.neighborhood+', '+l.area}
 function cityVal(c){var l=cur;if(fcI)return val(F[l.k],c.lat,c.lon);if(l.k==='t'||l.k==='fl'||l.k==='rh'){var v=val(F[l.k],c.lat,c.lon);return isFinite(v)?v:c[l.k]}return c[l.k]!=null?c[l.k]:val(F[l.k],c.lat,c.lon)}
+// Bigger places first, so the zoomed-out map keeps the names people navigate by.
+var MAJOR=['San Francisco','Los Angeles','San Diego','Sacramento','San Jose','Fresno','Oakland','Bakersfield','Redding','Eureka','Santa Barbara','Palm Springs','Monterey','Santa Rosa','Stockton','Chico','South Lake Tahoe','Bishop','Barstow','Death Valley','El Centro','Needles','Mount Shasta','Ukiah','San Luis Obispo','Riverside','Long Beach','Crescent City','Susanville','Yosemite Valley','Paso Robles','Modesto','Walnut Creek','Truckee'];
+function rank(n){var i=MAJOR.indexOf(n);return i<0?99:i}
+// Generic neighborhood names ("Downtown") repeat across towns, so those show the town instead.
+var GENERIC=/^(downtown|central|uptown|midtown|old town|town center|village|city center)$/i;
+function shortName(lc){var n=lc.neighborhood;return !n||n===lc.area||GENERIC.test(n.trim())?lc.area:n}
+// Each marker is a value circle with its place name beside it. Markers that would overlap are dropped, or keep
+// only their circle when the name doesn't fit.
 function layout(){if(!D)return;var z=map.getZoom(),b=map.getBounds().pad(.15),l=cur;cityLayer.clearLayers();bubbles.clearLayers();
- var placed=[],minPx=38,ok=function(lat,lon){var p=map.latLngToLayerPoint([lat,lon]);if(placed.some(function(q){return Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<minPx}))return false;placed.push(p);return true};
+ var boxes=[],names=new Set(),hit=function(r){return boxes.some(function(q){return r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]})};
+ var place=function(lat,lon,v,name){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),x0=p.x-cw/2-2,y0=p.y-18,y1=p.y+18;
+  var full=[x0,y0,p.x+cw/2+(name?nameW(name)-6:0)+2,y1];if(name&&!hit(full)){boxes.push(full);return name}
+  var dot=[x0,y0,p.x+cw/2+2,y1];if(!hit(dot)){boxes.push(dot);return ''}return null};
  if(z>=9&&l.live&&l.k!=='vis'&&!fcI)locs.forEach(function(lc){var o=live[lc.id];if(!fresh(o)||!b.contains([lc.lat,lc.lon]))return;var v=l.live(o);if(!isFinite(v))return;
-  if(ok(lc.lat,lc.lon))bubble(lc.lat,lc.lon,v,true,locName(lc),function(){inspectStation(lc)}).addTo(bubbles);});
- (D.cities||[]).forEach(function(c){if(!b.contains([c.lat,c.lon]))return;if(z>=9&&l.live&&!fcI&&near(c.lat,c.lon,locs,.06))return;var v=cityVal(c);if(!isFinite(v))return;
-  if(l.k==='vis'&&v>=7)return;if(ok(c.lat,c.lon))bubble(c.lat,c.lon,v,false,c.name,function(){inspectPoint(c.lat,c.lon,c.name)}).addTo(cityLayer);});}
+  var nm=place(lc.lat,lc.lon,v,shortName(lc));if(nm===null)return;if(nm)names.add(normName(nm));bubble(lc.lat,lc.lon,v,true,locName(lc),function(){inspectStation(lc)},nm).addTo(bubbles);});
+ (D.cities||[]).slice().sort(function(a,c){return rank(a.name)-rank(c.name)}).forEach(function(c){if(!b.contains([c.lat,c.lon]))return;if(z>=9&&l.live&&!fcI&&near(c.lat,c.lon,locs,.06))return;var v=cityVal(c);if(!isFinite(v))return;
+  if(l.k==='vis'&&v>=7)return;var nm=place(c.lat,c.lon,v,c.name);if(nm===null)return;if(nm)names.add(normName(nm));bubble(c.lat,c.lon,v,false,c.name,function(){inspectPoint(c.lat,c.lon,c.name)},nm).addTo(cityLayer);});
+ var changed=names.size!==OURS.size||[].some.call(Array.from(names),function(n){return !OURS.has(n)});if(changed){OURS=names;refreshLabels();}}
 map.on('zoomend moveend',function(){layout();extremes()});
 
 // ---------- Location inspector ----------
@@ -292,12 +312,17 @@ function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fc
   if(out.td&&out.ws){var fl=new Int16Array(nx*ny);for(var y3=0;y3<ny;y3++){var la3=D.north-y3*D.step;for(var x3=0;x3<nx;x3++){var q3=y3*nx+x3;if(t[q3]===M){fl[q3]=M;continue}var lo3=D.west+x3*D.step;
     fl[q3]=Math.round(feels(t[q3],val(out.td,la3,lo3),val(out.ws,la3,lo3)||0))}}out.fl=field(fl,nx,ny,D.step);}}
  fcCache[i]=out;return out;}
-function runTxt(){var r=new Date(E.init_utc.replace(/Z?$/,'Z'));return r.getUTCHours().toString().padStart(2,'0')+'z '+r.toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})}
+function runTxt(){var r=new Date(E.init_utc.replace(/Z?$/,'Z'));return r.toLocaleString('en-US',{weekday:'short',hour:'numeric',timeZone:'America/Los_Angeles'})}
 function fcWhen(s,withH){if(!s||s.now)return 'Now';var d=new Date(s.ms),txt=d.toLocaleString('en-US',{weekday:'short',hour:'numeric',timeZone:'America/Los_Angeles'});
  return txt+(withH?' (+'+Math.round((s.ms-Date.now())/3600000)+'h)':'');}
 var playT=null;
+function longWhen(s){var d=new Date(s.ms);return d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'America/Los_Angeles'})+' · '+d.toLocaleTimeString('en-US',{hour:'numeric',timeZone:'America/Los_Angeles'})}
+function dayTicks(){var n=fcSteps.length-1,out='',last='';fcSteps.forEach(function(s,i){var d=new Date(s.now?Date.now():s.ms).toLocaleDateString('en-US',{weekday:'short',timeZone:'America/Los_Angeles'});
+  if(d!==last){if(i>0)out+='<span style="left:'+(i/n*100).toFixed(1)+'%">'+d+'</span>';last=d}});return '<span style="left:0">Now</span>'+out}
 function timeline(){var box=$('tm-time');if(fcSteps.length<2){box.hidden=true;return}box.hidden=false;var sl=$('tm-slider');sl.max=fcSteps.length-1;sl.value=fcI;
- $('tm-tlabel').innerHTML=fcI?'<b>'+fcWhen(fcSteps[fcI])+'</b><small>EPS · '+runTxt()+'</small>':'<b>Now</b><small>Analysis</small>';
+ sl.style.setProperty('--pct',(fcI/(fcSteps.length-1)*100)+'%');$('tm-days').innerHTML=dayTicks();
+ $('tm-tday').textContent=fcI?longWhen(fcSteps[fcI]):'Now';
+ $('tm-tsub').textContent=fcI?'+'+Math.round((fcSteps[fcI].ms-Date.now())/3600000)+' hr':'Current conditions';$('tm-tsub').className=fcI?'fc':'';
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
  document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog is available for now only':''});}
 function setStep(i){i=Math.max(0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&!F[cur.k]){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
@@ -314,21 +339,22 @@ function inspectForecast(lat,lon,title){var g=gridAt(lat,lon),s=fcSteps[fcI];if(
  $('mi-temp').textContent=Math.round(g.t)+'°';$('mi-badges').innerHTML='<span class="badge fc">EPS forecast · '+esc(fcWhen(s))+'</span>';
  $('mi-grid').innerHTML=cell('Likely range',isFinite(lo)?Math.round(lo)+'° – '+Math.round(hi)+'°':'–')+cell('Feels like',fmt(BY.fl,g.fl))+cell('Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–')+cell('Humidity',isFinite(rhOf(g.t,g.td))?Math.round(rhOf(g.t,g.td))+'%':'–')
   +cell('Wind',windTxt(g.ws,g.wd))+cell('Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–')+cell('Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–')+cell('Visibility','<small style="color:var(--muted);font-weight:600">Now only</small>');
- $('mi-note').innerHTML='<b>Source:</b> ECMWF ensemble mean of '+(s.m||50)+' members ('+runTxt()+' run): adjusted to 2.5 km terrain. The first hours also lean on NOAA’s analysis valid '+validTxt()+'. Likely range is the middle 80% of members. A forecast, not an observation.';
+ $('mi-note').innerHTML='<b>Source:</b> ECMWF ensemble mean of '+(s.m||50)+' members (run started '+runTxt()+' PT): adjusted to 2.5 km terrain. The first hours also lean on NOAA’s analysis valid '+validTxt()+'. Likely range is the middle 80% of members. A forecast, not an observation.';
  $('mi-near').innerHTML='';openInspector();}
 
 // ---------- Warmest / coldest in view ----------
-function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(locs.map(function(l){return {name:l.neighborhood===l.area?l.area:l.neighborhood,lat:l.lat,lon:l.lon}})).forEach(function(c){var d=Math.pow(c.lat-lat,2)+Math.pow((c.lon-lon)*.79,2);if(d<bd){bd=d;best=c}});
+function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(locs.map(function(l){return {name:shortName(l),lat:l.lat,lon:l.lon}})).forEach(function(c){var d=Math.pow(c.lat-lat,2)+Math.pow((c.lon-lon)*.79,2);if(d<bd){bd=d;best=c}});
  if(!best)return '';if(bd<.12)return 'near '+best.name;var b=Math.atan2((lon-best.lon)*.79,lat-best.lat)*180/Math.PI;return Math.round(Math.sqrt(bd)*69)+' mi '+compass(b).replace(/^(N|S|E|W)(?=[NSEW]{2})/,'')+' of '+best.name;}
+function shortPlace(lat,lon){var p=placeName(lat,lon);return p.replace(/^near /,'').replace(/^\d+ mi /,'')}
 function extremes(){var box=$('tm-ext');box.innerHTML='';if(!D)return;var l=cur,f=F[l.k];if(!f||!(l.hi||l.lo))return;
  var b=map.getBounds(),s=f.step,x0=Math.max(0,Math.floor((b.getWest()-D.west)/s)),x1=Math.min(f.nx-1,Math.ceil((b.getEast()-D.west)/s)),y0=Math.max(0,Math.floor((D.north-b.getNorth())/s)),y1=Math.min(f.ny-1,Math.ceil((D.north-b.getSouth())/s));
  var st=Math.max(1,Math.round(Math.sqrt((x1-x0+1)*(y1-y0+1)/25000))),mx=null,mn=null,land=D.coarse&&D.coarse.land,cs=D.coarse&&D.coarse.step,cnx=D.coarse&&D.coarse.nx;
  for(var y=y0;y<=y1;y+=st)for(var x=x0;x<=x1;x+=st){var v=f.a[y*f.nx+x];if(v===D.missing)continue;if(land&&land.charAt(Math.round(y*s/cs)*cnx+Math.round(x*s/cs))!=='1')continue;v/=f.scale;if(!mx||v>mx.v)mx={v:v,x:x,y:y};if(!mn||v<mn.v)mn={v:v,x:x,y:y};}
  var chip=function(lbl,e){if(!e)return;var lat=D.north-e.y*s,lon=D.west+e.x*s,c=l.col(e.v)||[90,110,130],btn=document.createElement('button');btn.className='glass';btn.type='button';
-  btn.innerHTML='<i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+fmt(l,e.v)+'</i><span>'+lbl+' '+placeName(lat,lon)+'</span>';
+  btn.innerHTML='<i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+fmt(l,e.v)+'</i><span><small>'+lbl+'</small>'+esc(shortPlace(lat,lon))+'</span>';btn.setAttribute('aria-label',lbl+' '+fmt(l,e.v)+' '+placeName(lat,lon));
   btn.onclick=function(){map.flyTo([lat,lon],Math.max(map.getZoom(),10),{duration:.8});map.once('moveend',function(){inspectPoint(lat,lon)})};box.appendChild(btn)};
  if(l.k==='ws'||l.k==='wg'){if(mx&&mx.v>=10)chip(l.hi,mx);return}
- if(l.k==='vis'){if(mn&&mn.v<3)chip(l.lo,mn);else{var nb=document.createElement('button');nb.className='glass';nb.type='button';nb.tabIndex=-1;nb.innerHTML='<i style="background:var(--live);color:#0b1724">✓</i><span>No fog in view right now</span>';box.appendChild(nb)}return}
+ if(l.k==='vis'){if(mn&&mn.v<3)chip(l.lo,mn);else{var nb=document.createElement('button');nb.className='glass';nb.type='button';nb.tabIndex=-1;nb.innerHTML='<i style="background:var(--live);color:#0b1724">✓</i><span><small>Fog</small>None in view right now</span>';box.appendChild(nb)}return}
  if(l.hi)chip(l.hi,mx);if(l.lo)chip(l.lo,mn);}
 
 // ---------- Locate me ----------

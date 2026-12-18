@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
-<link rel="stylesheet" href="css/map.css?v=2">
+<link rel="stylesheet" href="css/map.css?v=3">
 </head>
 <body>
 <div id="map" role="application" aria-label="Weather map of California. Tap anywhere for conditions there."></div>
@@ -28,7 +28,11 @@
 </div>
 
 <div class="tm-dock glass" id="tm-dock">
- <div class="tm-time" id="tm-time" hidden><button type="button" class="tm-play" id="tm-play" aria-label="Play forecast"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button><input type="range" id="tm-slider" min="0" max="1" step="1" value="0" aria-label="Forecast time"><span class="tm-tlabel" id="tm-tlabel"></span></div>
+ <div class="tm-time" id="tm-time" hidden>
+  <div class="tm-time-top"><span class="tm-tday" id="tm-tday">Now</span><span class="tm-tsub" id="tm-tsub">Current conditions</span></div>
+  <div class="tm-time-row"><button type="button" class="tm-play" id="tm-play" aria-label="Play forecast"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+   <div class="tm-track"><input type="range" id="tm-slider" min="0" max="1" step="1" value="0" aria-label="Forecast time"><div class="tm-days" id="tm-days" aria-hidden="true"></div></div></div>
+ </div>
  <div class="tm-dock-row">
   <button class="tm-layer-btn" id="tm-layer-btn" type="button" aria-expanded="false" aria-controls="mx"><span id="tm-layer-ico"></span><span id="tm-layer-name">Temp</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
   <div class="tm-legend"><div class="tm-ramp" id="tm-ramp" role="img" aria-label="Color scale"></div><div class="tm-ticks" id="tm-ticks"></div></div>
@@ -55,5 +59,5 @@
 <script src="js/vendor/leaflet-1.9.4.js"></script>
 <script src="js/vendor/protomaps-leaflet-5.1.0.js?v=navy4"></script>
 <script src="js/locations.js?v=5"></script>
-<script src="js/map.js?v=5"></script>
+<script src="js/map.js?v=6"></script>
 </body></html>
