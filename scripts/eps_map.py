@@ -28,7 +28,7 @@ SOUTH, WEST, NORTH, EAST = 32.25, -124.75, 42.25, -113.75     # covers the map b
 # Precipitation, radar-style rate and upper air use a wider box, so rain offshore and over Oregon/Nevada/Mexico isn't cut
 # off at the edge of California. Temperature stays on the box above (the terrain and calibration files are tied to it).
 PSOUTH, PWEST, PNORTH, PEAST = 31.0, -127.0, 43.5, -113.0
-UA = [("t", 850), ("gh", 500), ("r", 700), ("u", 250), ("v", 250)]       # upper-air fields from the main run
+UA = [("t", 850), ("gh", 500), ("gh", 1000), ("r", 700), ("u", 250), ("v", 250)]       # upper-air fields from the main run
 PARAMS = ["2t", "2d", "10u", "10v", "10fg", "tcc", "tp"]
 PAST_H, AHEAD_H, FINE_H = 3, 126, 51        # hours back, hours ahead, 3-hourly up to here
 STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))   # what ECMWF publishes (06/18 UTC runs stop at 144)
@@ -208,6 +208,8 @@ def main():
                 ua["t850"] = np.round((u["t850"] - 273.15) * 10).astype(int).ravel().tolist()        # °C x10
             if "gh500" in u:
                 ua["z500"] = np.round(u["gh500"] / 10 * 10).astype(int).ravel().tolist()            # dam x10
+                if "gh1000" in u:   # 1000-500 hPa thickness (lower-atmosphere warmth; ~540 dam rain/snow line)
+                    ua["th"] = np.round((u["gh500"] - u["gh1000"]) / 10 * 10).astype(int).ravel().tolist()   # dam x10
             if "r700" in u:
                 ua["r700"] = np.round(np.clip(u["r700"], 0, 100)).astype(int).ravel().tolist()     # %
             if "u250" in u and "v250" in u:

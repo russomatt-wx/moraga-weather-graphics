@@ -15,6 +15,7 @@ function ramp(stops){return function(v){if(!isFinite(v))return null;if(v<=stops[
 var hx=function(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]};
 // Temperature colors: one fixed scale everywhere (field, markers, legend, inspector), never stretched by place,
 // date, zoom or model. Anchors are interpolated smoothly; the 50s are green, 60s-70s yellow, 80s orange, 90s+ red.
+var DIVT=ramp([[-20,'#2B2D8F'],[-12,'#2F6FD0'],[-6,'#5FB0E6'],[-2,'#BFE3F2'],[0,'#F2F2EE'],[2,'#F6D9B5'],[6,'#F3A45C'],[12,'#E5562F'],[20,'#9E1530']].map(function(a){return [a[0],hx(a[1])]}));
 var T_MIN=-20,T_MAX=130,TEMP=ramp([[-20,'#FFF4FA'],[0,'#F5DEF1'],[20,'#E9C6E8'],[30,'#A69AE5'],[40,'#477FE0'],[45,'#24B8DF'],[50,'#20C99A'],[55,'#39D65D'],[60,'#A5DE3F'],[65,'#D9DF37'],[70,'#F5DF36'],[80,'#FFAD32'],[90,'#F36B32'],[100,'#E93640'],[110,'#D72C58'],[120,'#C52A91'],[130,'#A922B8']].map(function(a){return [a[0],hx(a[1])]}));
 var DEW=ramp([[0,[146,104,66]],[20,[186,142,84]],[32,[208,190,118]],[42,[132,196,104]],[52,[38,172,132]],[60,[28,138,190]],[68,[70,86,200]],[76,[132,56,170]]]);
 // Rain per period (inches) and chance of rain (%)
@@ -49,8 +50,8 @@ function compass(d){return isFinite(d)?DIRS[Math.round(((d%360)+360)%360/22.5)%1
 function rhOf(t,td){if(!isFinite(t)||!isFinite(td))return NaN;var tc=(t-32)*5/9,dc=(td-32)*5/9;return Math.max(0,Math.min(100,100*Math.exp(17.625*dc/(243.04+dc))/Math.exp(17.625*tc/(243.04+tc))));}
 function feels(t,td,w){if(!isFinite(t))return NaN;if(!isFinite(td))return t;var c=(t-32)*5/9,d=(td-32)*5/9,e=6.105*Math.exp(17.27*d/(237.7+d)),at=c+.33*e-.7*Math.max(0,w||0)/2.23694-4;return at*9/5+32;}
 
-var ICON={or:'<path d="M12 12l6-6"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
- t850:'<path d="M10 13.8V5a2 2 0 0 1 4 0v8.8a4 4 0 1 1-4 0z"/><path d="M17 4h4M17 8h3"/>',z500:'<path d="M3 15c3-5 6-5 9-1s6 4 9-1"/><path d="M3 10c3-5 6-5 9-1s6 4 9-1"/>',
+var ICON={d24:'<path d="M12 3v4M12 17v4"/><path d="M5 12a7 7 0 0 1 12-5l2-2v5h-5l2-2a5 5 0 0 0-9 4"/><path d="M19 12a7 7 0 0 1-12 5l-2 2v-5h5l-2 2a5 5 0 0 0 9-4"/>',or:'<path d="M12 12l6-6"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+ t850:'<path d="M10 13.8V5a2 2 0 0 1 4 0v8.8a4 4 0 1 1-4 0z"/><path d="M17 4h4M17 8h3"/>',z500:'<path d="M3 15c3-5 6-5 9-1s6 4 9-1"/><path d="M3 10c3-5 6-5 9-1s6 4 9-1"/>',th:'<path d="M4 5h16M4 19h16"/><path d="M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/>',
  r700:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/><path d="M9 15h6"/>',w250:'<path d="M3 9h12a3 3 0 1 0-3-3M3 14h16a3 3 0 1 1-3 3"/>',rr:'<path d="M12 12l7-7"/><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',rp:'<path d="M8 4s-3.5 4-3.5 6.5a3.5 3.5 0 0 0 7 0C11.5 8 8 4 8 4z"/><path d="M16.5 10s-3 3.4-3 5.6a3 3 0 0 0 6 0c0-2.2-3-5.6-3-5.6z"/>',pp:'<path d="M7 16a4 4 0 0 1 .4-8A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>',
  t:'<path d="M14 14.5V5a2 2 0 1 0-4 0v9.5a4 4 0 1 0 4 0z"/>',
  fl:'<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M17.5 7.5h3M17.5 11h2"/>',
@@ -68,6 +69,8 @@ var LAYERS=[
   live:function(o){return o.temperature_f},about:'Air temperature 2 m above ground. Colors are NOAA’s analysis, nudged toward nearby public and our own stations at similar elevation. Bubbles are estimates for places; a bubble with a small dot is a station reading. Contour lines (every 5°) can be turned on under Map options.'},
  {k:'fl',cat:'Temperature',name:'Feels like',tab:'Feels',col:TEMP,alpha:235,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
   live:function(o){return feels(o.temperature_f,o.dew_point_f,o.wind_mph||0)},about:'Apparent temperature: the air temperature adjusted for wind and humidity at every temperature, so a breezy day feels cooler and a humid one warmer.'},
+ {k:'d24',cat:'Temperature',name:'24-hour change',tab:'24h change',col:DIVT,alpha:function(v){return Math.round(Math.min(225,90+Math.abs(v)*12))},iso:5,signed:true,unit:'°F',fixed:[-20,20],hi:'Biggest warm-up',lo:'Biggest cool-down',src:'NOAA RTMA 2.5 km analysis vs. 24 hours earlier',
+  about:'How much warmer or colder it is than at the same time yesterday. Now: NOAA analysis compared with the analysis 24 hours earlier. Forecast steps: our forecast for that time compared with 24 hours before it.'},
  {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:TEMP,alpha:235,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',src:RTMA_C,
   live:function(o){return o.dew_point_f},about:'How much moisture is in the air. Above 60° feels muggy; a dew point close to the temperature means dew, frost or fog.'},
  {k:'rh',cat:'Temperature',name:'Humidity',tab:'Humidity',col:RH,alpha:185,unit:'%',hi:'Most humid',lo:'Driest',fixed:[0,100],src:RTMA_C+', from temperature and dew point',
@@ -86,10 +89,12 @@ var LAYERS=[
   about:'Observed radar: what the NEXRAD Doppler radars are seeing, merged by NOAA (MRMS) and shown at the lowest scan level. Colored by NOAA’s precipitation flag: green to red for rain, blue for snow, pink for hail or mixed. Shown at “Now” only, with the scan time; hidden once the latest scan is more than 30 minutes old. Coverage is thinner behind mountains and far offshore.'},
  {k:'rr',cat:'Rain',name:'Forecast radar',tab:'Fcst radar',col:RR_R,colAt:function(v,lat,lon){var t=rrType(lat,lon);return t===2?RR_S(v):t===3?RR_M(v):RR_R(v)},alpha:function(v){return v<.004?0:225},unit:'in/hr',fixed:[.004,.6],fcOnly:true,src:'ECMWF main run',
   about:'Forecast precipitation rate, drawn like radar: how hard rain or snow is falling at that moment in ECMWF’s main forecast run (one run, not the ensemble), using the model’s own precipitation type. Green to red for rain, blue for snow, pink for a mix or ice. It is a model forecast on a 25 km grid, not observed radar and not simulated reflectivity.'},
- {k:'t850',cat:'Upper level analysis',ua:true,iso:5,name:'850 hPa temperature',tab:'850 T',col:ramp([[-30,'#5B3FA8'],[-20,'#3F6FD8'],[-10,'#39A7DD'],[-5,'#7FD3E6'],[0,'#E6F1F2'],[5,'#9BD67A'],[10,'#E8D24A'],[15,'#F2963A'],[20,'#E3492F'],[30,'#A3123A']].map(function(a){return [a[0],hx(a[1])]})),alpha:185,iso:5,unit:'°C',fixed:[-30,30],fcOnly:true,src:'ECMWF main run',
+ {k:'t850',cat:'Upper level analysis',ua:true,name:'850 hPa temperature',tab:'850 T',col:ramp([[-30,'#5B3FA8'],[-20,'#3F6FD8'],[-10,'#39A7DD'],[-5,'#7FD3E6'],[0,'#E6F1F2'],[5,'#9BD67A'],[10,'#E8D24A'],[15,'#F2963A'],[20,'#E3492F'],[30,'#A3123A']].map(function(a){return [a[0],hx(a[1])]})),alpha:185,iso:5,unit:'°C',fixed:[-30,30],fcOnly:true,src:'ECMWF main run',
   about:'Air temperature at the 850 hPa pressure level, roughly 5,000 ft above sea level: an upper-air temperature, not the temperature at the ground. Forecasters use it for snow levels and heat. ECMWF main run, 25 km grid.'},
- {k:'z500',cat:'Upper level analysis',ua:true,iso:6,name:'500 hPa heights',tab:'500 hgt',col:ramp([[510,'#3B3FA0'],[528,'#3F7FD6'],[540,'#45B7C9'],[552,'#8CD07A'],[564,'#E8D24A'],[576,'#F2963A'],[588,'#D9452E'],[600,'#9E1C3A']].map(function(a){return [a[0],hx(a[1])]})),alpha:170,iso:6,unit:'dam',fixed:[510,600],fcOnly:true,src:'ECMWF main run',
+ {k:'z500',cat:'Upper level analysis',ua:true,name:'500 hPa heights',tab:'500 hgt',col:ramp([[510,'#3B3FA0'],[528,'#3F7FD6'],[540,'#45B7C9'],[552,'#8CD07A'],[564,'#E8D24A'],[576,'#F2963A'],[588,'#D9452E'],[600,'#9E1C3A']].map(function(a){return [a[0],hx(a[1])]})),alpha:170,iso:6,unit:'dam',fixed:[510,600],fcOnly:true,src:'ECMWF main run',
   about:'Height of the 500 hPa pressure surface (about 18,000 ft), in decameters. Low heights mark troughs and storms; high heights mark ridges and warm, settled weather. Contours every 6 dam. ECMWF main run.'},
+ {k:'th',cat:'Upper level analysis',ua:true,name:'1000–500 hPa thickness',tab:'Thickness',col:ramp([[504,'#5B3FA8'],[516,'#3F6FD8'],[528,'#39A7DD'],[540,'#E6F1F2'],[552,'#9BD67A'],[564,'#E8D24A'],[576,'#F2963A'],[588,'#D9452E']].map(function(a){return [a[0],hx(a[1])]})),alpha:170,iso:6,unit:'dam',fixed:[504,588],fcOnly:true,src:'ECMWF main run',
+  about:'Depth of the air between the 1000 and 500 hPa pressure levels, in decameters: a measure of how warm the lower half of the atmosphere is. Below about 540 dam (white line) rain tends to turn to snow near sea level; higher values mean a warmer air mass. Contours every 6 dam. ECMWF main run.'},
  {k:'r700',cat:'Upper level analysis',ua:true,name:'700 hPa humidity',tab:'700 RH',col:ramp([[0,'#8A6A4A'],[30,'#B9A67A'],[50,'#A8C98A'],[70,'#4FB36B'],[90,'#1F8A5A'],[100,'#11704C']].map(function(a){return [a[0],hx(a[1])]})),alpha:function(v){return v<30?90:v<60?150:200},unit:'%',fixed:[0,100],fcOnly:true,src:'ECMWF main run',
   about:'Relative humidity at the 700 hPa level (about 10,000 ft). Deep green shows the mid-level moisture that storms need; brown shows dry air aloft. ECMWF main run.'},
  {k:'w250',cat:'Upper level analysis',ua:true,name:'250 hPa wind (jet stream)',tab:'250 wind',col:ramp([[50,'#9FD2F2'],[70,'#4FA3E3'],[90,'#3C6AD6'],[110,'#7A4BD0'],[130,'#C04FB8'],[150,'#E2557A'],[180,'#F08A3C']].map(function(a){return [a[0],hx(a[1])]})),alpha:function(v){return v<50?0:200},unit:'kt',fixed:[50,180],fcOnly:true,src:'ECMWF main run',
@@ -188,7 +193,7 @@ function fillHoles(a,nx,ny,M,maxN){var out=a.slice(),seen=new Uint8Array(nx*ny),
     for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var xx=x+dx,j=i+dy*nx+dx;if((dx||dy)&&xx>=0&&xx<nx&&j>=0&&j<nx*ny&&out[j]!==M){s+=out[j];n++}}
     if(n)put.push([i,Math.round(s/n)]);else nxt.push(i)});put.forEach(function(q){out[q[0]]=q[1]});left=nxt}}
  return out}
-function buildFields(d){d.t=fillHoles(d.t,d.nx,d.ny,d.missing,400);if(d.fl)d.fl=fillHoles(d.fl,d.nx,d.ny,d.missing,400);D=d;F=NOW={};rawT=field(d.t,d.nx,d.ny,d.step);F.t=rawT;if(d.fl)F.fl=field(d.fl,d.nx,d.ny,d.step);
+function buildFields(d){d.t=fillHoles(d.t,d.nx,d.ny,d.missing,400);if(d.fl)d.fl=fillHoles(d.fl,d.nx,d.ny,d.missing,400);D=d;F=NOW={};rawT=field(d.t,d.nx,d.ny,d.step);F.t=rawT;if(d.d24){var sm=smoothGrid(fillHoles(d.d24,d.nx,d.ny,d.missing,400),d.nx,d.ny,d.missing),d24a=new Int16Array(sm.length);for(var q=0;q<sm.length;q++)d24a[q]=sm[q]===sm[q]?Math.round(sm[q]):d.missing;F.d24=field(d24a,d.nx,d.ny,d.step)}if(d.fl)F.fl=field(d.fl,d.nx,d.ny,d.step);
  var c=d.coarse;if(!c)return;['td','ws','wg','cc'].forEach(function(k){if(c[k])F[k]=field(c[k],c.nx,c.ny,c.step)});
  if(c.vis)F.vis=field(c.vis,c.nx,c.ny,c.step,c.vis_scale||10);if(c.wd)F.wd=field(c.wd,c.nx,c.ny,c.step,1,true);
  if(c.td){var rh=new Int16Array(c.nx*c.ny);for(var y=0;y<c.ny;y++)for(var x=0;x<c.nx;x++){var i=y*c.nx+x,td=c.td[i],t=val(rawT,d.north-y*c.step,d.west+x*c.step);rh[i]=td===d.missing||!isFinite(t)?d.missing:Math.round(rhOf(t,td))}
@@ -308,17 +313,17 @@ function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMino
  // Upper-air charts are their contours (500 hPa heights etc.), so they always draw, on the model grid as is;
  // the on/off switch and the extra smoothing are for the surface layers.
  var A=l.ua?f.a:smoothGrid(f.a,f.nx,f.ny,D.missing);
- var nx=f.nx,ny=f.ny,M=NaN,s=f.step,minor=[],major=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
+ var nx=f.nx,ny=f.ny,M=NaN,s=f.step,minor=[],major=[],hot=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
  for(var y=0;y<ny-1;y++)for(var x=0;x<nx-1;x++){var a=A[y*nx+x],b=A[y*nx+x+1],c=A[(y+1)*nx+x+1],d=A[(y+1)*nx+x];
   if(a!==a||b!==b||c!==c||d!==d)continue;var mn=Math.min(a,b,c,d),mx=Math.max(a,b,c,d);if(mx-mn<1e-6)continue;
   for(var L0=Math.ceil((mn+.001)/step)*step;L0<=mx;L0+=step){var Lv=L0,pts=[];
    if((a<Lv)!==(b<Lv))pts.push(P(x+(Lv-a)/(b-a),y));if((b<Lv)!==(c<Lv))pts.push(P(x+1,y+(Lv-b)/(c-b)));
    if((d<Lv)!==(c<Lv))pts.push(P(x+(Lv-d)/(c-d),y+1));if((a<Lv)!==(d<Lv))pts.push(P(x,y+(Lv-a)/(d-a)));
-   var out=(l.ua||L0%(step*2)===0)?major:minor;
+   var out=(l.k==='th'&&Math.abs(L0-540)<.01)?hot:(l.ua||L0%(step*2)===0)?major:minor;
    if(pts.length===2)out.push(pts);else if(pts.length===4){var ctr=(a+b+c+d)/4;if((ctr<Lv)===(a<Lv)){out.push([pts[0],pts[1]]);out.push([pts[2],pts[3]])}else{out.push([pts[3],pts[0]]);out.push([pts[1],pts[2]])}}}}
  var ink=LIGHT?'#0b1724':'#fff';
  isoMinor=L.polyline(minor,{renderer:renderer,color:ink,opacity:LIGHT?.2:.18,weight:1,interactive:false,smoothFactor:0});
- isoLayer=L.layerGroup([L.polyline(major,{renderer:renderer,color:ink,opacity:l.ua?(LIGHT?.5:.55):(LIGHT?.32:.3),weight:l.ua?1.5:1.2,interactive:false,smoothFactor:0})]).addTo(map);isoZoom();}
+ isoLayer=L.layerGroup([L.polyline(hot,{renderer:renderer,color:ink,opacity:.95,weight:2.6,interactive:false,smoothFactor:0}),L.polyline(major,{renderer:renderer,color:ink,opacity:l.ua?(LIGHT?.5:.55):(LIGHT?.32:.3),weight:l.ua?1.5:1.2,interactive:false,smoothFactor:0})]).addTo(map);isoZoom();}
 function isoZoom(){if(!isoLayer||!isoMinor)return;var want=map.getZoom()>=8.5;if(want&&!isoLayer.hasLayer(isoMinor))isoLayer.addLayer(isoMinor);else if(!want&&isoLayer.hasLayer(isoMinor))isoLayer.removeLayer(isoMinor);}
 map.on('zoomend',isoZoom);
 
@@ -343,11 +348,11 @@ function status(){var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot s
  el.title=word+': NOAA analysis valid '+v.toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+' (not a live observation)';}
 
 // ---------- Legend, layer button, explorer ----------
-function fmt(l,v){if(!isFinite(v))return '–';if(l.ua)return Math.round(v)+(l.k==='t850'?'°C':l.k==='r700'?'%':l.k==='w250'?' kt':'');if(l.k==='rp')return v<.005?'0':v<.995?v.toFixed(2).replace(/^0/,''):v.toFixed(1);if(l.k==='vis')return v>=10?'10+':v<1?(Math.round(v*4)/4).toString().replace(/^0/,''):Math.round(v).toString();
+function fmt(l,v){if(!isFinite(v))return '–';if(l.signed){var n=Math.round(v);return (n>0?'+':n<0?'−':'')+Math.abs(n)+'°'}if(l.ua)return Math.round(v)+(l.k==='t850'?'°C':l.k==='r700'?'%':l.k==='w250'?' kt':'');if(l.k==='rp')return v<.005?'0':v<.995?v.toFixed(2).replace(/^0/,''):v.toFixed(1);if(l.k==='vis')return v>=10?'10+':v<1?(Math.round(v*4)/4).toString().replace(/^0/,''):Math.round(v).toString();
  if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';return Math.round(v)+(l.k==='cc'||l.k==='rh'||l.k==='pp'?'%':(l.k==='ws'||l.k==='wg')?'':'°');}
 function rampCss(l,lo,hi){var st=[],n=24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
 function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=l.k==='or'?'linear-gradient(90deg,'+DBZ_ST.map(function(a,i){return a[1]+' '+(i/(DBZ_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rr'?'linear-gradient(90deg,'+RR_ST.map(function(a,i){return a[1]+' '+(i/(RR_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rp'?'linear-gradient(90deg,'+RAIN_ST.map(function(a,i){return a[1]+' '+(i/(RAIN_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':rampCss(l,lo,hi);
- var div=l.k==='t850'?10:l.k==='z500'?18:l.k==='r700'?25:l.k==='w250'?26:l.k==='rp'?.25:l.k==='cc'||l.k==='rh'||l.k==='pp'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
+ var div=l.k==='t850'?10:l.k==='z500'?18:l.k==='th'?12:l.k==='r700'?25:l.k==='w250'?26:l.k==='rp'?.25:l.k==='cc'||l.k==='rh'||l.k==='pp'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
  var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.k==='rr'||l.k==='or')return t;if(l.ua)return Math.round(t)+(last?' '+l.unit:'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
  if(l.k==='rp')tk=[.01,.1,.5,1,2];if(l.k==='rr')tk=['Light','Moderate','Heavy'];if(l.k==='or')tk=['5','25','45','65 dBZ'];
  // Temperature: labels sit at their true place on the (fixed) scale.
@@ -356,14 +361,14 @@ function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.bac
  else tt.innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
- $('tm-src').innerHTML=!fcI&&l.k==='or'&&RAD?'<span><b>Observed · NOAA MRMS radar mosaic</b> · scan '+new Date(RAD.valid_utc).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>hail/mix</span>':!fcI&&l.fcOnly?'<span>Rain is forecast only: move the timeline ahead to see each period</span>':fcI?'<span>'+(F[l.k]?'<b>'+runLbl()+(l.k==='rr'||l.ua?' · main run':' · 50-member ensemble')+'</b> · ':'')+(l.k==='rr'&&F.rr?'Rain or snow falling at '+fcWhen(fcSteps[fcI])+' · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>mix</span>'+'<span hidden>':'')+(l.fcOnly&&F[l.k]&&(l.k==='rp'||l.k==='pp')?'Precipitation in the '+(fcSteps[fcI].rh||3)+' hours ending '+fcWhen(fcSteps[fcI])+(l.k==='rp'?' · uncolored = dry (under .01 in)':'')+' · ':'')+(F[l.k]?'initialized '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+(pubTxt()?' · updated '+pubTxt():'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<button type="button" class="key stn-tg" id="tm-stn" aria-pressed="'+stnOn+'" title="Show or hide station observations"><i></i>Stations</button>':'');
+ $('tm-src').innerHTML=l.k==='d24'&&!F.d24?'<span><b>No 24-hour change for this time</b> · the current forecast run starts later than 24 hours before it</span>':!fcI&&l.k==='or'&&RAD?'<span><b>Observed · NOAA MRMS radar mosaic</b> · scan '+new Date(RAD.valid_utc).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>hail/mix</span>':!fcI&&l.fcOnly?'<span>Rain is forecast only: move the timeline ahead to see each period</span>':fcI?'<span>'+(F[l.k]?'<b>'+runLbl()+(l.k==='rr'||l.ua?' · main run':' · 50-member ensemble')+'</b> · ':'')+(l.k==='rr'&&F.rr?'Rain or snow falling at '+fcWhen(fcSteps[fcI])+' · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>mix</span>'+'<span hidden>':'')+(l.fcOnly&&F[l.k]&&(l.k==='rp'||l.k==='pp')?'Precipitation in the '+(fcSteps[fcI].rh||3)+' hours ending '+fcWhen(fcSteps[fcI])+(l.k==='rp'?' · uncolored = dry (under .01 in)':'')+' · ':'')+(F[l.k]?'initialized '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+(pubTxt()?' · updated '+pubTxt():'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<button type="button" class="key stn-tg" id="tm-stn" aria-pressed="'+stnOn+'" title="Show or hide station observations"><i></i>Stations</button>':'');
  var tg=$('tm-stn');if(tg)tg.onclick=function(){stnOn=!stnOn;try{localStorage.setItem('dwl-map-stn',stnOn?'1':'0')}catch(_){}tg.setAttribute('aria-pressed',String(stnOn));layout()};
  $('tm-name').innerHTML=esc(l.name)+' <small>California</small>';$('tm-layer-ico').innerHTML=ico(l.k);$('tm-layer-name').textContent=l.tab;
  $('mx-about').textContent=l.about;status();}
 function hasLayer(l){if(l.obs)return !!D;if(l.ua)return !!E&&!uaFail&&fcSteps.length>1&&(!UA||!!fcSteps[1][l.k]);return !!NOW[l.k]||(l.fcOnly&&!!E&&fcSteps.length>1&&!!fcSteps[1][l.k])}
 var CATN={'Temperature':'Thermodynamics','Wind':'Wind','Sky & visibility':'Sky & visibility','Rain':'Precipitation','Upper level analysis':'Upper level analysis'};
 var SUB={t:'Air temperature',fl:'With wind & humidity',td:'Moisture in the air',rh:'Relative humidity',ws:'Sustained, 10 m',wg:'Peak gusts',cc:'Total cloud cover',vis:'How far you can see',
- rp:'Total per period',rr:'Model rate · not observed',pp:'At least .01 in',or:'Doppler mosaic · now',t850:'~5,000 ft',z500:'~18,000 ft',r700:'~10,000 ft',w250:'Jet stream'};
+ d24:'Vs. same time yesterday',rp:'Total per period',rr:'Model rate · not observed',pp:'At least .01 in',or:'Doppler mosaic · now',t850:'~5,000 ft',z500:'~18,000 ft',th:'Air-mass warmth · 540 line',r700:'~10,000 ft',w250:'Jet stream'};
 function timeOk(l){if(l.obs)return !fcI&&!!NOW[l.k];return fcI?(!!F[l.k]||(l.ua&&!UA)):(!!NOW[l.k]||!!l.fcOnly)}
 function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l){if(!hasLayer(l))return;if(cats.indexOf(l.cat)<0)cats.push(l.cat)});
  box.innerHTML=cats.map(function(c){var items=LAYERS.filter(function(l){return l.cat===c&&hasLayer(l)}).map(function(l){var rg=range(l),ok=timeOk(l);
@@ -377,7 +382,7 @@ function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l)
 function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;if(open)buildExplorer();mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));if(D){layout();extremes()}
  if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
 $('tm-layer-btn').onclick=function(){explorer()};$('mx-x').onclick=function(){explorer(false);$('tm-layer-btn').focus()};
-function setLayer(k){var L0=BY[k];if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').innerHTML='<span>Loading upper-air data…</span>';loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(k)});return}if(!L0||!hasLayer(L0)||(fcI&&!F[k])||(L0.obs&&!NOW[k]))k='t';cur=BY[k];
+function setLayer(k){var L0=BY[k];if(k==='d24'&&!PAST)loadPast();if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').innerHTML='<span>Loading upper-air data…</span>';loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(k)});return}if(!L0||!hasLayer(L0)||(fcI&&!F[k]&&k!=='d24')||(L0.obs&&!NOW[k]))k='t';cur=BY[k];
 // Rain and the upper-air charts are forecast only: choosing one at "Now" moves the timeline to the first forecast period.
  if((cur.fcOnly||cur.ua)&&!fcI&&fcSteps.length>1){setStep(1);}try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
  var u=new URL(location.href);if(k==='t')u.searchParams.delete('layer');else u.searchParams.set('layer',k);history.replaceState(null,'',u);
@@ -483,7 +488,7 @@ function layout(){if(!D)return;placeScale();placeFs();var z=map.getZoom(),b=map.
  // lattice. A point is added only where it tells you something: for temperature-type layers it must differ by at
  // least 2 degrees from every bubble already within 1.6x the spacing, so a uniform area isn't papered with
  // near-identical numbers.
- var DIFF={t:2,fl:2,td:2}[l.k]||0,says=function(x,y,v){if(!DIFF)return true;var R=S*1.25;for(var q=0;q<PV.length;q++){var e=PV[q],dx=e[0]-x,dy=e[1]-y;if(dx*dx+dy*dy<R*R&&Math.abs(e[2]-v)<DIFF)return false}return true};
+ var DIFF={t:2,fl:2,td:2,d24:2}[l.k]||0,says=function(x,y,v){if(!DIFF)return true;var R=S*1.25;for(var q=0;q<PV.length;q++){var e=PV[q],dx=e[0]-x,dy=e[1]-y;if(dx*dx+dy*dy<R*R&&Math.abs(e[2]-v)<DIFF)return false}return true};
  var f=F[l.k];if(f&&!noMk){var pb=map.getPixelBounds();[S].forEach(function(G){var hh=G*.866,j0=Math.floor(pb.min.y/hh),j1=Math.ceil(pb.max.y/hh);
   for(var j=j0;j<=j1;j++){var off=(j&1)?G/2:0,x0=Math.floor((pb.min.x-off)/G),x1=Math.ceil((pb.max.x-off)/G);
    for(var x=x0;x<=x1;x++){var ll=map.unproject(L.point(x*G+off,j*hh),z);if(!isLand(ll.lat,ll.lng))continue;var v=val(f,ll.lat,ll.lng);if(skip(v))continue;var lp=map.latLngToLayerPoint(ll);if(!says(lp.x,lp.y,Math.round(v)))continue;
@@ -632,7 +637,7 @@ function loadRadar(){var q='?t='+Math.floor(Date.now()/120000);return fetch(RAD_
  .catch(function(){})}
 function attachRadar(){if(!NOW)return;if(RADF&&radarAge()<=30){NOW.or=RADF.or;NOW.oty=RADF.oty}else{delete NOW.or;delete NOW.oty}}
 // Upper air (map-eps/norcal_ua.json, ECMWF main run): loaded only when one of those layers is chosen.
-var UKEYS=['t850','z500','r700','w250'],UA=null,uaFail=false,UA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/norcal_ua.json','map-eps/norcal_ua.json'];
+var UKEYS=['t850','z500','th','r700','w250'],UA=null,uaFail=false,UA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/norcal_ua.json','map-eps/norcal_ua.json'];
 function loadUA(){if(UA)return Promise.resolve(UA);var go=function(i){return fetch(UA_URLS[i]+'?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){return i+1<UA_URLS.length?go(i+1):null})};
  // The upper-air file and the ensemble file must come from the same model run. When a new run lands while the page
  // is open they can briefly disagree: reload the ensemble once to catch up instead of dropping the layer.
@@ -641,7 +646,7 @@ function loadUA(){if(UA)return Promise.resolve(UA);var go=function(i){return fet
    uaFail=true;setTimeout(function(){uaFail=false;loadUA.retried=false},5*60000);return null}
   return attachUA(u)})}
 function attachUA(u){UA=u;var by={};u.steps.forEach(function(x){by[Date.parse(x.valid_utc)]=x});
- fcSteps.forEach(function(st){var x=by[st.ms];if(!x)return;UKEYS.forEach(function(k){if(x[k])st[k]=eArr(x[k],k==='t850'||k==='z500'?10:1)})});fcCache={};return UA}
+ fcSteps.forEach(function(st){var x=by[st.ms];if(!x)return;UKEYS.forEach(function(k){if(x[k])st[k]=eArr(x[k],k==='t850'||k==='z500'||k==='th'?10:1)})});fcCache={};return UA}
 // Learned calibration (scripts/eps_bias.py): how far the terrain-adjusted ensemble temperature has been from NOAA's
 // analysis, per 0.1 degree block and Pacific time of day (buckets centred 1, 7, 13, 19 h). Added to forecast steps.
 var BIAS=null,BIAS_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/eps_bias.json','map-eps/eps_bias.json'];
@@ -675,9 +680,24 @@ function pField(a,nearest){var P=PG();return {a:a,nx:P.nx,ny:P.ny,step:P.step,sc
 function prepareEps(){if(!E||!D)return;var ta=Date.parse(D.valid_utc.replace(/Z?$/,'Z')),st=E.steps.map(function(s){var o={ms:Date.parse(s.valid_utc),h:s.h,m:s.members};
   EKEYS.forEach(function(k){if(s[k])o[k]=eArr(s[k],k==='cc'||k==='pp'||k==='p10'||k==='p25'||k==='ty'?1:k==='rp'||k==='r90'?100:k==='rr'?1000:E.scale||10)});o.rh=s.rh;return o});
  var i=0;while(i<st.length-1&&st[i+1].ms<=ta)i++;var a=st[i],b=st[Math.min(i+1,st.length-1)],w=b.ms>a.ms?Math.max(0,Math.min(1,(ta-a.ms)/(b.ms-a.ms))):0,ref={};
- EKEYS.forEach(function(k){if(!a[k]||!b[k])return;ref[k]=new Float32Array(a[k].length);for(var j=0;j<a[k].length;j++)ref[k][j]=a[k][j]*(1-w)+b[k][j]*w});E.ref=ref;
+ EKEYS.forEach(function(k){if(!a[k]||!b[k])return;ref[k]=new Float32Array(a[k].length);for(var j=0;j<a[k].length;j++)ref[k][j]=a[k][j]*(1-w)+b[k][j]*w});E.ref=ref;E.all=st;
  var lim=Date.now()+120*3600000;fcSteps=[{now:true}].concat(st.filter(function(s){return s.ms>ta+20*60000&&s.ms<=lim}));fcCache={};
  if(fcI>=fcSteps.length)fcI=0;F=fcI?stepFields(fcI):NOW;timeline();if(D)buildExplorer();if(fcI){paint();legend();layout();}}
+// 24-hour change for a forecast time: that time's temperature minus the temperature 24 hours earlier. The earlier
+// grid is the current analysis (exactly a day ahead), another forecast step, or, for a time already past, the
+// analysis carried back by the ensemble's own change since then (needs the run to cover that time).
+// The analyses every 3 hours over the past day (scripts/temp_map.py), loaded the first time the 24-hour change
+// layer is shown on a forecast hour.
+var PAST=null,pastP=null;function loadPast(){if(pastP)return pastP;pastP=fetch('https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-data/t_past.json?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){return fetch('map-data/t_past.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null})}).then(function(j){if(j&&j.grids){PAST=j;fcCache={};if(fcI){F=stepFields(fcI);if(cur.k==='d24'){fadeNext=true;paint();isolines();layout();extremes();legend()}}}return PAST});return pastP}
+function d24For(ms,t){var p=ms-864e5,ta=Date.parse(D.valid_utc.replace(/Z?$/,'Z')),M=D.missing,nx=D.nx,ny=D.ny,prev=null;
+ var P=PAST&&PAST.grids[new Date(p).toISOString().slice(0,16)+'Z'];
+ if(Math.abs(p-ta)<=90*60000)prev=NOW.t.a;
+ else if(P&&p<ta){var pf={a:P,nx:PAST.nx,ny:PAST.ny,step:PAST.step,scale:1,north:PAST.north,west:PAST.west};prev=new Int16Array(nx*ny);
+  for(var y0=0;y0<ny;y0++){var la0=D.north-y0*D.step;for(var x0=0;x0<nx;x0++){var k0=y0*nx+x0,pv=val(pf,la0,D.west+x0*D.step);prev[k0]=D.t[k0]===M||!isFinite(pv)?M:Math.round(pv)}}}
+ else if(p>ta){for(var j=1;j<fcSteps.length;j++)if(fcSteps[j].ms===p){prev=stepFields(j).t.a;break}}
+ else if(E&&E.all&&E.ref&&E.ref.t){var e=null;E.all.forEach(function(x){if(x.ms===p)e=x});if(e&&e.t){var dl=new Float32Array(e.t.length);for(var q=0;q<dl.length;q++)dl[q]=e.t[q]-E.ref.t[q];
+   prev=new Int16Array(nx*ny);for(var y=0;y<ny;y++){var la=D.north-y*D.step;for(var x=0;x<nx;x++){var k=y*nx+x;prev[k]=D.t[k]===M?M:Math.round(D.t[k]+eBil(dl,la,D.west+x*D.step))}}}}
+ if(!prev)return null;var o=new Int16Array(nx*ny);for(var k2=0;k2<o.length;k2++)o[k2]=t[k2]===M||prev[k2]===M?M:t[k2]-prev[k2];return o}
 function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fcSteps[i],ref=E.ref,M=D.missing,h=(s.ms-Date.parse(D.valid_utc.replace(/Z?$/,'Z')))/3600000,decay=Math.exp(-h/6),out={};
  // Near-term: tonight's detailed analysis plus the ensemble's change. Later: the ensemble itself, adjusted for
  // terrain height (cooler on higher ground). The blend shifts from the first to the second over ~6 hours, so
@@ -690,7 +710,7 @@ function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fc
   // gets only how that bias differs from the bias at analysis time.
   if(bS)near+=bs-bBil(bR,la,lo);
   t[k]=Math.round(wN>=1||!s.t?near:wN*near+(1-wN)*(eBil(s.t,la,lo)+bs+LAPSE*(eBil(TER.zsA,la,lo)-Z[k])))}}
- out.t=field(t,nx,ny,D.step);
+ out.t=field(t,nx,ny,D.step);var d24=d24For(s.ms,t);if(d24)out.d24=field(d24,nx,ny,D.step);
  if(s.rr){out.rr=pField(s.rr);if(s.ty)out.ty=pField(s.ty,true)}if(s.rp){out.rp=pField(s.rp);out.pp=pField(s.pp)}UKEYS.forEach(function(k){if(s[k])out[k]=pField(s[k])});
  var C=D.coarse;if(C){var n2=C.nx*C.ny,mk=function(){var a=new Int16Array(n2);a.fill(M);return a},td=mk(),ws=mk(),wg=mk(),cc=mk(),wd=mk(),rh=mk(),rp=mk(),pp=mk();
   for(var y2=0;y2<C.ny;y2++){var la2=D.north-y2*C.step;for(var x2=0;x2<C.nx;x2++){var j=y2*C.nx+x2,lo2=D.west+x2*C.step,tt=val(out.t,la2,lo2);if(!isFinite(tt))continue;
@@ -723,7 +743,7 @@ function timeline(){var box=$('tm-time');if(fcSteps.length<2){if(!box.hidden){bo
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
  document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog: current analysis only, no forecast':''});}
 // Forecast-only layers (rain, upper air) have nothing at "Now", so the timeline stops at the first forecast step.
-function setStep(i){i=Math.max((cur.ua||cur.fcOnly)&&fcSteps.length>1?1:0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
+function setStep(i){i=Math.max((cur.ua||cur.fcOnly)&&fcSteps.length>1?1:0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]&&cur.k!=='d24'){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
  timeline();status();paint();isoSoon();legend();layout();arrows();extremes();
  if(lastInspect&&!$('mi').hidden){var li=lastInspect;if(li.stn)inspectStn(li.stn);else inspectPoint(li.lat,li.lon,li.title)}}
 // One step per screen refresh at most: fast drags skip straight to where the finger is.

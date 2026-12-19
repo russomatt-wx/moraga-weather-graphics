@@ -14,7 +14,7 @@ so the zoomed-out map has labels across the region.
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -115,13 +115,15 @@ def display_mask(LA, LO, land):
     return inside | ((~land) & (d.reshape(LA.shape) <= MARINE_DEG))
 
 
-def analysis_fields():
+def analysis_fields(key=None, only=None):
     """Download only the byte ranges of the fields we draw (about 6 MB each)."""
-    key = latest_analysis()
+    key = key or latest_analysis()
     idx = fetch(f"{BUCKET}/{key}.idx").decode().splitlines()
     rows = [line.split(":") for line in idx]
     out, valid, lat, lon = {}, None, None, None
     for name, (prefix, short) in FIELDS.items():
+        if only and name not in only:
+            continue
         for i, r in enumerate(rows):
             if (r[3] + ":" + r[4]).startswith(prefix):
                 end = int(rows[i + 1][1]) - 1 if i + 1 < len(rows) else ""
@@ -169,6 +171,51 @@ def regrid(tree, src, LA, LO, c, idw=True):
 
 def ints(a, scale=1):
     return np.where(np.isfinite(a), np.round(a * scale), -9999).astype(int).ravel().tolist()
+
+
+def key_24h_before(key):
+    """The analysis file for the same time one day earlier: rtma2p5_ru.YYYYMMDD/rtma2p5_ru.tHHMMz... ."""
+    day = key.split("/")[0].split(".")[-1]
+    prev = (datetime.strptime(day, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
+    return key.replace(day, prev)
+
+
+PAST_URL = "https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-data/t_past.json"
+
+
+def past_analyses(valid, LA2, LO2, show_c, c):
+    """Temperature analyses every 3 hours over the past day on the 5 km grid (map-data/t_past.json), so the
+    page can show the 24-hour change for the next day's forecast hours against what actually happened.
+    Reuses the previous file and downloads only missing hours (about 6 MB each)."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(PAST_URL + "?t=%d" % time.time(), timeout=30) as r:
+            prev = json.loads(r.read())
+    except Exception:
+        prev = {}
+    have = prev.get("grids", {}) if prev.get("nx") == LA2.shape[1] and prev.get("ny") == LA2.shape[0] else {}
+    v = datetime.strptime(valid, "%Y-%m-%dT%H:%MZ")
+    last = v.replace(hour=v.hour - v.hour % 3, minute=0)
+    grids = {}
+    for k in range(8):
+        t = last - timedelta(hours=3 * k)
+        iso = t.strftime("%Y-%m-%dT%H:%MZ")
+        if iso in have:
+            grids[iso] = have[iso]
+            continue
+        key = t.strftime("rtma2p5_ru.%Y%m%d/rtma2p5_ru.t%H%Mz.2dvaranl_ndfd.grb2")
+        try:
+            _, _, la, lo, f = analysis_fields(key, only=("t",))
+            tf = (f["t"] - 273.15) * 9 / 5 + 32
+            kp = (la >= SOUTH - 0.2) & (la <= NORTH + 0.2) & (lo >= WEST - 0.2) & (lo <= EAST + 0.2) & np.isfinite(tf)
+            g = regrid(cKDTree(np.column_stack([la[kp], lo[kp] * c])), tf[kp], LA2, LO2, c)
+            g[~show_c] = np.nan
+            grids[iso] = ints(g)
+            print("past analysis", iso, "downloaded")
+        except Exception as e:
+            print("past analysis", iso, "unavailable:", e.__class__.__name__)
+    return {"step": float(LA2[0, 0] - LA2[1, 0]), "nx": LA2.shape[1], "ny": LA2.shape[0], "north": NORTH, "west": WEST,
+            "missing": -9999, "grids": grids}
 
 
 def main():
@@ -228,6 +275,22 @@ def main():
     except Exception as e:  # optional: the map works without it
         print("no land mask:", e)
     t10 = ints(grid)
+    # 24-hour temperature change: the same analysis one day earlier (temperature only, about 6 MB more).
+    d24, src_d24 = None, None
+    try:
+        _, valid24, lat24, lon24, f24 = analysis_fields(key_24h_before(key), only=("t",))
+        t24 = (f24["t"] - 273.15) * 9 / 5 + 32
+        k24 = (lat24 >= SOUTH - pad) & (lat24 <= NORTH + pad) & (lon24 >= WEST - pad) & (lon24 <= EAST + pad) & np.isfinite(t24)
+        tree24 = cKDTree(np.column_stack([lat24[k24], lon24[k24] * c]))
+        g24 = regrid(tree24, t24[k24], LA, LO, c)
+        d24 = grid - g24
+        d24[~show_f.ravel()] = np.nan
+        out_fields["d24"] = ints(d24)
+        out_fields["d24_from_utc"] = valid24
+        _, j24 = tree24.query(np.column_stack([src_lat, src_lon * c]))
+        src_d24 = src_t - t24[k24][j24]
+    except Exception as e:  # optional layer: the rest of the map doesn't depend on it
+        print("no 24-hour change:", e.__class__.__name__, e)
     cities = []
     for name, la, lo in CITIES:
         if SOUTH <= la <= NORTH and WEST <= lo <= EAST:
@@ -237,6 +300,8 @@ def main():
                 for k in ("td", "ws", "wg", "wd", "cc", "vis"):
                     if k in src and np.isfinite(src[k][j]):
                         row[k] = round(float(src[k][j]), 1)
+                if src_d24 is not None and np.isfinite(src_d24[j]):
+                    row["d24"] = round(float(src_d24[j]), 1)
                 if "td" in src and "ws" in src:
                     row["fl"] = round(float(feels_like(src_t[j:j + 1], src["td"][j:j + 1], src["ws"][j:j + 1])[0]), 1)
                 cities.append(row)
@@ -247,6 +312,11 @@ def main():
            "coarse": {"step": STEP2, "nx": nx2, "ny": ny2, "vis_scale": 10, **coarse}, "cities": cities}
     dest = ROOT / "map-data"
     dest.mkdir(exist_ok=True)
+    try:
+        past = past_analyses(valid, LA2, LO2, show_c, c)
+        (dest / "t_past.json").write_text(json.dumps(past, separators=(",", ":")))
+    except Exception as e:  # optional: only the near-term 24-hour change needs it
+        print("no past analyses:", e)
     (dest / "norcal_temp.json").write_text(json.dumps(out, separators=(",", ":")))
     print(valid, nx, "x", ny, "cities", len(cities), "range %.0f..%.0f F" % (np.nanmin(grid), np.nanmax(grid)),
           "layers", sorted(out_fields) + sorted(coarse))
