@@ -21,7 +21,7 @@ var DEW=ramp([[0,[146,104,66]],[20,[186,142,84]],[32,[208,190,118]],[42,[132,196
 // Rain per period (inches) and chance of rain (%)
 // Accumulated rain: fixed inch anchors, same everywhere in the state; under .01" is dry and left uncolored.
 var RAIN_ST=[[.01,'#D8F0FF'],[.05,'#80C9F2'],[.1,'#35A9DB'],[.25,'#35B878'],[.5,'#9BCB45'],[.75,'#F1D43B'],[1,'#F49A32'],[1.5,'#EA542D'],[2,'#C91F32']],RAIN=ramp(RAIN_ST.map(function(a){return [a[0],hx(a[1])]}));
-var RAINT_ST=[[.01,'#D8F0FF'],[.05,'#80C9F2'],[.1,'#35A9DB'],[.25,'#35B878'],[.5,'#9BCB45'],[.75,'#F1D43B'],[1,'#F49A32'],[1.5,'#EA542D'],[2,'#C91F32'],[3,'#A0298A'],[4,'#D58FE0']],RAINT=ramp(RAINT_ST.map(function(a){return [a[0],hx(a[1])]}));
+var RAINT_ST=[[.01,'#D8F0FF'],[.05,'#80C9F2'],[.1,'#35A9DB'],[.25,'#35B878'],[.5,'#9BCB45'],[.75,'#F1D43B'],[1,'#F49A32'],[1.5,'#EA542D'],[2,'#C91F32'],[3,'#A0298A'],[4,'#7E3BB5'],[6,'#B58AE0'],[8,'#EAD6FA']],RAINT=ramp(RAINT_ST.map(function(a){return [a[0],hx(a[1])]}));
 // Radar look (rate at one moment, inches per hour), colored by precipitation type like simulated-radar maps.
 var RR_ST=[[.004,'#A8E89A'],[.02,'#4CC85A'],[.05,'#1F9A3E'],[.1,'#F2D833'],[.2,'#F59A2B'],[.35,'#E5372B'],[.6,'#B3123D']],
  SN_ST=[[.004,'#CFE8FF'],[.02,'#86BDF2'],[.05,'#4682E3'],[.1,'#2A4FBF'],[.2,'#1D2A86']],
@@ -88,7 +88,7 @@ var LAYERS=[
   about:'Shown only where visibility drops below 7 miles. Bright white is dense fog (under ¼ mile).'},
  {k:'rp',cat:'Rain',name:'Rainfall',tab:'Rain',col:RAIN,alpha:function(v){return v<.01?0:215},unit:'in',hi:'Wettest',fixed:[.01,2],fcOnly:true,src:'ECMWF ensemble',
   about:'Forecast rain for each timeline period (3 hours for the first two days, then 6 hours): the median of the ensemble’s 50 runs (half came in wetter, half drier), on a 25 km grid. Where fewer than half the runs bring rain, the median is dry. Snow counts as melted water. Forecast only; there is no current rainfall layer.'},
- {k:'ra',cat:'Rain',name:'Total rainfall',tab:'Total',col:RAINT,alpha:function(v){return v<.01?0:215},unit:'in',hi:'Wettest',fixed:[.01,4],fcOnly:true,src:'ECMWF ensemble',
+ {k:'ra',cat:'Rain',name:'Total rainfall',tab:'Total',col:RAINT,alpha:function(v){return v<.01?0:215},unit:'in',hi:'Wettest',fixed:[.01,8],fcOnly:true,src:'ECMWF ensemble',
   about:'Forecast rain added up from now through the time on the timeline. Each of the ensemble’s 50 runs is totaled on its own, and the map shows the median total (half the runs came in wetter, half drier), on a 25 km grid. Tap a spot to also see a wetter case (1 run in 10 came in at least this wet). Snow counts as melted water. Forecast only.'},
  {k:'or',cat:'Rain',name:'Observed radar',tab:'Radar',obs:true,col:DBZ_R,colAt:function(v,lat,lon){var t=F.oty?val(F.oty,lat,lon):1;return t===2?DBZ_S(v):t===3?DBZ_M(v):DBZ_R(v)},alpha:function(v){return v<5?0:215},unit:'dBZ',fixed:[5,65],src:'NOAA MRMS radar mosaic',
   about:'Observed radar: what the NEXRAD Doppler radars are seeing, merged by NOAA (MRMS) and shown at the lowest scan level. Colored by NOAA’s precipitation flag: green to red for rain, blue for snow, pink for hail or mixed. Shown at “Now” only, with the scan time; hidden once the latest scan is more than 30 minutes old. Coverage is thinner behind mountains and far offshore.'},
@@ -363,8 +363,8 @@ function fmt(l,v){if(!isFinite(v))return '–';if(l.signed){var n=Math.round(v);
 function rampCss(l,lo,hi){var st=[],n=24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
 function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=l.k==='or'?'linear-gradient(90deg,'+DBZ_ST.map(function(a,i){return a[1]+' '+(i/(DBZ_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rr'?'linear-gradient(90deg,'+RR_ST.map(function(a,i){return a[1]+' '+(i/(RR_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rp'?'linear-gradient(90deg,'+RAIN_ST.map(function(a,i){return a[1]+' '+(i/(RAIN_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='ra'?'linear-gradient(90deg,'+RAINT_ST.map(function(a,i){return a[1]+' '+(i/(RAINT_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':rampCss(l,lo,hi);
  var div=l.k==='t850'?10:l.k==='z500'?18:l.k==='th'?30:l.k==='r700'?25:l.k==='w250'?26:l.k==='rp'?.25:l.k==='cc'||l.k==='rh'||l.k==='pp'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
- var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.k==='ra')return last?'4+ in':String(t).replace(/^0/,'');if(l.k==='rr'||l.k==='or')return t;if(l.ua)return Math.round(t)+(last?' '+l.unit:'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
- if(l.k==='rp')tk=[.01,.1,.5,1,2];if(l.k==='ra')tk=[.01,.1,.5,1,2,4];if(l.k==='rr')tk=['Light','Moderate','Heavy'];if(l.k==='or')tk=['5','25','45','65 dBZ'];
+ var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.k==='ra')return last?'8+ in':String(t).replace(/^0/,'');if(l.k==='rr'||l.k==='or')return t;if(l.ua)return Math.round(t)+(last?' '+l.unit:'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
+ if(l.k==='rp')tk=[.01,.1,.5,1,2];if(l.k==='ra')tk=[.01,.1,.5,1,2,4,8];if(l.k==='rr')tk=['Light','Moderate','Heavy'];if(l.k==='or')tk=['5','25','45','65 dBZ'];
  // Temperature: labels sit at their true place on the (fixed) scale.
  var tt=$('tm-ticks');tt.classList.toggle('abs',l.col===TEMP);
  if(l.col===TEMP)tt.innerHTML=[20,40,60,80,100,120].map(function(t){return '<span style="left:'+((t-lo)/(hi-lo)*100).toFixed(2)+'%">'+t+'°</span>'}).join('');
@@ -384,7 +384,7 @@ var SUB={t:'Air temperature',fl:'With wind & humidity',td:'Moisture in the air',
 function timeOk(l){if(l.k==='an')return !!D;if(l.obs)return !fcI&&!!NOW[l.k];return fcI?(!!F[l.k]||(l.ua&&!UA)):(!!NOW[l.k]||!!l.fcOnly)}
 function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l){if(!hasLayer(l))return;if(cats.indexOf(l.cat)<0)cats.push(l.cat)});
  box.innerHTML=cats.map(function(c){var items=LAYERS.filter(function(l){return l.cat===c&&hasLayer(l)}).map(function(l){var rg=range(l),ok=timeOk(l);
-   return '<button type="button" class="mx-item" data-k="'+l.k+'" aria-pressed="'+(l===cur)+'"'+(ok?'':' disabled')+'>'+ico(l.k)+'<b>'+esc(l.name)+'<small>'+esc(ok?SUB[l.k]||'':fcI?'Now only':l.obs?'No recent radar scan':'Not available now')+'</small></b><span class="mini" style="background:'+rampCss(l,rg[0],rg[1])+'"></span></button>'}).join(''),
+   return '<button type="button" class="mx-item" data-k="'+l.k+'" aria-pressed="'+(l===cur)+'"'+(ok?'':' disabled')+'>'+ico(l.k)+'<b>'+esc(l.name)+'<small>'+esc(ok?SUB[l.k]||'':fcI?'Now only':l.obs?'No recent radar scan':'Not available now')+'</small></b></button>'}).join(''),
    adv=LAYERS.some(function(l){return l.cat===c&&l.adv});
   if(adv)return '<details class="mx-cat mx-adv"'+(cur.adv?' open':'')+'><summary><h3>Advanced · '+esc(CATN[c]||c)+'</h3></summary><div class="mx-grid">'+items+'</div></details>';
   return '<div class="mx-cat"><h3>'+esc(CATN[c]||c)+'</h3><div class="mx-grid">'+items+'</div></div>'}).join('')
@@ -803,7 +803,7 @@ function secFor(s,lat,lon,lo,hi){var rg=['rg','Likely range',isFinite(lo)?Math.r
  if(l.cat==='Rain'){var pt=precipTiles(s,lat,lon),tt=totalTile(s,lat,lon);if(tt&&l.k==='ra')pt=[tt].concat(pt);return (l.k==='rr'?[rd||['rn','Forecast radar','None falling','at this moment · main run']]:[]).concat(pt.length?pt:[['rn','Precipitation','–','not available here']]).concat([rg])}
  return [rg,rainTile(s,lat,lon)||['vis','Visibility',dim('Current analysis only')]].concat([rd]).filter(Boolean)}
 function totalTile(s,lat,lon){if(!s.ra||!isFinite(pBil(s.ra,lat,lon)))return null;var a=Math.max(0,pBil(s.ra,lat,lon)),w=s.a90?Math.max(0,pBil(s.a90,lat,lon)):NaN;
- var amt=a<.005?'None':(a<.995?a.toFixed(2):a.toFixed(1))+' in';if(a>=.01)amt='<i class="mi-sw" style="background:rgb('+RAINT(Math.min(a,4)).join(',')+')"></i>'+amt;
+ var amt=a<.005?'None':(a<.995?a.toFixed(2):a.toFixed(1))+' in';if(a>=.01)amt='<i class="mi-sw" style="background:rgb('+RAINT(Math.min(a,8)).join(',')+')"></i>'+amt;
  return ['rn','Total rain',amt,'since '+raFrom()+(isFinite(w)&&w>=.05&&w>a+.02?' · up to '+(w<.995?w.toFixed(2):w.toFixed(1))+'"':'')]}
 function rainTile(s,lat,lon){if(!s.rp||!isFinite(pBil(s.rp,lat,lon)))return null;var a=Math.max(0,pBil(s.rp,lat,lon)),c=Math.round(Math.max(0,Math.min(100,pBil(s.pp,lat,lon)))),w=s.r90?Math.max(0,pBil(s.r90,lat,lon)):NaN,h=s.rh||3;
  var amt=a<.005?(c>=10?'Likely dry':'None'):(a<.995?a.toFixed(2):a.toFixed(1))+' in';if(a>=.01)amt='<i class="mi-sw" style="background:rgb('+RAIN(a).join(',')+')"></i>'+amt;
