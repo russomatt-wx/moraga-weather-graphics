@@ -177,7 +177,18 @@ function val(f,lat,lon){if(!f||!D)return NaN;var fy=((f.north!=null?f.north:D.no
  var a=g(x0,y0),b=g(x1,y0),c=g(x0,y1),d=g(x1,y1);
  if(!(isFinite(a)&&isFinite(b)&&isFinite(c)&&isFinite(d))){var s=0,n=0;[a,b,c,d].forEach(function(v){if(isFinite(v)){s+=v;n++}});return n?s/n:NaN}
  return a*(1-dx)*(1-dy)+b*dx*(1-dy)+c*(1-dx)*dy+d*dx*dy;}
-function buildFields(d){D=d;F=NOW={};rawT=field(d.t,d.nx,d.ny,d.step);F.t=rawT;if(d.fl)F.fl=field(d.fl,d.nx,d.ny,d.step);
+// The analysis leaves small water patches blank (shoreline coves, bay inlets), which rendered as see-through
+// squares. Fill enclosed gaps of up to maxN cells from their edges inward; open ocean and the domain edge stay blank.
+function fillHoles(a,nx,ny,M,maxN){var out=a.slice(),seen=new Uint8Array(nx*ny),st=[],comp=[];
+ for(var i0=0;i0<nx*ny;i0++){if(seen[i0]||a[i0]!==M)continue;comp.length=0;var edge=false;st.push(i0);seen[i0]=1;
+  while(st.length){var i=st.pop(),x=i%nx,y=(i/nx)|0;comp.push(i);if(x===0||y===0||x===nx-1||y===ny-1)edge=true;
+   [i-1,i+1,i-nx,i+nx].forEach(function(j,k){if((k===0&&x===0)||(k===1&&x===nx-1)||j<0||j>=nx*ny)return;if(!seen[j]&&a[j]===M){seen[j]=1;st.push(j)}})}
+  if(edge||comp.length>maxN)continue;
+  for(var pass=0,left=comp.slice();left.length&&pass<20;pass++){var nxt=[],put=[];left.forEach(function(i){var x=i%nx,s=0,n=0;
+    for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var xx=x+dx,j=i+dy*nx+dx;if((dx||dy)&&xx>=0&&xx<nx&&j>=0&&j<nx*ny&&out[j]!==M){s+=out[j];n++}}
+    if(n)put.push([i,Math.round(s/n)]);else nxt.push(i)});put.forEach(function(q){out[q[0]]=q[1]});left=nxt}}
+ return out}
+function buildFields(d){d.t=fillHoles(d.t,d.nx,d.ny,d.missing,400);if(d.fl)d.fl=fillHoles(d.fl,d.nx,d.ny,d.missing,400);D=d;F=NOW={};rawT=field(d.t,d.nx,d.ny,d.step);F.t=rawT;if(d.fl)F.fl=field(d.fl,d.nx,d.ny,d.step);
  var c=d.coarse;if(!c)return;['td','ws','wg','cc'].forEach(function(k){if(c[k])F[k]=field(c[k],c.nx,c.ny,c.step)});
  if(c.vis)F.vis=field(c.vis,c.nx,c.ny,c.step,c.vis_scale||10);if(c.wd)F.wd=field(c.wd,c.nx,c.ny,c.step,1,true);
  if(c.td){var rh=new Int16Array(c.nx*c.ny);for(var y=0;y<c.ny;y++)for(var x=0;x<c.nx;x++){var i=y*c.nx+x,td=c.td[i],t=val(rawT,d.north-y*c.step,d.west+x*c.step);rh[i]=td===d.missing||!isFinite(t)?d.missing:Math.round(rhOf(t,td))}
