@@ -86,9 +86,9 @@ var LAYERS=[
   about:'Observed radar: what the NEXRAD Doppler radars are seeing, merged by NOAA (MRMS) and shown at the lowest scan level. Colored by NOAA’s precipitation flag: green to red for rain, blue for snow, pink for hail or mixed. Shown at “Now” only, with the scan time; hidden once the latest scan is more than 30 minutes old. Coverage is thinner behind mountains and far offshore.'},
  {k:'rr',cat:'Rain',name:'Forecast radar',tab:'Fcst radar',col:RR_R,colAt:function(v,lat,lon){var t=rrType(lat,lon);return t===2?RR_S(v):t===3?RR_M(v):RR_R(v)},alpha:function(v){return v<.004?0:225},unit:'in/hr',fixed:[.004,.6],fcOnly:true,src:'ECMWF main run',
   about:'Forecast precipitation rate, drawn like radar: how hard rain or snow is falling at that moment in ECMWF’s main forecast run (one run, not the ensemble), using the model’s own precipitation type. Green to red for rain, blue for snow, pink for a mix or ice. It is a model forecast on a 25 km grid, not observed radar and not simulated reflectivity.'},
- {k:'t850',cat:'Atmospheric analysis',ua:true,adv:true,name:'850 hPa temperature',tab:'850 T',col:ramp([[-30,'#5B3FA8'],[-20,'#3F6FD8'],[-10,'#39A7DD'],[-5,'#7FD3E6'],[0,'#E6F1F2'],[5,'#9BD67A'],[10,'#E8D24A'],[15,'#F2963A'],[20,'#E3492F'],[30,'#A3123A']].map(function(a){return [a[0],hx(a[1])]})),alpha:185,iso:5,unit:'°C',fixed:[-30,30],fcOnly:true,src:'ECMWF main run',
+ {k:'t850',cat:'Atmospheric analysis',ua:true,iso:5,adv:true,name:'850 hPa temperature',tab:'850 T',col:ramp([[-30,'#5B3FA8'],[-20,'#3F6FD8'],[-10,'#39A7DD'],[-5,'#7FD3E6'],[0,'#E6F1F2'],[5,'#9BD67A'],[10,'#E8D24A'],[15,'#F2963A'],[20,'#E3492F'],[30,'#A3123A']].map(function(a){return [a[0],hx(a[1])]})),alpha:185,iso:5,unit:'°C',fixed:[-30,30],fcOnly:true,src:'ECMWF main run',
   about:'Air temperature at the 850 hPa pressure level, roughly 5,000 ft above sea level: an upper-air temperature, not the temperature at the ground. Forecasters use it for snow levels and heat. ECMWF main run, 25 km grid.'},
- {k:'z500',cat:'Atmospheric analysis',ua:true,adv:true,name:'500 hPa heights',tab:'500 hgt',col:ramp([[510,'#3B3FA0'],[528,'#3F7FD6'],[540,'#45B7C9'],[552,'#8CD07A'],[564,'#E8D24A'],[576,'#F2963A'],[588,'#D9452E'],[600,'#9E1C3A']].map(function(a){return [a[0],hx(a[1])]})),alpha:170,iso:6,unit:'dam',fixed:[510,600],fcOnly:true,src:'ECMWF main run',
+ {k:'z500',cat:'Atmospheric analysis',ua:true,iso:6,adv:true,name:'500 hPa heights',tab:'500 hgt',col:ramp([[510,'#3B3FA0'],[528,'#3F7FD6'],[540,'#45B7C9'],[552,'#8CD07A'],[564,'#E8D24A'],[576,'#F2963A'],[588,'#D9452E'],[600,'#9E1C3A']].map(function(a){return [a[0],hx(a[1])]})),alpha:170,iso:6,unit:'dam',fixed:[510,600],fcOnly:true,src:'ECMWF main run',
   about:'Height of the 500 hPa pressure surface (about 18,000 ft), in decameters. Low heights mark troughs and storms; high heights mark ridges and warm, settled weather. Contours every 6 dam. ECMWF main run.'},
  {k:'r700',cat:'Atmospheric analysis',ua:true,adv:true,name:'700 hPa humidity',tab:'700 RH',col:ramp([[0,'#8A6A4A'],[30,'#B9A67A'],[50,'#A8C98A'],[70,'#4FB36B'],[90,'#1F8A5A'],[100,'#11704C']].map(function(a){return [a[0],hx(a[1])]})),alpha:function(v){return v<30?90:v<60?150:200},unit:'%',fixed:[0,100],fcOnly:true,src:'ECMWF main run',
   about:'Relative humidity at the 700 hPa level (about 10,000 ft). Deep green shows the mid-level moisture that storms need; brown shows dry air aloft. ECMWF main run.'},
@@ -304,19 +304,21 @@ function smoothGrid(a,nx,ny,M){var g=new Float32Array(nx*ny),h=new Float32Array(
  for(var pass=0;pass<2;pass++){for(var y=0;y<ny;y++)for(var x=0;x<nx;x++){var q=y*nx+x;if(g[q]!==g[q]){h[q]=NaN;continue}var s0=0,n=0;
    for(var dy=-1;dy<=1;dy++){var yy=y+dy;if(yy<0||yy>=ny)continue;for(var dx=-1;dx<=1;dx++){var xx=x+dx;if(xx<0||xx>=nx)continue;var v=g[yy*nx+xx];if(v===v){s0+=v;n++}}}h[q]=s0/n}
   var t=g;g=h;h=t}return g}
-function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}var l=cur,f=F[l.k];if(!l.iso||!f||!isoOn)return;
- var A=smoothGrid(f.a,f.nx,f.ny,D.missing);
+function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}var l=cur,f=F[l.k];if(!l.iso||!f||(!isoOn&&!l.ua))return;
+ // Upper-air charts are their contours (500 hPa heights etc.), so they always draw, on the model grid as is;
+ // the on/off switch and the extra smoothing are for the surface layers.
+ var A=l.ua?f.a:smoothGrid(f.a,f.nx,f.ny,D.missing);
  var nx=f.nx,ny=f.ny,M=NaN,s=f.step,minor=[],major=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
  for(var y=0;y<ny-1;y++)for(var x=0;x<nx-1;x++){var a=A[y*nx+x],b=A[y*nx+x+1],c=A[(y+1)*nx+x+1],d=A[(y+1)*nx+x];
   if(a!==a||b!==b||c!==c||d!==d)continue;var mn=Math.min(a,b,c,d),mx=Math.max(a,b,c,d);if(mx-mn<1e-6)continue;
   for(var L0=Math.ceil((mn+.001)/step)*step;L0<=mx;L0+=step){var Lv=L0,pts=[];
    if((a<Lv)!==(b<Lv))pts.push(P(x+(Lv-a)/(b-a),y));if((b<Lv)!==(c<Lv))pts.push(P(x+1,y+(Lv-b)/(c-b)));
    if((d<Lv)!==(c<Lv))pts.push(P(x+(Lv-d)/(c-d),y+1));if((a<Lv)!==(d<Lv))pts.push(P(x,y+(Lv-a)/(d-a)));
-   var out=(L0%(step*2)===0)?major:minor;
+   var out=(l.ua||L0%(step*2)===0)?major:minor;
    if(pts.length===2)out.push(pts);else if(pts.length===4){var ctr=(a+b+c+d)/4;if((ctr<Lv)===(a<Lv)){out.push([pts[0],pts[1]]);out.push([pts[2],pts[3]])}else{out.push([pts[3],pts[0]]);out.push([pts[1],pts[2]])}}}}
  var ink=LIGHT?'#0b1724':'#fff';
  isoMinor=L.polyline(minor,{renderer:renderer,color:ink,opacity:LIGHT?.2:.18,weight:1,interactive:false,smoothFactor:0});
- isoLayer=L.layerGroup([L.polyline(major,{renderer:renderer,color:ink,opacity:LIGHT?.32:.3,weight:1.2,interactive:false,smoothFactor:0})]).addTo(map);isoZoom();}
+ isoLayer=L.layerGroup([L.polyline(major,{renderer:renderer,color:ink,opacity:l.ua?(LIGHT?.5:.55):(LIGHT?.32:.3),weight:l.ua?1.5:1.2,interactive:false,smoothFactor:0})]).addTo(map);isoZoom();}
 function isoZoom(){if(!isoLayer||!isoMinor)return;var want=map.getZoom()>=8.5;if(want&&!isoLayer.hasLayer(isoMinor))isoLayer.addLayer(isoMinor);else if(!want&&isoLayer.hasLayer(isoMinor))isoLayer.removeLayer(isoMinor);}
 map.on('zoomend',isoZoom);
 
@@ -376,8 +378,8 @@ function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;if(ope
  if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
 $('tm-layer-btn').onclick=function(){explorer()};$('mx-x').onclick=function(){explorer(false);$('tm-layer-btn').focus()};
 function setLayer(k){var L0=BY[k];if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').innerHTML='<span>Loading upper-air data…</span>';loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(k)});return}if(!L0||!hasLayer(L0)||(fcI&&!F[k])||(L0.obs&&!NOW[k]))k='t';cur=BY[k];
- // Rain is forecast only: choosing it at "Now" moves the timeline to the first forecast period.
- if(cur.fcOnly&&!fcI&&fcSteps.length>1){setStep(1);}try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
+// Rain and the upper-air charts are forecast only: choosing one at "Now" moves the timeline to the first forecast period.
+ if((cur.fcOnly||cur.ua)&&!fcI&&fcSteps.length>1){setStep(1);}try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
  var u=new URL(location.href);if(k==='t')u.searchParams.delete('layer');else u.searchParams.set('layer',k);history.replaceState(null,'',u);
  document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k))});
  if(!D)return;fadeNext=true;paint();isolines();legend();layout();arrows();extremes();}
@@ -418,11 +420,16 @@ var METRO=['San Francisco','Oakland','San Jose','Sacramento','Los Angeles','San 
 function tierOf(c){if(METRO.indexOf(c.name)>=0)return 1;if(c.tier)return c.tier;var r=rank(c.name);return r<28?1:r<99?2:3}
 var TIERZ={1:0,2:6.5,3:8};
 // Neighborhood names people recognize: "Moraga", not the street-level name; "Downtown" becomes the town.
-function locLabel(lc){var n=lc.short||lc.neighborhood;return !n||/downtown|civic center/i.test(n)||GENERIC.test(n.trim())?lc.area:n}
+// A town's main location (id = town, e.g. danville at Sycamore Valley) is labeled with the town's name.
+function townLoc(lc){return !!lc.area&&normName(lc.area)===lc.id}
+function locLabel(lc){if(townLoc(lc))return lc.area;var n=lc.short||lc.neighborhood;return !n||/downtown|civic center/i.test(n)||GENERIC.test(n.trim())?lc.area:n}
 // all=true: every place in the dataset, whatever the zoom (the comparison set for warmest / coldest).
-function modelSet(z,all){var out=[],seen=new Set(),cs=D.cities||[];
- cs.forEach(function(c){var t=tierOf(c);if(!all&&z<TIERZ[t])return;out.push({name:c.name,key:c.name,lat:c.lat,lon:c.lon,r:t*100+rank(c.name),c:c})});
- if(z>=9)locs.forEach(function(lc){if(cs.some(function(c){return Math.abs(c.lat-lc.lat)<.02&&Math.abs(c.lon-lc.lon)<.025}))return;out.push({name:locLabel(lc),key:locName(lc),lat:lc.lat,lon:lc.lon,r:400,loc:lc})});
+// Our own towns (the site's locations) are placed and named right after the metro centers from Bay Area zoom in,
+// ahead of the data file's neighborhoods and the station readings.
+function modelSet(z,all){var out=[],seen=new Set(),cs=D.cities||[],ours=z>=9||all;
+ var isOurs=function(c){return locs.some(function(lc){return Math.abs(c.lat-lc.lat)<.02&&Math.abs(c.lon-lc.lon)<.025})};
+ cs.forEach(function(c){var t=tierOf(c),own=ours&&t>1&&isOurs(c);if(!all&&!own&&z<TIERZ[t])return;out.push({name:c.name,key:c.name,lat:c.lat,lon:c.lon,r:own?150+rank(c.name)%50:t*100+rank(c.name),c:c})});
+ if(ours)locs.forEach(function(lc){if(cs.some(function(c){return Math.abs(c.lat-lc.lat)<.02&&Math.abs(c.lon-lc.lon)<.025}))return;out.push({name:locLabel(lc),key:locName(lc),lat:lc.lat,lon:lc.lon,r:townLoc(lc)?150:180,loc:lc})});
  out.sort(function(a,b){return a.r-b.r});return out.filter(function(m){var k=normName(m.name);if(seen.has(k))return false;seen.add(k);return true})}
 function mval(m){return m.c?cityVal(m.c):val(F[cur.k],m.lat,m.lon)}
 // Station observations: a separate, optional layer with its own symbol (a tagged square pinned to the station).
@@ -444,7 +451,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.bo
 // Land/water on the 5 km grid (from the analysis file), so filler values stay on land.
 function isLand(lat,lon){var c=D&&D.coarse;if(!c||typeof c.land!=='string')return true;var y=Math.round((D.north-lat)/c.step),x=Math.round((lon-D.west)/c.step);if(y<0||x<0||y>=c.ny||x>=c.nx)return false;return c.land.charAt(y*c.nx+x)==='1'}
 // Marker spacing on screen: roomier statewide, closer in at neighborhood scale.
-function spacing(z){return z<8?100:z<11?84:72}
+function spacing(z){return z<8?110:z<11?130:150}
 // One marker system: round value bubbles. Named places go first (major cities always carry their name; smaller
 // towns and neighborhoods get names as you zoom in), then station readings, then the remaining places, then a
 // fixed hexagonal grid fills the gaps with plain values. The grid is anchored to the map itself, so it doesn't
@@ -460,7 +467,7 @@ function layout(){if(!D)return;placeScale();placeFs();var z=map.getZoom(),b=map.
  var skip=function(v){return !isFinite(v)||noMk||(l.k==='vis'&&v>=7)||(l.k==='rp'&&v<.01)||(l.k==='pp'&&v<10)};
  var circ=function(p,cw){var h=cw/2,q=[p.x-h-1,p.y-h-1,p.x+h+1,p.y+h+1];q.c=1;return q};
  // Returns where the name went (r, l, b, t), '' when the bubble is placed without a name, or null if it doesn't fit.
- var place=function(lat,lon,v,name,gap){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),h=cw/2,C=circ(p,cw);if(hit(C,gap))return null;
+ var PV=[],place=function(lat,lon,v,name,gap){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),h=cw/2,C=circ(p,cw);if(hit(C,gap))return null;PV.push([p.x,p.y,v]);
   if(name){var nw=nameW(name,sz.f)-4,cand={r:[p.x+h,p.y-lh/2,p.x+h+nw,p.y+lh/2],l:[p.x-h-nw,p.y-lh/2,p.x-h,p.y+lh/2],b:[p.x-nw/2,p.y+h,p.x+nw/2,p.y+h+lh],t:[p.x-nw/2,p.y-h-lh,p.x+nw/2,p.y-h]};
    for(var k in cand)if(!hit(cand[k])){boxes.push(C,cand[k]);return k}}
   boxes.push(C);return ''};
@@ -470,14 +477,16 @@ function layout(){if(!D)return;placeScale();placeFs();var z=map.getZoom(),b=map.
  var set=modelSet(z),i=0,stop=z<10?set.length:set.filter(function(m){return m.r<400}).length;
  for(;i<stop;i++)model(set[i]);
  if(obsLayerOn()&&z>=7.5)obsStations().forEach(function(e){var st=e.s;if(!b.contains([st.lat,st.lon]))return;var v=l.live(e.o);if(!isFinite(v))return;
-  var C=circ(map.latLngToLayerPoint([st.lat,st.lon]),circleW(l,v));if(hit(C,4))return;boxes.push(C);stnMarker(e,v).addTo(bubbles)});
+  var sp=map.latLngToLayerPoint([st.lat,st.lon]),C=circ(sp,circleW(l,v));if(hit(C,4))return;boxes.push(C);PV.push([sp.x,sp.y,v]);stnMarker(e,v).addTo(bubbles)});
  for(;i<set.length;i++)model(set[i]);
- // Hexagonal fill: plain values (analysis or forecast estimates, not observations) wherever there's room.
- // Two passes over a map-anchored hexagonal lattice: the main grid at the target spacing, then a half-spaced grid
- // that only fills real holes (a point is taken only if nothing is within about 3/4 of the spacing).
- var f=F[l.k];if(f&&!noMk){var pb=map.getPixelBounds();[S,S/2].forEach(function(G){var hh=G*.866,j0=Math.floor(pb.min.y/hh),j1=Math.ceil(pb.max.y/hh);
+ // Gap fill: plain values (analysis or forecast estimates, not observations) on a sparse, map-anchored hexagonal
+ // lattice. A point is added only where it tells you something: for temperature-type layers it must differ by at
+ // least 2 degrees from every bubble already within 1.6x the spacing, so a uniform area isn't papered with
+ // near-identical numbers.
+ var DIFF={t:2,fl:2,td:2}[l.k]||0,says=function(x,y,v){if(!DIFF)return true;var R=S*1.25;for(var q=0;q<PV.length;q++){var e=PV[q],dx=e[0]-x,dy=e[1]-y;if(dx*dx+dy*dy<R*R&&Math.abs(e[2]-v)<DIFF)return false}return true};
+ var f=F[l.k];if(f&&!noMk){var pb=map.getPixelBounds();[S].forEach(function(G){var hh=G*.866,j0=Math.floor(pb.min.y/hh),j1=Math.ceil(pb.max.y/hh);
   for(var j=j0;j<=j1;j++){var off=(j&1)?G/2:0,x0=Math.floor((pb.min.x-off)/G),x1=Math.ceil((pb.max.x-off)/G);
-   for(var x=x0;x<=x1;x++){var ll=map.unproject(L.point(x*G+off,j*hh),z);if(!isLand(ll.lat,ll.lng))continue;var v=val(f,ll.lat,ll.lng);if(skip(v))continue;
+   for(var x=x0;x<=x1;x++){var ll=map.unproject(L.point(x*G+off,j*hh),z);if(!isLand(ll.lat,ll.lng))continue;var v=val(f,ll.lat,ll.lng);if(skip(v))continue;var lp=map.latLngToLayerPoint(ll);if(!says(lp.x,lp.y,Math.round(v)))continue;
     if(place(ll.lat,ll.lng,v,null,Math.max(4,S*.75-circleW(l,v)))===null)continue;
     (function(la,lo,v){bubble(la,lo,v,false,'grid:'+la.toFixed(3)+','+lo.toFixed(3),function(){inspectPoint(la,lo,placeName(la,lo))},null,'r',4).addTo(cityLayer)})(ll.lat,ll.lng,v)}}})}
  // The basemap's own town names are hidden while value bubbles are showing (ours carry the names), and come back
@@ -625,8 +634,14 @@ function attachRadar(){if(!NOW)return;if(RADF&&radarAge()<=30){NOW.or=RADF.or;NO
 // Upper air (map-eps/norcal_ua.json, ECMWF main run): loaded only when one of those layers is chosen.
 var UKEYS=['t850','z500','r700','w250'],UA=null,uaFail=false,UA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/norcal_ua.json','map-eps/norcal_ua.json'];
 function loadUA(){if(UA)return Promise.resolve(UA);var go=function(i){return fetch(UA_URLS[i]+'?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){return i+1<UA_URLS.length?go(i+1):null})};
- return go(0).then(function(u){if(!u||!u.steps||!E||u.init_utc!==E.init_utc){uaFail=true;return null}UA=u;var by={};u.steps.forEach(function(x){by[Date.parse(x.valid_utc)]=x});
-  fcSteps.forEach(function(st){var x=by[st.ms];if(!x)return;UKEYS.forEach(function(k){if(x[k])st[k]=eArr(x[k],k==='t850'||k==='z500'?10:1)})});fcCache={};return UA})}
+ // The upper-air file and the ensemble file must come from the same model run. When a new run lands while the page
+ // is open they can briefly disagree: reload the ensemble once to catch up instead of dropping the layer.
+ return go(0).then(function(u){if(!u||!u.steps||!E){uaFail=true;return null}
+  if(u.init_utc!==E.init_utc){if(Date.parse(u.init_utc)>Date.parse(E.init_utc)&&!loadUA.retried){loadUA.retried=true;return loadEps(true).then(function(){return E&&E.init_utc===u.init_utc?attachUA(u):(uaFail=true,null)})}
+   uaFail=true;setTimeout(function(){uaFail=false;loadUA.retried=false},5*60000);return null}
+  return attachUA(u)})}
+function attachUA(u){UA=u;var by={};u.steps.forEach(function(x){by[Date.parse(x.valid_utc)]=x});
+ fcSteps.forEach(function(st){var x=by[st.ms];if(!x)return;UKEYS.forEach(function(k){if(x[k])st[k]=eArr(x[k],k==='t850'||k==='z500'?10:1)})});fcCache={};return UA}
 // Learned calibration (scripts/eps_bias.py): how far the terrain-adjusted ensemble temperature has been from NOAA's
 // analysis, per 0.1 degree block and Pacific time of day (buckets centred 1, 7, 13, 19 h). Added to forecast steps.
 var BIAS=null,BIAS_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/eps_bias.json','map-eps/eps_bias.json'];
@@ -639,9 +654,11 @@ function biasGrid(ms){if(!BIAS)return null;var pt=new Intl.DateTimeFormat('en-US
 function biasDays(){var h=BIAS&&BIAS.history;if(!h||!h.length)return 'recent days';var d=Math.max(1,Math.round((Date.parse(h[h.length-1][0])-Date.parse(h[0][0]))/864e5));return d+(d===1?' day':' days')}
 function bBil(g,lat,lon){var B=BIAS,fy=Math.max(0,Math.min(B.ny-1,(B.north-lat)/B.step)),fx=Math.max(0,Math.min(B.nx-1,(lon-B.west)/B.step)),x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(x0+1,B.nx-1),y1=Math.min(y0+1,B.ny-1),dx=fx-x0,dy=fy-y0,n=B.nx;
  return g[y0*n+x0]*(1-dx)*(1-dy)+g[y0*n+x1]*dx*(1-dy)+g[y1*n+x0]*(1-dx)*dy+g[y1*n+x1]*dx*dy}
-function loadEps(){var go=function(i){return fetch(EPS_URLS[i]+'?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<EPS_URLS.length)return go(i+1);return null})};
+function loadEps(fresh){var go=function(i){return fetch(EPS_URLS[i]+'?t='+(fresh===true?Date.now():Math.floor(Date.now()/900000)),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<EPS_URLS.length)return go(i+1);return null})};
  return Promise.all([go(0),loadBias(),TER?Promise.resolve(TER):fetch('basemap/california_terrain.json?v=1').then(function(r){return r.ok?r.json():null}).catch(function(){return null})]).then(function(x){var e=x[0];TER=x[2];
-  if(TER&&TER.ens)TER.zsA=Float32Array.from(TER.ens.zs);if(!e||!e.steps||!e.steps.length||!D)return;E=e;prepareEps();});}
+  if(TER&&TER.ens)TER.zsA=Float32Array.from(TER.ens.zs);if(!e||!e.steps||!e.steps.length||!D)return;E=e;prepareEps();
+  // prepareEps rebuilds the timeline, so upper-air data has to be attached again (or refetched for a new run).
+  if(UA){if(UA.init_utc===E.init_utc)attachUA(UA);else{UA=null;uaFail=false;loadUA.retried=false;if(cur&&cur.ua)return loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(cur.k)})}}});}
 // Terrain: z on the map grid and zs, the same terrain averaged over each ensemble box (basemap/california_terrain.json).
 var TER=null,LAPSE=0.0117,LAPSE_D=0.006; // deg F per metre: 6.5 C/km for temperature, gentler for dew point
 function eArr(a,sc){var o=new Float32Array(a.length);for(var i=0;i<a.length;i++)o[i]=a[i]/sc;return o}
@@ -705,7 +722,8 @@ function timeline(){var box=$('tm-time');if(fcSteps.length<2){if(!box.hidden){bo
  $('tm-tsub').textContent=fcI?(hAh>=48?'+'+Math.round(hAh/24)+' days':'+'+hAh+' hr'):'Current conditions';$('tm-tsub').className='tm-tsub'+(fcI?' fc':'');
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
  document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog: current analysis only, no forecast':''});}
-function setStep(i){i=Math.max(0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
+// Forecast-only layers (rain, upper air) have nothing at "Now", so the timeline stops at the first forecast step.
+function setStep(i){i=Math.max((cur.ua||cur.fcOnly)&&fcSteps.length>1?1:0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
  timeline();status();paint();isoSoon();legend();layout();arrows();extremes();
  if(lastInspect&&!$('mi').hidden){var li=lastInspect;if(li.stn)inspectStn(li.stn);else inspectPoint(li.lat,li.lon,li.title)}}
 // One step per screen refresh at most: fast drags skip straight to where the finger is.
