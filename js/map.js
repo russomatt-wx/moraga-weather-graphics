@@ -312,20 +312,25 @@ function smoothGrid(a,nx,ny,M){var g=new Float32Array(nx*ny),h=new Float32Array(
    for(var dy=-1;dy<=1;dy++){var yy=y+dy;if(yy<0||yy>=ny)continue;for(var dx=-1;dx<=1;dx++){var xx=x+dx;if(xx<0||xx>=nx)continue;var v=g[yy*nx+xx];if(v===v){s0+=v;n++}}}h[q]=s0/n}
   var t=g;g=h;h=t}return g}
 function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}var l=cur,f=F[l.k];if(!l.iso||!f||(!isoOn&&!l.ua))return;
- // Upper-air charts are their contours (500 hPa heights etc.), so they always draw, on the model grid as is;
- // the on/off switch and the extra smoothing are for the surface layers.
- var A=l.ua?f.a:smoothGrid(f.a,f.nx,f.ny,D.missing);
- var nx=f.nx,ny=f.ny,M=NaN,s=f.step,minor=[],major=[],hot=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
+ // Upper-air charts are their contours (500 hPa heights etc.), so they always draw. The model's 25 km grid is
+ // resampled 4x finer and smoothed first, so lines come out as smooth curves without little closed blobs.
+ // The on/off switch is for the surface layers.
+ var nx=f.nx,ny=f.ny,s=f.step,A;
+ if(l.ua){var U=4,ux=(nx-1)*U+1,uy=(ny-1)*U+1,B=new Float32Array(ux*uy);for(var yy=0;yy<uy;yy++){var gy=yy/U,y0=Math.min(ny-2,Math.floor(gy)),dy=gy-y0;for(var xx=0;xx<ux;xx++){var gx=xx/U,x0=Math.min(nx-2,Math.floor(gx)),dx=gx-x0,
+   a00=f.a[y0*nx+x0],a01=f.a[y0*nx+x0+1],a10=f.a[(y0+1)*nx+x0],a11=f.a[(y0+1)*nx+x0+1];B[yy*ux+xx]=a00*(1-dx)*(1-dy)+a01*dx*(1-dy)+a10*(1-dx)*dy+a11*dx*dy}}
+  A=B;for(var sp=0,np_=l.k==='z500'||l.k==='th'?3:6;sp<np_;sp++)A=smoothGrid(A,ux,uy,NaN);nx=ux;ny=uy;s=s/U}
+ else A=smoothGrid(f.a,f.nx,f.ny,D.missing);
+ var M=NaN,minor=[],major=[],hot=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
  for(var y=0;y<ny-1;y++)for(var x=0;x<nx-1;x++){var a=A[y*nx+x],b=A[y*nx+x+1],c=A[(y+1)*nx+x+1],d=A[(y+1)*nx+x];
   if(a!==a||b!==b||c!==c||d!==d)continue;var mn=Math.min(a,b,c,d),mx=Math.max(a,b,c,d);if(mx-mn<1e-6)continue;
   for(var L0=Math.ceil((mn+.001)/step)*step;L0<=mx;L0+=step){var Lv=L0,pts=[];
    if((a<Lv)!==(b<Lv))pts.push(P(x+(Lv-a)/(b-a),y));if((b<Lv)!==(c<Lv))pts.push(P(x+1,y+(Lv-b)/(c-b)));
    if((d<Lv)!==(c<Lv))pts.push(P(x+(Lv-d)/(c-d),y+1));if((a<Lv)!==(d<Lv))pts.push(P(x,y+(Lv-a)/(d-a)));
-   var out=(l.k==='th'&&Math.abs(L0-540)<.01)?hot:(l.ua||L0%(step*2)===0)?major:minor;
+   var out=((l.k==='th'&&Math.abs(L0-540)<.01)||(l.k==='t850'&&Math.abs(L0)<.01))?hot:(l.ua||L0%(step*2)===0)?major:minor;
    if(pts.length===2)out.push(pts);else if(pts.length===4){var ctr=(a+b+c+d)/4;if((ctr<Lv)===(a<Lv)){out.push([pts[0],pts[1]]);out.push([pts[2],pts[3]])}else{out.push([pts[3],pts[0]]);out.push([pts[1],pts[2]])}}}}
  var ink=LIGHT?'#0b1724':'#fff';
  isoMinor=L.polyline(minor,{renderer:renderer,color:ink,opacity:LIGHT?.2:.18,weight:1,interactive:false,smoothFactor:0});
- isoLayer=L.layerGroup([L.polyline(hot,{renderer:renderer,color:ink,opacity:.95,weight:2.6,interactive:false,smoothFactor:0}),L.polyline(major,{renderer:renderer,color:ink,opacity:l.ua?(LIGHT?.5:.55):(LIGHT?.32:.3),weight:l.ua?1.5:1.2,interactive:false,smoothFactor:0})]).addTo(map);isoZoom();}
+ isoLayer=L.layerGroup([L.polyline(hot,{renderer:renderer,color:ink,opacity:.7,weight:1.7,interactive:false,smoothFactor:0}),L.polyline(major,{renderer:renderer,color:ink,opacity:l.ua?(LIGHT?.45:.42):(LIGHT?.32:.3),weight:1.1,interactive:false,smoothFactor:0})]).addTo(map);isoZoom();}
 function isoZoom(){if(!isoLayer||!isoMinor)return;var want=map.getZoom()>=8.5;if(want&&!isoLayer.hasLayer(isoMinor))isoLayer.addLayer(isoMinor);else if(!want&&isoLayer.hasLayer(isoMinor))isoLayer.removeLayer(isoMinor);}
 map.on('zoomend',isoZoom);
 
