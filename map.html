@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
-<link rel="stylesheet" href="css/map.css?v=16">
+<link rel="stylesheet" href="css/map.css?v=17">
 </head>
 <body>
 <div id="map" role="application" aria-label="Weather map of California. Tap anywhere for conditions there."></div>
@@ -26,6 +26,7 @@
  </div>
  <div class="tm-ext" id="tm-ext" aria-label="Extremes in view"></div>
 </div>
+<button class="tm-fs glass" id="tm-fs" type="button" aria-pressed="false" aria-label="Full-screen map: hide the controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Show controls</span></button>
 
 <div class="tm-dock glass" id="tm-dock">
  <button type="button" class="tm-dock-grab" id="tm-dock-grab" aria-label="Collapse timeline" aria-expanded="true"></button>
@@ -49,7 +50,7 @@
 
 <aside class="mi glass" id="mi" hidden role="dialog" aria-labelledby="mi-title">
  <div class="mi-top"><div class="mi-grab" aria-hidden="true"></div>
-  <div class="mi-head"><div class="mi-id"><h2 id="mi-title"></h2><button type="button" class="mi-srcline" id="mi-srcline"></button></div>
+  <div class="mi-head"><div class="mi-id"><h2 id="mi-title"></h2><div class="mi-geo" id="mi-geo"></div><button type="button" class="mi-srcline" id="mi-srcline"></button></div>
    <div class="mi-tblk"><div class="mi-temp" id="mi-temp"></div><div class="mi-tlbl" id="mi-tlbl"></div></div><button class="x-btn" type="button" id="mi-x" aria-label="Close details">×</button></div></div>
  <div class="mi-grid" id="mi-grid"></div>
  <div class="mi-sec" id="mi-sec"></div>
@@ -65,5 +66,5 @@
 <script src="js/vendor/leaflet-1.9.4.js"></script>
 <script src="js/vendor/protomaps-leaflet-5.1.0.js?v=navy4"></script>
 <script src="js/locations.js?v=5"></script>
-<script src="js/map.js?v=27"></script>
+<script src="js/map.js?v=29"></script>
 </body></html>
