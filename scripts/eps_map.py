@@ -63,9 +63,10 @@ def latest_run(now):
     raise SystemExit("No recent ECMWF ensemble run found")
 
 
-def url_for(run, step, ext):
+def url_for(run, step, ext, stream="enfo"):
     d = run.strftime("%Y%m%d")
-    return f"{BASE}/{d}/{run:%H}z/ifs/0p25/enfo/{d}{run:%H}0000-{step}h-enfo-ef.{ext}"
+    kind = "ef" if stream == "enfo" else "fc"
+    return f"{BASE}/{d}/{run:%H}z/ifs/0p25/{stream}/{d}{run:%H}0000-{step}h-{stream}-{kind}.{ext}"
 
 
 def box(msg_bytes):
@@ -85,16 +86,16 @@ def box(msg_bytes):
     return v[np.ix_(yi, xi)], lats[yi], lons[xi]
 
 
-def step_fields(run, step, params=None):
+def step_fields(run, step, params=None, stream="enfo"):
     params = params or PARAMS
-    idx = [json.loads(l) for l in get(url_for(run, step, "index")).decode().splitlines() if l.strip()]
+    idx = [json.loads(l) for l in get(url_for(run, step, "index", stream)).decode().splitlines() if l.strip()]
     # Past 90 hours ECMWF names the gust field by its window ("10fg3", later "10fg6"); it is the same quantity.
     for d in idx:
         if str(d.get("param", "")).startswith("10fg"):
             d["param"] = "10fg"
     want = [d for d in idx if d.get("param") in params and d.get("levtype") == "sfc"]
     want.sort(key=lambda d: (d["param"], int(d.get("number", 0))))   # same member order at every step
-    url = url_for(run, step, "grib2")
+    url = url_for(run, step, "grib2", stream)
     with ThreadPoolExecutor(16) as ex:
         blobs = list(ex.map(lambda d: get(url, f"bytes={d['_offset']}-{d['_offset'] + d['_length'] - 1}"), want))
     out, lat, lon = {}, None, None
@@ -150,6 +151,19 @@ def main():
             row["r90"] = np.round(np.percentile(per, 90, axis=0) * 100).astype(int).ravel().tolist()
             row["pp"] = np.round((per >= 0.01).mean(0) * 100).astype(int).ravel().tolist()   # chance of 0.01"+ (%)
             tp_prev, prev_h = tp, s
+        # Radar look: the main (single, higher-detail) run's precipitation rate at this moment and its type,
+        # the same fields simulated-radar maps of ECMWF use. Not every step is published for every run.
+        try:
+            o = step_fields(run, s, ["tprate", "ptype"], "oper")[0]
+            if "tprate" in o:
+                rate = np.maximum(0.0, o["tprate"][0]) * 3600 / 25.4                      # inches per hour
+                row["rr"] = np.round(rate * 1000).astype(int).ravel().tolist()         # thousandths of an inch per hour
+                if "ptype" in o:
+                    pt = np.round(o["ptype"][0]).astype(int)
+                    ty = np.where(pt == 1, 1, np.where(np.isin(pt, [5, 6]), 2, np.where(np.isin(pt, [3, 4, 7, 8, 12]), 3, 0)))
+                    row["ty"] = np.where(rate * 25.4 >= 0.1, np.where(ty == 0, 1, ty), 0).astype(int).ravel().tolist()   # 1 rain, 2 snow, 3 mix/ice
+        except Exception as e:
+            print(f"  +{s}h no main-run precipitation rate ({e.__class__.__name__})")
         out_steps.append(row)
         print(f"  +{s}h {row['members']} members {time.time() - t0:.0f}s  mean T {np.mean(row['t']) / 10:.1f}F"
               + (f"  max rain {max(row['rp']) / 100:.2f}in" if "rp" in row else ""))
