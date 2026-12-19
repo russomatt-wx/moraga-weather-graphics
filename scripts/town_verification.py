@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Per-town forecast verification for Lafayette, Sycamore Valley (Danville) and Greenbrook.
+"""Per-town forecast verification.
+
+Note: the published forecasts apply only the NOAA URMA (or public-station) corrections. The Weather
+Underground track below is third-party data kept for comparison and display; it never corrects a forecast.
+
+Original description: per-town forecast verification for Lafayette, Sycamore Valley (Danville) and Greenbrook.
 
 Moraga is verified against KCAMORAG71 elsewhere. Each other town is verified against its own
 hand-picked Weather Underground station, never against Moraga:

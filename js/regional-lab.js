@@ -203,7 +203,7 @@
   }
 
   function loadAccuracy(id) {
-    var tries = id === 'moraga' ? ['verification/moraga_model_daily_verification_noaa.json', 'model_daily_verification_latest.json'] : ['verification/' + id + '_model_daily_verification_noaa.json', 'verification/' + id + '_model_daily_verification.json'];
+    var tries = id === 'moraga' ? ['verification/moraga_model_daily_verification_noaa.json', 'model_daily_verification_latest.json'] : ['verification/' + id + '_model_daily_verification_noaa.json', 'verification/' + id + '_model_daily_verification_public.json'];
     (function next(k) {
       if (k >= tries.length) { var a = document.getElementById('rl-acc'); if (a) a.innerHTML = '<p class="rl-empty">Accuracy builds as verified days accumulate.</p>'; return; }
       getJSON(tries[k]).then(function (v) { if (id !== state.id) return; if (!v.calibration) throw 0; var a = document.getElementById('rl-acc'); if (a) a.innerHTML = accuracy(v); }).catch(function () { next(k + 1); });

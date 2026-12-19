@@ -195,17 +195,16 @@
   card.style.setProperty('--public-current-temperature',String(temperature));
  }
  /* Same model blend for every path (live Open-Meteo or published-feed fallback). */
- // Per-town verification (verification/{town}_model_daily_verification.json): each town is scored
- // against its own Weather Underground station, never against Moraga.
+ // Per-town corrections come from NOAA's URMA analysis, then nearby public (NWS) stations. Third-party
+ // Weather Underground stations are display-only: they are scored for comparison but never correct a forecast.
  const TOWN_KEY=Object.fromEntries(DWL_LOCATIONS.filter(l=>l.id!=='moraga').map(l=>[l.key,l.id]));
  const townSkillCache={};
- const STATION_TOWN=new Set(DWL_LOCATIONS.filter(l=>l.station&&l.id!=='moraga').map(l=>l.id));
  async function loadTownSkill(chosen){
   const k=TOWN_KEY[chosen];if(!k)return null;
   const c=townSkillCache[k];if(c&&Date.now()-c.at<30*60000)return c.data;
-  // Towns with a private station learn from it; every other location learns from NOAA's URMA analysis
-  // (then nearby public stations), so each neighbourhood gets its own corrections.
-  const tries=STATION_TOWN.has(k)?['','_noaa']:['_noaa','_public'];const t=Math.floor(Date.now()/600000);
+  // Every location learns from NOAA's URMA analysis (then nearby public stations), so each neighbourhood
+  // gets its own corrections from licence-free data. (Moraga uses our own station, handled separately.)
+  const tries=['_noaa','_public'];const t=Math.floor(Date.now()/600000);
   for(const suf of tries){try{const r=await fetch('verification/'+k+'_model_daily_verification'+suf+'.json?t='+t);if(!r.ok)continue;
    const j=await r.json();if(!j?.model_scores||!Object.keys(j.model_scores).length)continue;townSkillCache[k]={at:Date.now(),data:j};return j;}catch(e){}}
   return c?.data||null;
@@ -3347,5 +3346,5 @@ status.textContent='RRFS · Updated '+new Intl.DateTimeFormat('en-US',{timeZone:
  pop.addEventListener('click',e=>{const b=e.target.closest('[data-theme-choice]');if(b){apply(b.dataset.themeChoice);close();}});
  document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target))close();});mark();})();
 </script>
-<script src="js/regional-lab.js?v=17" defer></script><script src="js/lab-tabs.js?v=1" defer></script>
+<script src="js/regional-lab.js?v=18" defer></script><script src="js/lab-tabs.js?v=1" defer></script>
 </body></html>
