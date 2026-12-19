@@ -147,19 +147,12 @@ def analysis_fields():
 
 
 def feels_like(t, td, wind):
-    """NWS apparent temperature: wind chill when cold and breezy, heat index when hot, else the air temperature."""
-    fl = t.copy()
-    wc = (t <= 50) & (wind > 3)
-    v = np.power(np.maximum(wind, 0), 0.16)
-    fl[wc] = (35.74 + 0.6215 * t + (-35.75 + 0.4275 * t) * v)[wc]
-    hot = t >= 80
-    if hot.any():
-        tc, tdc = (t - 32) * 5 / 9, (td - 32) * 5 / 9
-        rh = np.clip(100 * np.exp(17.625 * tdc / (243.04 + tdc)) / np.exp(17.625 * tc / (243.04 + tc)), 0, 100)
-        hi = (-42.379 + 2.04901523 * t + 10.14333127 * rh - .22475541 * t * rh - .00683783 * t * t
-              - .05481717 * rh * rh + .00122874 * t * t * rh + .00085282 * t * rh * rh - .00000199 * t * t * rh * rh)
-        fl[hot] = np.maximum(t, hi)[hot]
-    return fl
+    """Apparent temperature (Steadman / Australian BoM, as Open-Meteo uses): air temperature adjusted for
+    humidity and wind at every temperature. t and td in °F, wind in mph at 10 m."""
+    tc, tdc = (t - 32) * 5 / 9, (td - 32) * 5 / 9
+    e = 6.105 * np.exp(17.27 * tdc / (237.7 + tdc))
+    at = tc + 0.33 * e - 0.70 * np.maximum(wind, 0) / MS_TO_MPH - 4.0
+    return np.where(np.isfinite(at), at * 9 / 5 + 32, t)
 
 
 def regrid(tree, src, LA, LO, c, idw=True):

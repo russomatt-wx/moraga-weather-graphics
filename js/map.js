@@ -28,8 +28,7 @@ function lum(c){return (.299*c[0]+.587*c[1]+.114*c[2])/255}
 var DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 function compass(d){return isFinite(d)?DIRS[Math.round(((d%360)+360)%360/22.5)%16]:''}
 function rhOf(t,td){if(!isFinite(t)||!isFinite(td))return NaN;var tc=(t-32)*5/9,dc=(td-32)*5/9;return Math.max(0,Math.min(100,100*Math.exp(17.625*dc/(243.04+dc))/Math.exp(17.625*tc/(243.04+tc))));}
-function feels(t,td,w){if(!isFinite(t))return NaN;if(t<=50&&w>3)return 35.74+.6215*t+(-35.75+.4275*t)*Math.pow(w,.16);
- if(t>=80&&isFinite(td)){var rh=rhOf(t,td),hi=-42.379+2.04901523*t+10.14333127*rh-.22475541*t*rh-.00683783*t*t-.05481717*rh*rh+.00122874*t*t*rh+.00085282*t*rh*rh-.00000199*t*t*rh*rh;return Math.max(t,hi)}return t;}
+function feels(t,td,w){if(!isFinite(t))return NaN;if(!isFinite(td))return t;var c=(t-32)*5/9,d=(td-32)*5/9,e=6.105*Math.exp(17.27*d/(237.7+d)),at=c+.33*e-.7*Math.max(0,w||0)/2.23694-4;return at*9/5+32;}
 
 var ICON={rp:'<path d="M8 4s-3.5 4-3.5 6.5a3.5 3.5 0 0 0 7 0C11.5 8 8 4 8 4z"/><path d="M16.5 10s-3 3.4-3 5.6a3 3 0 0 0 6 0c0-2.2-3-5.6-3-5.6z"/>',pp:'<path d="M7 16a4 4 0 0 1 .4-8A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>',
  t:'<path d="M14 14.5V5a2 2 0 1 0-4 0v9.5a4 4 0 1 0 4 0z"/>',
@@ -47,7 +46,7 @@ var LAYERS=[
  {k:'t',cat:'Temperature',name:'Temperature',tab:'Temp',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
   live:function(o){return o.temperature_f},about:'Air temperature 2 m above ground. Colors are NOAA’s analysis, nudged toward nearby public and our own stations at similar elevation. Circles are estimates for places; tagged squares are station observations. Lines every 10°, every 5° when zoomed in.'},
  {k:'fl',cat:'Temperature',name:'Feels like',tab:'Feels',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
-  live:function(o){return feels(o.temperature_f,o.dew_point_f,o.wind_mph||0)},about:'Wind chill when it’s 50° or colder and breezy, heat index when it’s 80° or warmer; otherwise the air temperature.'},
+  live:function(o){return feels(o.temperature_f,o.dew_point_f,o.wind_mph||0)},about:'Apparent temperature: the air temperature adjusted for wind and humidity at every temperature, so a breezy day feels cooler and a humid one warmer.'},
  {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',src:RTMA_C,
   live:function(o){return o.dew_point_f},about:'How much moisture is in the air. Above 60° feels muggy; a dew point close to the temperature means dew, frost or fog.'},
  {k:'rh',cat:'Temperature',name:'Humidity',tab:'Humidity',col:RH,alpha:185,unit:'%',hi:'Most humid',lo:'Driest',fixed:[0,100],src:RTMA_C+', from temperature and dew point',
