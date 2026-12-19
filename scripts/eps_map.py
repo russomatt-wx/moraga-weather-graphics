@@ -145,7 +145,8 @@ def main():
             tp = f["tp"]
             per = np.maximum(0.0, tp - (tp_prev if tp_prev is not None and tp_prev.shape == tp.shape else 0.0)) * 39.37
             row["rh"] = int(s - prev_h)                                                  # hours in the period
-            row["rp"] = np.round(per.mean(0) * 100).astype(int).ravel().tolist()        # mean, hundredths of an inch
+            row["rp"] = np.round(np.median(per, axis=0) * 100).astype(int).ravel().tolist()  # median, hundredths of an inch
+            row["ra"] = np.round(per.mean(0) * 100).astype(int).ravel().tolist()        # mean, hundredths of an inch
             row["r90"] = np.round(np.percentile(per, 90, axis=0) * 100).astype(int).ravel().tolist()
             row["pp"] = np.round((per >= 0.01).mean(0) * 100).astype(int).ravel().tolist()   # chance of 0.01"+ (%)
             tp_prev, prev_h = tp, s

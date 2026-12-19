@@ -60,7 +60,7 @@ var LAYERS=[
  {k:'vis',cat:'Sky & visibility',name:'Fog & visibility',tab:'Fog',col:FOG,alpha:function(v){return v>=7?0:Math.round(Math.pow((7-v)/7,.75)*235)},unit:'mi',lo:'Lowest visibility',fixed:[0,7],dark:true,src:RTMA_C,
   about:'Shown only where visibility drops below 7 miles. Bright white is dense fog (under ¼ mile).'},
  {k:'rp',cat:'Rain',name:'Rainfall',tab:'Rain',col:RAIN,alpha:function(v){return v<.01?0:215},unit:'in',hi:'Wettest',fixed:[.01,2],fcOnly:true,src:'ECMWF ensemble',
-  about:'Forecast rain for each timeline period (3 hours for the first two days, then 6 hours): the average of the ensemble’s 50 runs, on a 25 km grid. Snow counts as melted water. Forecast only; there is no current rainfall layer.'},
+  about:'Forecast rain for each timeline period (3 hours for the first two days, then 6 hours): the median of the ensemble’s 50 runs (half came in wetter, half drier), on a 25 km grid. Where fewer than half the runs bring rain, the median is dry. Snow counts as melted water. Forecast only; there is no current rainfall layer.'},
  {k:'pp',cat:'Rain',name:'Chance of rain',tab:'Rain %',col:CHANCE,alpha:function(v){return v<10?0:Math.round(Math.min(1,.35+v/150)*215)},unit:'%',hi:'Most likely rain',fixed:[0,100],fcOnly:true,src:'ECMWF ensemble',
   about:'Chance of at least 0.01 inch of rain in each timeline period: the share of the ensemble’s 50 runs that produce it. Forecast only.'}];
 var BY={};LAYERS.forEach(function(l){BY[l.k]=l});
@@ -521,7 +521,7 @@ $('tm-play').onclick=function(){if(playT){stopPlay();return}if(fcI>=fcSteps.leng
 // Rain for the period ending at this step: ensemble average, the chance of at least 0.01", and the wetter end
 // (1 run in 10 gives more than this).
 function rainTile(s,lat,lon){if(!s.rp)return null;var a=Math.max(0,eBil(s.rp,lat,lon)),c=Math.round(Math.max(0,Math.min(100,eBil(s.pp,lat,lon)))),w=s.r90?Math.max(0,eBil(s.r90,lat,lon)):NaN,h=s.rh||3;
- var amt=a<.005?(c>=10?'Trace':'None'):(a<.995?a.toFixed(2):a.toFixed(1))+' in';if(a>=.01)amt='<i class="mi-sw" style="background:rgb('+RAIN(a).join(',')+')"></i>'+amt;
+ var amt=a<.005?(c>=10?'Likely dry':'None'):(a<.995?a.toFixed(2):a.toFixed(1))+' in';if(a>=.01)amt='<i class="mi-sw" style="background:rgb('+RAIN(a).join(',')+')"></i>'+amt;
  return ['rn','Rain · '+h+' h',amt,c+'% chance'+(isFinite(w)&&w>=.05&&w>a+.02?' · up to '+w.toFixed(2)+'"':'')]}
 function inspectForecast(lat,lon,title){var g=gridAt(lat,lon),s=fcSteps[fcI];if(!isFinite(g.t)){closeInspector();return}
  if(dropPin)map.removeLayer(dropPin);dropPin=title?null:L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="tm-pin drop"></div>',iconSize:[16,16]}),interactive:false}).addTo(map);selKey=title||null;layout();
