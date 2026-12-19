@@ -50,7 +50,7 @@ function compass(d){return isFinite(d)?DIRS[Math.round(((d%360)+360)%360/22.5)%1
 function rhOf(t,td){if(!isFinite(t)||!isFinite(td))return NaN;var tc=(t-32)*5/9,dc=(td-32)*5/9;return Math.max(0,Math.min(100,100*Math.exp(17.625*dc/(243.04+dc))/Math.exp(17.625*tc/(243.04+tc))));}
 function feels(t,td,w){if(!isFinite(t))return NaN;if(!isFinite(td))return t;var c=(t-32)*5/9,d=(td-32)*5/9,e=6.105*Math.exp(17.27*d/(237.7+d)),at=c+.33*e-.7*Math.max(0,w||0)/2.23694-4;return at*9/5+32;}
 
-var ICON={d24:'<path d="M12 3v4M12 17v4"/><path d="M5 12a7 7 0 0 1 12-5l2-2v5h-5l2-2a5 5 0 0 0-9 4"/><path d="M19 12a7 7 0 0 1-12 5l-2 2v-5h5l-2 2a5 5 0 0 0 9-4"/>',or:'<path d="M12 12l6-6"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+var ICON={an:'<path d="M4 12h16" stroke-dasharray="2 2"/><path d="M4 17c3-9 5-9 8-5s5 4 8-6"/>',d24:'<path d="M12 3v4M12 17v4"/><path d="M5 12a7 7 0 0 1 12-5l2-2v5h-5l2-2a5 5 0 0 0-9 4"/><path d="M19 12a7 7 0 0 1-12 5l-2 2v-5h5l-2 2a5 5 0 0 0 9-4"/>',or:'<path d="M12 12l6-6"/><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
  t850:'<path d="M10 13.8V5a2 2 0 0 1 4 0v8.8a4 4 0 1 1-4 0z"/><path d="M17 4h4M17 8h3"/>',z500:'<path d="M3 15c3-5 6-5 9-1s6 4 9-1"/><path d="M3 10c3-5 6-5 9-1s6 4 9-1"/>',th:'<path d="M4 5h16M4 19h16"/><path d="M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/>',
  r700:'<path d="M12 3.5s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z"/><path d="M9 15h6"/>',w250:'<path d="M3 9h12a3 3 0 1 0-3-3M3 14h16a3 3 0 1 1-3 3"/>',rr:'<path d="M12 12l7-7"/><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',rp:'<path d="M8 4s-3.5 4-3.5 6.5a3.5 3.5 0 0 0 7 0C11.5 8 8 4 8 4z"/><path d="M16.5 10s-3 3.4-3 5.6a3 3 0 0 0 6 0c0-2.2-3-5.6-3-5.6z"/>',pp:'<path d="M7 16a4 4 0 0 1 .4-8A6 6 0 0 1 19 9.5a3.5 3.5 0 0 1-.5 6.5"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2"/>',
  t:'<path d="M14 14.5V5a2 2 0 1 0-4 0v9.5a4 4 0 1 0 4 0z"/>',
@@ -71,6 +71,8 @@ var LAYERS=[
   live:function(o){return feels(o.temperature_f,o.dew_point_f,o.wind_mph||0)},about:'Apparent temperature: the air temperature adjusted for wind and humidity at every temperature, so a breezy day feels cooler and a humid one warmer.'},
  {k:'d24',cat:'Temperature',name:'24-hour change',tab:'24h change',col:DIVT,alpha:function(v){return Math.round(Math.min(225,90+Math.abs(v)*12))},iso:5,signed:true,unit:'°F',fixed:[-20,20],hi:'Biggest warm-up',lo:'Biggest cool-down',src:'NOAA RTMA 2.5 km analysis vs. 24 hours earlier',
   about:'How much warmer or colder it is than at the same time yesterday. Now: NOAA analysis compared with the analysis 24 hours earlier. Forecast steps: our forecast for that time compared with 24 hours before it.'},
+ {k:'an',cat:'Temperature',name:'Temperature anomaly',tab:'Anomaly',col:DIVT,alpha:function(v){return Math.round(Math.min(225,90+Math.abs(v)*12))},iso:5,signed:true,unit:'°F',fixed:[-20,20],hi:'Most above normal',lo:'Most below normal',src:'Vs. NOAA 1991–2020 normals for this hour and date',
+  about:'How far the temperature is above or below normal for this place, date and hour. Normals: NOAA\u2019s 1991–2020 U.S. Climate Normals (about 550 stations in and around California), spread across the map with elevation taken into account. Works for now and for every forecast hour.'},
  {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:TEMP,alpha:235,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',src:RTMA_C,
   live:function(o){return o.dew_point_f},about:'How much moisture is in the air. Above 60° feels muggy; a dew point close to the temperature means dew, frost or fog.'},
  {k:'rh',cat:'Temperature',name:'Humidity',tab:'Humidity',col:RH,alpha:185,unit:'%',hi:'Most humid',lo:'Driest',fixed:[0,100],src:RTMA_C+', from temperature and dew point',
@@ -239,7 +241,7 @@ function applyCorrections(){if(!D)return;var nx=D.nx,ny=D.ny,step=D.step,M=D.mis
    if(Z&&zr!=null){var dz=Z[q]-zr;w*=Math.exp(-dz*dz/(2*120*120))}if(w<.01)continue;num[q]+=w*r;den[q]+=w;}});
  corrN=n;corrV++;var t=new Int16Array(nx*ny),fl=D.fl?new Int16Array(nx*ny):null;
  for(var i=0;i<nx*ny;i++){var c=den[i]>0?num[i]/(den[i]+.12):0,v=D.t[i];t[i]=v===M?M:Math.round(v+c);if(fl){var u=D.fl[i];fl[i]=u===M?M:Math.round(u+c)}}
- NOW.t=field(t,nx,ny,step);if(fl)NOW.fl=field(fl,nx,ny,step);fcCache={};if(fcI)F=stepFields(fcI);}
+ NOW.t=field(t,nx,ny,step);delete NOW.an;if(fl)NOW.fl=field(fl,nx,ny,step);fcCache={};if(fcI)F=stepFields(fcI);}
 
 // ---------- Painting ----------
 var overlay=null,isoLayer=null,isoMinor=null,cache={},renderer=L.canvas({pane:'iso',padding:.3});
@@ -268,9 +270,9 @@ function fieldRows(l,f,B,z,p,r0,r1){var W=z.W,H=z.H,yN=z.yN,yS=z.yS;
    if(B.own)a=Math.round(a*Math.min(1,(lat-B.s)/.5,(B.n-lat)/.5,(lon-B.w)/.5,(B.e-lon)/.5));
    var col=l.colAt?l.colAt(v,lat,lon):l.col(v),k=(r*W+c)*4;p[k]=col[0];p[k+1]=col[1];p[k+2]=col[2];p[k+3]=a;}}}
 function fullW(B){return B.own?1900:1700}
-function fieldKey(l,i){return D.valid_utc+':'+i+':'+l.k+(l.k==='or'&&RAD?':'+RAD.valid_utc:'')+(l.k==='t'||l.k==='fl'||i?':'+corrV:'')}
+function fieldKey(l,i){return D.valid_utc+':'+i+':'+l.k+(l.k==='or'&&RAD?':'+RAD.valid_utc:'')+(l.k==='t'||l.k==='fl'||l.k==='an'||i?':'+corrV:'')+(l.k==='an'?':'+(NORM?1:0):'')}
 function lowIm(l,f,B,key){var im=cache[key];if(!im){var z=fieldSize(B,Math.round(fullW(B)/2.6));im=new ImageData(z.W,z.H);fieldRows(l,f,B,z,im.data,0,z.H);cache[key]=im;LRU.push(key);while(LRU.length>32)delete cache[LRU.shift()]}return im}
-function paint(){var l=cur,f=F[l.k];if(!f){if(fieldLayer)fieldLayer.setOpacity(0);return}
+function paint(){if(cur.k==='an')ensureAn();var l=cur,f=F[l.k];if(!f){if(fieldLayer)fieldLayer.setOpacity(0);return}
  var key=fieldKey(l,fcI),B=fieldBox(f);prefetch();
  if(fadeNext){fadeNext=false;ghost()}
  if(key===shownKey&&fieldLayer){fieldLayer.setOpacity(1);if(!shownHi)hiRes(key,l,f,B);return}
@@ -362,14 +364,15 @@ function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.bac
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
  $('tm-src').innerHTML=l.k==='d24'&&!F.d24?'<span><b>No 24-hour change for this time</b> · the current forecast run starts later than 24 hours before it</span>':!fcI&&l.k==='or'&&RAD?'<span><b>Observed · NOAA MRMS radar mosaic</b> · scan '+new Date(RAD.valid_utc).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>hail/mix</span>':!fcI&&l.fcOnly?'<span>Rain is forecast only: move the timeline ahead to see each period</span>':fcI?'<span>'+(F[l.k]?'<b>'+runLbl()+(l.k==='rr'||l.ua?' · main run':' · 50-member ensemble')+'</b> · ':'')+(l.k==='rr'&&F.rr?'Rain or snow falling at '+fcWhen(fcSteps[fcI])+' · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>mix</span>'+'<span hidden>':'')+(l.fcOnly&&F[l.k]&&(l.k==='rp'||l.k==='pp')?'Precipitation in the '+(fcSteps[fcI].rh||3)+' hours ending '+fcWhen(fcSteps[fcI])+(l.k==='rp'?' · uncolored = dry (under .01 in)':'')+' · ':'')+(F[l.k]?'initialized '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+(pubTxt()?' · updated '+pubTxt():'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<button type="button" class="key stn-tg" id="tm-stn" aria-pressed="'+stnOn+'" title="Show or hide station observations"><i></i>Stations</button>':'');
+ if(fcI&&(l.k==='an'||l.k==='d24')&&F[l.k]){var sp=$('tm-src').querySelector('span');if(sp)sp.insertAdjacentHTML('beforeend',l.k==='an'?' · vs. NOAA 1991–2020 normals':' · vs. 24 hours earlier')}
  var tg=$('tm-stn');if(tg)tg.onclick=function(){stnOn=!stnOn;try{localStorage.setItem('dwl-map-stn',stnOn?'1':'0')}catch(_){}tg.setAttribute('aria-pressed',String(stnOn));layout()};
  $('tm-name').innerHTML=esc(l.name)+' <small>California</small>';$('tm-layer-ico').innerHTML=ico(l.k);$('tm-layer-name').textContent=l.tab;
  $('mx-about').textContent=l.about;status();}
-function hasLayer(l){if(l.obs)return !!D;if(l.ua)return !!E&&!uaFail&&fcSteps.length>1&&(!UA||!!fcSteps[1][l.k]);return !!NOW[l.k]||(l.fcOnly&&!!E&&fcSteps.length>1&&!!fcSteps[1][l.k])}
+function hasLayer(l){if(l.k==='an')return !!D;if(l.obs)return !!D;if(l.ua)return !!E&&!uaFail&&fcSteps.length>1&&(!UA||!!fcSteps[1][l.k]);return !!NOW[l.k]||(l.fcOnly&&!!E&&fcSteps.length>1&&!!fcSteps[1][l.k])}
 var CATN={'Temperature':'Thermodynamics','Wind':'Wind','Sky & visibility':'Sky & visibility','Rain':'Precipitation','Upper level analysis':'Upper level analysis'};
 var SUB={t:'Air temperature',fl:'With wind & humidity',td:'Moisture in the air',rh:'Relative humidity',ws:'Sustained, 10 m',wg:'Peak gusts',cc:'Total cloud cover',vis:'How far you can see',
- d24:'Vs. same time yesterday',rp:'Total per period',rr:'Model rate · not observed',pp:'At least .01 in',or:'Doppler mosaic · now',t850:'~5,000 ft',z500:'~18,000 ft',th:'Air-mass warmth · 540 line',r700:'~10,000 ft',w250:'Jet stream'};
-function timeOk(l){if(l.obs)return !fcI&&!!NOW[l.k];return fcI?(!!F[l.k]||(l.ua&&!UA)):(!!NOW[l.k]||!!l.fcOnly)}
+ an:'Vs. 1991–2020 normal',d24:'Vs. same time yesterday',rp:'Total per period',rr:'Model rate · not observed',pp:'At least .01 in',or:'Doppler mosaic · now',t850:'~5,000 ft',z500:'~18,000 ft',th:'Air-mass warmth · 540 line',r700:'~10,000 ft',w250:'Jet stream'};
+function timeOk(l){if(l.k==='an')return !!D;if(l.obs)return !fcI&&!!NOW[l.k];return fcI?(!!F[l.k]||(l.ua&&!UA)):(!!NOW[l.k]||!!l.fcOnly)}
 function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l){if(!hasLayer(l))return;if(cats.indexOf(l.cat)<0)cats.push(l.cat)});
  box.innerHTML=cats.map(function(c){var items=LAYERS.filter(function(l){return l.cat===c&&hasLayer(l)}).map(function(l){var rg=range(l),ok=timeOk(l);
    return '<button type="button" class="mx-item" data-k="'+l.k+'" aria-pressed="'+(l===cur)+'"'+(ok?'':' disabled')+'>'+ico(l.k)+'<b>'+esc(l.name)+'<small>'+esc(ok?SUB[l.k]||'':fcI?'Now only':l.obs?'No recent radar scan':'Not available now')+'</small></b><span class="mini" style="background:'+rampCss(l,rg[0],rg[1])+'"></span></button>'}).join(''),
@@ -382,7 +385,7 @@ function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l)
 function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;if(open)buildExplorer();mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));if(D){layout();extremes()}
  if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
 $('tm-layer-btn').onclick=function(){explorer()};$('mx-x').onclick=function(){explorer(false);$('tm-layer-btn').focus()};
-function setLayer(k){var L0=BY[k];if(k==='d24'&&!PAST)loadPast();if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').innerHTML='<span>Loading upper-air data…</span>';loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(k)});return}if(!L0||!hasLayer(L0)||(fcI&&!F[k]&&k!=='d24')||(L0.obs&&!NOW[k]))k='t';cur=BY[k];
+function setLayer(k){var L0=BY[k];if(k==='d24'&&!PAST)loadPast();if(k==='an'&&!NORM){loadNormals();}if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').innerHTML='<span>Loading upper-air data…</span>';loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(k)});return}if(!L0||!hasLayer(L0)||(fcI&&!F[k]&&k!=='d24'&&k!=='an')||(L0.obs&&!NOW[k]))k='t';cur=BY[k];
 // Rain and the upper-air charts are forecast only: choosing one at "Now" moves the timeline to the first forecast period.
  if((cur.fcOnly||cur.ua)&&!fcI&&fcSteps.length>1){setStep(1);}try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
  var u=new URL(location.href);if(k==='t')u.searchParams.delete('layer');else u.searchParams.set('layer',k);history.replaceState(null,'',u);
@@ -488,7 +491,7 @@ function layout(){if(!D)return;placeScale();placeFs();var z=map.getZoom(),b=map.
  // lattice. A point is added only where it tells you something: for temperature-type layers it must differ by at
  // least 2 degrees from every bubble already within 1.6x the spacing, so a uniform area isn't papered with
  // near-identical numbers.
- var DIFF={t:2,fl:2,td:2,d24:2}[l.k]||0,says=function(x,y,v){if(!DIFF)return true;var R=S*1.25;for(var q=0;q<PV.length;q++){var e=PV[q],dx=e[0]-x,dy=e[1]-y;if(dx*dx+dy*dy<R*R&&Math.abs(e[2]-v)<DIFF)return false}return true};
+ var DIFF={t:2,fl:2,td:2,d24:2,an:2}[l.k]||0,says=function(x,y,v){if(!DIFF)return true;var R=S*1.25;for(var q=0;q<PV.length;q++){var e=PV[q],dx=e[0]-x,dy=e[1]-y;if(dx*dx+dy*dy<R*R&&Math.abs(e[2]-v)<DIFF)return false}return true};
  var f=F[l.k];if(f&&!noMk){var pb=map.getPixelBounds();[S].forEach(function(G){var hh=G*.866,j0=Math.floor(pb.min.y/hh),j1=Math.ceil(pb.max.y/hh);
   for(var j=j0;j<=j1;j++){var off=(j&1)?G/2:0,x0=Math.floor((pb.min.x-off)/G),x1=Math.ceil((pb.max.x-off)/G);
    for(var x=x0;x<=x1;x++){var ll=map.unproject(L.point(x*G+off,j*hh),z);if(!isLand(ll.lat,ll.lng))continue;var v=val(f,ll.lat,ll.lng);if(skip(v))continue;var lp=map.latLngToLayerPoint(ll);if(!says(lp.x,lp.y,Math.round(v)))continue;
@@ -689,6 +692,25 @@ function prepareEps(){if(!E||!D)return;var ta=Date.parse(D.valid_utc.replace(/Z?
 // The analyses every 3 hours over the past day (scripts/temp_map.py), loaded the first time the 24-hour change
 // layer is shown on a forecast hour.
 var PAST=null,pastP=null;function loadPast(){if(pastP)return pastP;pastP=fetch('https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-data/t_past.json?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){return fetch('map-data/t_past.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null})}).then(function(j){if(j&&j.grids){PAST=j;fcCache={};if(fcI){F=stepFields(fcI);if(cur.k==='d24'){fadeNext=true;paint();isolines();layout();extremes();legend()}}}return PAST});return pastP}
+// Temperature anomaly: temperature minus the normal for that place, date and hour. basemap/temp_normals.json
+// (scripts/build_normals.py) holds NOAA 1991-2020 normals as a model: yearly mean from elevation and latitude
+// plus a local correction, two yearly harmonics for the high and the low, and the shape of the day by month.
+// The per-cell parts are worked out once on the map's 2.5 km grid using its own elevation.
+var NORM=null,normP=null,NC=null;
+function loadNormals(){if(normP)return normP;normP=fetch('basemap/temp_normals.json?v=1').then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){if(!j)return null;NORM=j;NC=null;fcCache={};if(fcI)F=stepFields(fcI);if(cur.k==='an'){fadeNext=true;paint();isolines();legend();layout();extremes()}return j});return normP}
+function normCells(){if(NC)return NC;if(!NORM||!D||!(TER&&TER.z&&TER.z.length===D.nx*D.ny))return null;var nx=D.nx,ny=D.ny,n=nx*ny,N=NORM,fx=N.fit.x,fn=N.fit.n,Z=TER.z;
+ var G=function(k){return {a:N[k],nx:N.nx,ny:N.ny,step:N.step,scale:N.scale,north:N.north,west:N.west}},ks=['xr','x1','x2','x3','x4','nr','n1','n2','n3','n4'],gs={};ks.forEach(function(k){gs[k]=G(k)});
+ var c={x0:new Float32Array(n),n0:new Float32Array(n),h:ks.slice(1,5).concat(ks.slice(6)).map(function(){return new Float32Array(n)}),si:new Uint8Array(n)};
+ for(var y=0;y<ny;y++){var la=D.north-y*D.step;for(var x=0;x<nx;x++){var k=y*nx+x,lo=D.west+x*D.step,z=Z[k]||0;
+  c.x0[k]=fx[0]+fx[1]*z+fx[2]*la+(val(gs.xr,la,lo)||0);c.n0[k]=fn[0]+fn[1]*z+fn[2]*la+(val(gs.nr,la,lo)||0);
+  ['x1','x2','x3','x4','n1','n2','n3','n4'].forEach(function(q,i){c.h[i][k]=val(gs[q],la,lo)||0});
+  var gy=Math.max(0,Math.min(N.ny-1,Math.round((N.north-la)/N.step))),gx=Math.max(0,Math.min(N.nx-1,Math.round((lo-N.west)/N.step)));c.si[k]=N.shape_idx[gy*N.nx+gx]}}
+ return NC=c}
+function anFor(t,ms){var c=normCells();if(!c)return null;var M=D.missing,lst=new Date(ms-8*3600000),y0=Date.UTC(lst.getUTCFullYear(),0,1),doy=Math.floor((lst-y0)/864e5);if(doy>364)doy=364;
+ var mo=lst.getUTCMonth(),hr=lst.getUTCHours()+lst.getUTCMinutes()/60,h0=Math.floor(hr)%24,h1=(h0+1)%24,fh=hr-Math.floor(hr),w=2*Math.PI*doy/365,H=[Math.cos(w),Math.sin(w),Math.cos(2*w),Math.sin(2*w)],S=NORM.shapes,o=new Int16Array(t.length);
+ for(var k=0;k<t.length;k++){if(t[k]===M){o[k]=M;continue}var tx=c.x0[k]+H[0]*c.h[0][k]+H[1]*c.h[1][k]+H[2]*c.h[2][k]+H[3]*c.h[3][k],tn=c.n0[k]+H[0]*c.h[4][k]+H[1]*c.h[5][k]+H[2]*c.h[6][k]+H[3]*c.h[7][k],sh=S[c.si[k]][mo],sv=(sh[h0]*(1-fh)+sh[h1]*fh)/1000;
+  o[k]=Math.round(t[k]-(tn+sv*(tx-tn)))}return o}
+function ensureAn(){if(!D)return;if(!NORM){loadNormals();return}if(!fcI&&!NOW.an&&NOW.t){var a=anFor(NOW.t.a,Date.parse(D.valid_utc.replace(/Z?$/,'Z')));if(a)NOW.an=field(a,D.nx,D.ny,D.step);F=NOW}}
 function d24For(ms,t){var p=ms-864e5,ta=Date.parse(D.valid_utc.replace(/Z?$/,'Z')),M=D.missing,nx=D.nx,ny=D.ny,prev=null;
  var P=PAST&&PAST.grids[new Date(p).toISOString().slice(0,16)+'Z'];
  if(Math.abs(p-ta)<=90*60000)prev=NOW.t.a;
@@ -710,7 +732,7 @@ function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fc
   // gets only how that bias differs from the bias at analysis time.
   if(bS)near+=bs-bBil(bR,la,lo);
   t[k]=Math.round(wN>=1||!s.t?near:wN*near+(1-wN)*(eBil(s.t,la,lo)+bs+LAPSE*(eBil(TER.zsA,la,lo)-Z[k])))}}
- out.t=field(t,nx,ny,D.step);var d24=d24For(s.ms,t);if(d24)out.d24=field(d24,nx,ny,D.step);
+ out.t=field(t,nx,ny,D.step);var an=anFor(t,s.ms);if(an)out.an=field(an,nx,ny,D.step);var d24=d24For(s.ms,t);if(d24)out.d24=field(d24,nx,ny,D.step);
  if(s.rr){out.rr=pField(s.rr);if(s.ty)out.ty=pField(s.ty,true)}if(s.rp){out.rp=pField(s.rp);out.pp=pField(s.pp)}UKEYS.forEach(function(k){if(s[k])out[k]=pField(s[k])});
  var C=D.coarse;if(C){var n2=C.nx*C.ny,mk=function(){var a=new Int16Array(n2);a.fill(M);return a},td=mk(),ws=mk(),wg=mk(),cc=mk(),wd=mk(),rh=mk(),rp=mk(),pp=mk();
   for(var y2=0;y2<C.ny;y2++){var la2=D.north-y2*C.step;for(var x2=0;x2<C.nx;x2++){var j=y2*C.nx+x2,lo2=D.west+x2*C.step,tt=val(out.t,la2,lo2);if(!isFinite(tt))continue;
@@ -743,7 +765,7 @@ function timeline(){var box=$('tm-time');if(fcSteps.length<2){if(!box.hidden){bo
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
  document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog: current analysis only, no forecast':''});}
 // Forecast-only layers (rain, upper air) have nothing at "Now", so the timeline stops at the first forecast step.
-function setStep(i){i=Math.max((cur.ua||cur.fcOnly)&&fcSteps.length>1?1:0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]&&cur.k!=='d24'){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
+function setStep(i){i=Math.max((cur.ua||cur.fcOnly)&&fcSteps.length>1?1:0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]&&cur.k!=='d24'&&cur.k!=='an'){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
  timeline();status();paint();isoSoon();legend();layout();arrows();extremes();
  if(lastInspect&&!$('mi').hidden){var li=lastInspect;if(li.stn)inspectStn(li.stn);else inspectPoint(li.lat,li.lon,li.title)}}
 // One step per screen refresh at most: fast drags skip straight to where the finger is.
@@ -820,7 +842,7 @@ var me=null;$('tm-locate').onclick=function(){var btn=this;if(!navigator.geoloca
 function loadGrid(i){i=i||0;return fetch(DATA_URLS[i]+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<DATA_URLS.length)return loadGrid(i+1);throw 0});}
 // Readings arrive one by one for ~20 s after opening. Apply them in batches (after a 1.2 s lull, or at least every
 // 8 s) rather than one at a time, so the colors don't keep shifting while someone is scrubbing the timeline.
-var tRepaint=null,firstPend=0;function liveChanged(){if(!firstPend)firstPend=Date.now();clearTimeout(tRepaint);tRepaint=setTimeout(function(){firstPend=0;if(!D)return;applyCorrections();if(cur.k==='t'||cur.k==='fl'){paint();isolines()}layout();extremes()},Date.now()-firstPend>8000?0:1200);}
+var tRepaint=null,firstPend=0;function liveChanged(){if(!firstPend)firstPend=Date.now();clearTimeout(tRepaint);tRepaint=setTimeout(function(){firstPend=0;if(!D)return;applyCorrections();if(cur.k==='t'||cur.k==='fl'||cur.k==='an'){ensureAn();paint();isolines()}layout();extremes()},Date.now()-firstPend>8000?0:1200);}
 function refreshGrid(first){return loadGrid().then(function(d){lastOk=Date.now();if(D&&d.valid_utc===D.valid_utc)return;buildFields(d);attachRadar();cache={};applyCorrections();if(E)prepareEps();
   if(!NOW[cur.k])cur=BY.t;buildExplorer();setLayer(cur.k);status();var s=$('tm-status');if(s)s.remove();
   })
