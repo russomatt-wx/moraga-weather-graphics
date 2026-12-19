@@ -147,6 +147,7 @@ def main():
     prev = STEPS[STEPS.index(steps[0]) - 1] if steps[0] > 0 else None
     tp_prev = step_fields(run, prev, ["tp"], bb=WIDE)[0].get("tp") if prev is not None else None
     prev_h = prev if prev is not None else 0
+    tp_base, ra_from = None, None      # running total: each member's rain since the first step (about now)
     for s in steps:
         t0 = time.time()
         f, plat, plon = step_fields(run, s, bb=WIDE)
@@ -183,6 +184,11 @@ def main():
             row["pp"] = np.round((per >= 0.01).mean(0) * 100).astype(int).ravel().tolist()   # chance of 0.01"+ (%)
             row["p10"] = np.round((per >= 0.10).mean(0) * 100).astype(int).ravel().tolist()  # chance of 0.10"+ (%)
             row["p25"] = np.round((per >= 0.25).mean(0) * 100).astype(int).ravel().tolist()  # chance of 0.25"+ (%)
+            if tp_base is None or tp_base.shape != tp.shape:
+                tp_base, ra_from = tp, row["valid_utc"]
+            cum = np.maximum(0.0, tp - tp_base) * 39.37                                   # per member, inches
+            row["ra"] = np.round(np.median(cum, axis=0) * 100).astype(int).ravel().tolist()   # median total, hundredths
+            row["a90"] = np.round(np.percentile(cum, 90, axis=0) * 100).astype(int).ravel().tolist()
             tp_prev, prev_h = tp, s
         # Radar look: the main (single, higher-detail) run's precipitation rate at this moment and its type,
         # the same fields simulated-radar maps of ECMWF use. Not every step is published for every run.
@@ -228,8 +234,8 @@ def main():
     out = {"source": "ECMWF IFS ensemble (50 members, 0.25 deg), ECMWF open data, CC-BY 4.0",
            "init_utc": run.strftime("%Y-%m-%dT%H:%MZ"), "generated_utc": now.strftime("%Y-%m-%dT%H:%MZ"),
            "north": float(lat[0]), "south": float(lat[-1]), "west": float(lon[0]), "east": float(lon[-1]),
-           "step": 0.25, "nx": int(len(lon)), "ny": int(len(lat)), "scale": 10,
-           # precipitation fields (rp, r90, pp, p10, p25, rr, ty) are on this wider grid
+           "step": 0.25, "nx": int(len(lon)), "ny": int(len(lat)), "scale": 10, "ra_from_utc": ra_from,
+           # precipitation fields (rp, r90, pp, p10, p25, ra, a90, rr, ty) are on this wider grid
            "p": {"north": float(plat[0]), "west": float(plon[0]), "nx": int(len(plon)), "ny": int(len(plat)), "step": 0.25},
            "steps": out_steps}
     dest = Path(os.environ.get("OUT_DIR", ROOT / "map-eps"))
