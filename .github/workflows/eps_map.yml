@@ -52,6 +52,7 @@ jobs:
           R="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/map-eps"
           mkdir -p map-eps
           [ -f map-eps/norcal_eps.json ] || curl -sf "$R/norcal_eps.json" -o map-eps/norcal_eps.json || rm -f map-eps/norcal_eps.json
+          [ -f map-eps/norcal_ua.json ] || curl -sf "$R/norcal_ua.json" -o map-eps/norcal_ua.json || rm -f map-eps/norcal_ua.json
           if [ "$BACKFILL" -gt 0 ]; then
             python -W ignore scripts/eps_bias.py --backfill "$BACKFILL"
           else
@@ -67,6 +68,6 @@ jobs:
           git init -q -b map-eps
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add norcal_eps.json eps_bias.json
+          git add norcal_eps.json eps_bias.json $(ls norcal_ua.json 2>/dev/null)
           git commit -q -m "Ensemble forecast map data $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" map-eps:map-eps
