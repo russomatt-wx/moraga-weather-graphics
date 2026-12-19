@@ -30,7 +30,8 @@ SOUTH, WEST, NORTH, EAST = 32.25, -124.75, 42.25, -113.75     # covers the map b
 PSOUTH, PWEST, PNORTH, PEAST = 31.0, -127.0, 43.5, -113.0
 UA = [("t", 850), ("gh", 500), ("gh", 1000), ("r", 700), ("u", 250), ("v", 250)]       # upper-air fields from the main run
 PARAMS = ["2t", "2d", "10u", "10v", "10fg", "tcc", "tp"]
-PAST_H, AHEAD_H, FINE_H = 3, 126, 51        # hours back, hours ahead, 3-hourly up to here
+# 7 days ahead. Only the 00/12 UTC runs reach that far (06/18 stop at 144 h), so latest_run picks one of those.
+PAST_H, AHEAD_H, FINE_H = 3, 174, 51        # hours back, hours ahead, 3-hourly up to here
 STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))   # what ECMWF publishes (06/18 UTC runs stop at 144)
 
 

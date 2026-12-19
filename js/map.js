@@ -628,7 +628,7 @@ function inspectStn(id){var e=obsStations().filter(function(x){return x.s.id===i
 map.on('click',function(e){if(!D)return;inspectPoint(e.latlng.lat,e.latlng.lng)});
 
 
-// ---------- 5-day forecast: ECMWF ensemble mean, as a change from now on top of the 2.5 km analysis ----------
+// ---------- 7-day forecast: ECMWF ensemble mean, as a change from now on top of the 2.5 km analysis ----------
 // map-eps/norcal_eps.json (scripts/eps_map.py): 50-member mean on a 0.25-degree grid every 3 hours. For each
 // step the page takes the ensemble's change since the analysis time and adds it to NOAA's 2.5 km field, so
 // terrain detail stays while the weather evolves. The station adjustment fades out over the first hours.
@@ -689,7 +689,7 @@ function prepareEps(){if(!E||!D)return;var ta=Date.parse(D.valid_utc.replace(/Z?
   EKEYS.forEach(function(k){if(s[k])o[k]=eArr(s[k],k==='cc'||k==='pp'||k==='p10'||k==='p25'||k==='ty'?1:k==='rp'||k==='r90'?100:k==='rr'?1000:E.scale||10)});o.rh=s.rh;return o});
  var i=0;while(i<st.length-1&&st[i+1].ms<=ta)i++;var a=st[i],b=st[Math.min(i+1,st.length-1)],w=b.ms>a.ms?Math.max(0,Math.min(1,(ta-a.ms)/(b.ms-a.ms))):0,ref={};
  EKEYS.forEach(function(k){if(!a[k]||!b[k])return;ref[k]=new Float32Array(a[k].length);for(var j=0;j<a[k].length;j++)ref[k][j]=a[k][j]*(1-w)+b[k][j]*w});E.ref=ref;E.all=st;
- var lim=Date.now()+120*3600000;fcSteps=[{now:true}].concat(st.filter(function(s){return s.ms>ta+20*60000&&s.ms<=lim}));fcCache={};
+ var lim=Date.now()+168*3600000;fcSteps=[{now:true}].concat(st.filter(function(s){return s.ms>ta+20*60000&&s.ms<=lim}));fcCache={};
  if(fcI>=fcSteps.length)fcI=0;F=fcI?stepFields(fcI):NOW;timeline();if(D)buildExplorer();if(fcI){paint();legend();layout();}}
 // 24-hour change for a forecast time: that time's temperature minus the temperature 24 hours earlier. The earlier
 // grid is the current analysis (exactly a day ahead), another forecast step, or, for a time already past, the

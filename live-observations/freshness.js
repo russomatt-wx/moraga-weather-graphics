@@ -17,8 +17,8 @@ const FEEDS = [
     note: 'NOAA RTMA hourly analysis, published about 25 minutes after the hour' },
   { id: 'radar', file: 'map-radar/radar.json', validKey: 'valid_utc', workflow: 'mrms_radar.yml', staleMin: 25,
     note: 'NOAA MRMS observed radar, every 10 minutes' },
-  { id: 'forecast', file: 'map-eps/norcal_eps.json', validKey: 'init_utc', workflow: 'eps_map.yml', staleMin: 20 * 60,
-    note: 'ECMWF ensemble, run times 00/06/12/18Z, ready about 8 hours after the run' },
+  { id: 'forecast', file: 'map-eps/norcal_eps.json', validKey: 'init_utc', workflow: 'eps_map.yml', staleMin: 26 * 60,
+    note: 'ECMWF ensemble 00/12Z runs (7 days ahead), ready about 8 hours after the run' },
 ];
 
 const parseUtc = (s) => { if (!s) return null; const t = Date.parse(/Z|[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z'); return Number.isFinite(t) ? t : null; };
