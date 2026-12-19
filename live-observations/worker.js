@@ -1,6 +1,7 @@
 import LOCATIONS from '../locations.json';
 // Moraga Observatory live station proxy and push alerts. Deploy as a Cloudflare Worker.
 import { AlertPush, handlePush, runAlertCheck } from './push.js';
+import { runFreshnessCheck, freshnessReport } from './freshness.js';
 import { WU_STATIONS, WU_PRIMARY, TOWN_COORDS, LOCATION_IDS, wuCurrent, wuToday, wuDay, wuDayObs, skyFor, wuKeyShape, sunElevation } from './wu.js';
 // Rain the station is measuring right now beats any sky estimate (airport reports lag passing bands).
 // A station's rain rate only overrides the sky when it's believable. One bucket tip (0.01 in/hr) can come
@@ -185,14 +186,18 @@ async function publicObservation(city, log) {
   return null;
 }
 export default {
-  // Cron (wrangler.toml): check NWS alerts for every town and send push notifications.
+  // Crons (wrangler.toml): every 2 minutes check NWS alerts and send push notifications;
+  // every 15 minutes check map data freshness and restart overdue GitHub jobs (freshness.js).
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runAlertCheck(env));
+    if (event.cron === '*/15 * * * *') ctx.waitUntil(runFreshnessCheck(env));
+    else ctx.waitUntil(runAlertCheck(env));
   },
   async fetch(request, env) {
     const origin = env.ALLOWED_ORIGIN || 'https://russomatt-wx.github.io';
     const cors = {'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Cache-Control': 'public, max-age=120'};
     const url = new URL(request.url);
+    // GET /freshness : collection and publication times of each map layer, and whether any is overdue.
+    if (url.pathname === '/freshness') return Response.json(await freshnessReport(env), {headers:{...cors,'Cache-Control':'public, max-age=60'}});
     if (url.pathname.startsWith('/push/')) return handlePush(request, env, {'Access-Control-Allow-Origin': origin, 'Vary': 'Origin'});
     // GET /station?id=KCAXXXX : a Weather Underground station's location and latest reading (for adding towns).
     if (url.pathname === '/station') {

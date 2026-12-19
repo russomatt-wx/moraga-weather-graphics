@@ -13,7 +13,9 @@ function ramp(stops){return function(v){if(!isFinite(v))return null;if(v<=stops[
 // Statewide temperature standard, -20 to 130 °F. Fixed: a temperature always has the same color, whatever is in view.
 // Values beyond the ends keep the end color; the legend marks them and readouts always print the real value.
 var hx=function(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]};
-var T_MIN=-20,T_MAX=130,TEMP=ramp([[-20,'#F7DCEB'],[0,'#D6B8F4'],[20,'#7696E8'],[30,'#438DDF'],[40,'#35B9D5'],[50,'#24B99A'],[60,'#43B94F'],[70,'#D6D93D'],[80,'#FF941F'],[90,'#F04432'],[100,'#E51B57'],[110,'#D80B79'],[120,'#CE008C'],[130,'#C00083']].map(function(a){return [a[0],hx(a[1])]}));
+// Temperature colors: one fixed scale everywhere (field, markers, legend, inspector), never stretched by place,
+// date, zoom or model. Anchors are interpolated smoothly; the 50s are green, 60s-70s yellow, 80s orange, 90s+ red.
+var T_MIN=-20,T_MAX=130,TEMP=ramp([[-20,'#FFF4FA'],[0,'#F5DEF1'],[20,'#E9C6E8'],[30,'#A69AE5'],[40,'#477FE0'],[45,'#24B8DF'],[50,'#20C99A'],[55,'#39D65D'],[60,'#A5DE3F'],[65,'#D9DF37'],[70,'#F5DF36'],[80,'#FFAD32'],[90,'#F36B32'],[100,'#E93640'],[110,'#D72C58'],[120,'#C52A91'],[130,'#A922B8']].map(function(a){return [a[0],hx(a[1])]}));
 var DEW=ramp([[0,[146,104,66]],[20,[186,142,84]],[32,[208,190,118]],[42,[132,196,104]],[52,[38,172,132]],[60,[28,138,190]],[68,[70,86,200]],[76,[132,56,170]]]);
 // Rain per period (inches) and chance of rain (%)
 // Accumulated rain: fixed inch anchors, same everywhere in the state; under .01" is dry and left uncolored.
@@ -62,11 +64,11 @@ var ico=function(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[k
 var RTMA_T='NOAA RTMA 2.5 km analysis',RTMA_C='NOAA RTMA analysis (5 km)';
 // The working layer catalogue: only layers whose data the pipeline really provides.
 var LAYERS=[
- {k:'t',cat:'Temperature',name:'Temperature',tab:'Temp',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
+ {k:'t',cat:'Temperature',name:'Temperature',tab:'Temp',col:TEMP,alpha:235,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
   live:function(o){return o.temperature_f},about:'Air temperature 2 m above ground. Colors are NOAA’s analysis, nudged toward nearby public and our own stations at similar elevation. Circles are estimates for places; tagged squares are station observations. Lines every 10°, every 5° when zoomed in.'},
- {k:'fl',cat:'Temperature',name:'Feels like',tab:'Feels',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
+ {k:'fl',cat:'Temperature',name:'Feels like',tab:'Feels',col:TEMP,alpha:235,iso:5,unit:'°F',hi:'Warmest',lo:'Coldest',src:RTMA_T,
   live:function(o){return feels(o.temperature_f,o.dew_point_f,o.wind_mph||0)},about:'Apparent temperature: the air temperature adjusted for wind and humidity at every temperature, so a breezy day feels cooler and a humid one warmer.'},
- {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:TEMP,alpha:200,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',src:RTMA_C,
+ {k:'td',cat:'Temperature',name:'Dew point',tab:'Dew pt',col:TEMP,alpha:235,iso:5,unit:'°F',hi:'Most humid',lo:'Driest',src:RTMA_C,
   live:function(o){return o.dew_point_f},about:'How much moisture is in the air. Above 60° feels muggy; a dew point close to the temperature means dew, frost or fog.'},
  {k:'rh',cat:'Temperature',name:'Humidity',tab:'Humidity',col:RH,alpha:185,unit:'%',hi:'Most humid',lo:'Driest',fixed:[0,100],src:RTMA_C+', from temperature and dew point',
   live:function(o){return isFinite(o.humidity_pct)?o.humidity_pct:rhOf(o.temperature_f,o.dew_point_f)},about:'Relative humidity. Under 20% is very dry (fire weather); near 100% means saturated air, often fog or drizzle.'},
@@ -148,12 +150,12 @@ var shieldSym={place:function(c,g,f){var n=netOf(f),t=String(f.props.shield_text
  var a=g[0][Math.floor(g[0].length/2)],h=n==='US:I'?21:18,w=t.length>2?25:t.length>1?(n==='US:I'?20:19):17;
  return [{anchor:a,bboxes:[{minX:a.x-w/2-2,minY:a.y-h/2-2,maxX:a.x+w/2+2,maxY:a.y+h/2+2}],draw:function(ctx){drawShield(ctx,n,t,w,h)},deduplicationKey:n+t,deduplicationDistance:140}]}};
 var shieldRule={dataLayer:'roads',minzoom:7,symbolizer:shieldSym,
- filter:function(z,f){var n=netOf(f);return !!n&&!!f.props.shield_text&&(n==='US:I'||z>=8)&&(z>=9||n!=='US:CA')&&(f.props.kind==='highway'||f.props.kind==='major_road')}};
-// Town names: our markers carry the names of the places they show, so the basemap's copy of those names is
-// filtered out (one label per town, attached to its value).
+ filter:function(z,f){if(townsOff)return false;var n=netOf(f);return !!n&&!!f.props.shield_text&&(n==='US:I'||z>=8)&&(z>=9||n!=='US:CA')&&(f.props.kind==='highway'||f.props.kind==='major_road')}};
+// Basemap place names and highway shields are drawn on canvas, where bubbles can't avoid them, so they're hidden
+// while value bubbles are showing (our bubbles carry the place names) and shown for the radar layers.
 var OURS=new Set(),normName=function(n){return String(n||'').toLowerCase().replace(/[^a-z]/g,'')};
 var labelRules=theme.labelRules.map(function(r){if(r.dataLayer!=='places')return r;var f0=r.filter;
- return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};if(map.getZoom()<8&&p.kind!=='region'&&p.kind!=='country')return false;return !OURS.has(normName(p['name:en']||p.name))}})});
+ return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};if(townsOff)return false;if(map.getZoom()<8&&p.kind!=='region'&&p.kind!=='country')return false;return true}})});
 labelRules.push(shieldRule);
 var labelLayer=protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
 var scaleCtl=L.control.scale({position:'bottomleft',imperial:true,metric:false,maxWidth:100}).addTo(map);
@@ -283,11 +285,20 @@ function ghost(){if(!fieldLayer||!fieldCv.width||+fieldLayer.options.opacity===0
  var gl=new FieldLayer(g,fieldLayer.getBounds(),{pane:'field',className:'tm-field-ghost'}).addTo(map);
  requestAnimationFrame(function(){requestAnimationFrame(function(){gl.setOpacity(0)})});setTimeout(function(){map.removeLayer(gl)},330)}
 // Isotherms: marching squares on the grid itself, so the lines agree exactly with the colors.
-function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}var l=cur,f=F[l.k];if(!l.iso||!f)return;
- var nx=f.nx,ny=f.ny,M=D.missing,s=f.step,minor=[],major=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
- for(var y=0;y<ny-1;y++)for(var x=0;x<nx-1;x++){var a=f.a[y*nx+x],b=f.a[y*nx+x+1],c=f.a[(y+1)*nx+x+1],d=f.a[(y+1)*nx+x];
-  if(a===M||b===M||c===M||d===M)continue;var mn=Math.min(a,b,c,d),mx=Math.max(a,b,c,d);if(mx-mn<1e-6)continue;
-  for(var L0=Math.ceil((mn+.001)/step)*step;L0<=mx;L0+=step){var Lv=L0-.5,pts=[];
+// Contour lines are an option: off by default on phones (a clean map first), on by default on desktop.
+var isoOn=DESK.matches;try{var _io=localStorage.getItem('dwl-map-iso');if(_io!==null)isoOn=_io==='1'}catch(_){}
+// The lines are traced on a lightly smoothed copy of the grid (two 3x3 averaging passes), so whole-degree steps in
+// the data don't draw as boxy stair-steps; the colors themselves are never smoothed.
+function smoothGrid(a,nx,ny,M){var g=new Float32Array(nx*ny),h=new Float32Array(nx*ny);for(var i=0;i<g.length;i++)g[i]=a[i]===M?NaN:a[i];
+ for(var pass=0;pass<2;pass++){for(var y=0;y<ny;y++)for(var x=0;x<nx;x++){var q=y*nx+x;if(g[q]!==g[q]){h[q]=NaN;continue}var s0=0,n=0;
+   for(var dy=-1;dy<=1;dy++){var yy=y+dy;if(yy<0||yy>=ny)continue;for(var dx=-1;dx<=1;dx++){var xx=x+dx;if(xx<0||xx>=nx)continue;var v=g[yy*nx+xx];if(v===v){s0+=v;n++}}}h[q]=s0/n}
+  var t=g;g=h;h=t}return g}
+function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}var l=cur,f=F[l.k];if(!l.iso||!f||!isoOn)return;
+ var A=smoothGrid(f.a,f.nx,f.ny,D.missing);
+ var nx=f.nx,ny=f.ny,M=NaN,s=f.step,minor=[],major=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
+ for(var y=0;y<ny-1;y++)for(var x=0;x<nx-1;x++){var a=A[y*nx+x],b=A[y*nx+x+1],c=A[(y+1)*nx+x+1],d=A[(y+1)*nx+x];
+  if(a!==a||b!==b||c!==c||d!==d)continue;var mn=Math.min(a,b,c,d),mx=Math.max(a,b,c,d);if(mx-mn<1e-6)continue;
+  for(var L0=Math.ceil((mn+.001)/step)*step;L0<=mx;L0+=step){var Lv=L0,pts=[];
    if((a<Lv)!==(b<Lv))pts.push(P(x+(Lv-a)/(b-a),y));if((b<Lv)!==(c<Lv))pts.push(P(x+1,y+(Lv-b)/(c-b)));
    if((d<Lv)!==(c<Lv))pts.push(P(x+(Lv-d)/(c-d),y+1));if((a<Lv)!==(d<Lv))pts.push(P(x,y+(Lv-a)/(d-a)));
    var out=(L0%(step*2)===0)?major:minor;
@@ -326,10 +337,13 @@ function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.bac
  var div=l.k==='t850'?10:l.k==='z500'?18:l.k==='r700'?25:l.k==='w250'?26:l.k==='rp'?.25:l.k==='cc'||l.k==='rh'||l.k==='pp'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
  var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.k==='rr'||l.k==='or')return t;if(l.ua)return Math.round(t)+(last?' '+l.unit:'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
  if(l.k==='rp')tk=[.01,.1,.5,1,2];if(l.k==='rr')tk=['Light','Moderate','Heavy'];if(l.k==='or')tk=['5','25','45','65 dBZ'];
- $('tm-ticks').innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
+ // Temperature: labels sit at their true place on the (fixed) scale.
+ var tt=$('tm-ticks');tt.classList.toggle('abs',l.col===TEMP);
+ if(l.col===TEMP)tt.innerHTML=[20,40,60,80,100,120].map(function(t){return '<span style="left:'+((t-lo)/(hi-lo)*100).toFixed(2)+'%">'+t+'°</span>'}).join('');
+ else tt.innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
- $('tm-src').innerHTML=!fcI&&l.k==='or'&&RAD?'<span><b>Observed · NOAA MRMS radar mosaic</b> · scan '+new Date(RAD.valid_utc).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>hail/mix</span>':!fcI&&l.fcOnly?'<span>Rain is forecast only: move the timeline ahead to see each period</span>':fcI?'<span>'+(F[l.k]?'<b>'+runLbl()+(l.k==='rr'||l.ua?' · main run':' · 50-member ensemble')+'</b> · ':'')+(l.k==='rr'&&F.rr?'Rain or snow falling at '+fcWhen(fcSteps[fcI])+' · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>mix</span>'+'<span hidden>':'')+(l.fcOnly&&F[l.k]&&(l.k==='rp'||l.k==='pp')?'Precipitation in the '+(fcSteps[fcI].rh||3)+' hours ending '+fcWhen(fcSteps[fcI])+(l.k==='rp'?' · uncolored = dry (under .01 in)':'')+' · ':'')+(F[l.k]?'initialized '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<button type="button" class="key stn-tg" id="tm-stn" aria-pressed="'+stnOn+'" title="Show or hide station observations"><i></i>Stations</button>':'');
+ $('tm-src').innerHTML=!fcI&&l.k==='or'&&RAD?'<span><b>Observed · NOAA MRMS radar mosaic</b> · scan '+new Date(RAD.valid_utc).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>hail/mix</span>':!fcI&&l.fcOnly?'<span>Rain is forecast only: move the timeline ahead to see each period</span>':fcI?'<span>'+(F[l.k]?'<b>'+runLbl()+(l.k==='rr'||l.ua?' · main run':' · 50-member ensemble')+'</b> · ':'')+(l.k==='rr'&&F.rr?'Rain or snow falling at '+fcWhen(fcSteps[fcI])+' · <i class="mi-sw" style="background:#4682E3"></i>snow <i class="mi-sw" style="background:#E98BBB"></i>mix</span>'+'<span hidden>':'')+(l.fcOnly&&F[l.k]&&(l.k==='rp'||l.k==='pp')?'Precipitation in the '+(fcSteps[fcI].rh||3)+' hours ending '+fcWhen(fcSteps[fcI])+(l.k==='rp'?' · uncolored = dry (under .01 in)':'')+' · ':'')+(F[l.k]?'initialized '+runTxt()+' PT · '+esc(l.unit):'Not forecast by the ensemble: showing nothing for this hour')+'</span>':'<span>'+esc(l.src)+(v?' · valid '+v:'')+(pubTxt()?' · updated '+pubTxt():'')+' · '+esc(l.unit)+'</span>'+(l.live&&l.k!=='vis'?'<button type="button" class="key stn-tg" id="tm-stn" aria-pressed="'+stnOn+'" title="Show or hide station observations"><i></i>Stations</button>':'');
  var tg=$('tm-stn');if(tg)tg.onclick=function(){stnOn=!stnOn;try{localStorage.setItem('dwl-map-stn',stnOn?'1':'0')}catch(_){}tg.setAttribute('aria-pressed',String(stnOn));layout()};
  $('tm-name').innerHTML=esc(l.name)+' <small>California</small>';$('tm-layer-ico').innerHTML=ico(l.k);$('tm-layer-name').textContent=l.tab;
  $('mx-about').textContent=l.about;status();}
@@ -343,7 +357,9 @@ function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l)
    return '<button type="button" class="mx-item" data-k="'+l.k+'" aria-pressed="'+(l===cur)+'"'+(ok?'':' disabled')+'>'+ico(l.k)+'<b>'+esc(l.name)+'<small>'+esc(ok?SUB[l.k]||'':fcI?'Now only':l.obs?'No recent radar scan':'Not available now')+'</small></b><span class="mini" style="background:'+rampCss(l,rg[0],rg[1])+'"></span></button>'}).join(''),
    adv=LAYERS.some(function(l){return l.cat===c&&l.adv});
   if(adv)return '<details class="mx-cat mx-adv"'+(cur.adv?' open':'')+'><summary><h3>Advanced · '+esc(CATN[c]||c)+'</h3></summary><div class="mx-grid">'+items+'</div></details>';
-  return '<div class="mx-cat"><h3>'+esc(CATN[c]||c)+'</h3><div class="mx-grid">'+items+'</div></div>'}).join('');
+  return '<div class="mx-cat"><h3>'+esc(CATN[c]||c)+'</h3><div class="mx-grid">'+items+'</div></div>'}).join('')
+  +'<div class="mx-cat mx-opts"><h3>Map options</h3><button type="button" class="mx-tog" id="mx-iso" aria-pressed="'+isoOn+'"><span><b>Contour lines</b><small>Every 5°, smoothed · advanced</small></span><i aria-hidden="true"></i></button></div>';
+ $('mx-iso').onclick=function(){isoOn=!isoOn;try{localStorage.setItem('dwl-map-iso',isoOn?'1':'0')}catch(_){}this.setAttribute('aria-pressed',String(isoOn));isolines()};
  box.querySelectorAll('.mx-item').forEach(function(b){b.onclick=function(){if(b.disabled)return;setLayer(b.dataset.k);if(!DESK.matches)explorer(false)}});}
 function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;if(open)buildExplorer();mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));if(D){layout();extremes()}
  if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
@@ -386,7 +402,9 @@ function shortName(lc){var n=lc.neighborhood;return !n||n===lc.area||GENERIC.tes
 // only their circle when the name doesn't fit.
 // Modeled markers: the statewide place list (D.cities) and, zoomed in, the site's neighborhoods, each valued from the
 // selected analysis or forecast field. Ordered so the zoomed-out map keeps one marker per climate region.
-function tierOf(c){if(c.tier)return c.tier;var r=rank(c.name);return r<28?1:r<99?2:3}
+// The biggest metro centers always carry their names, whatever tier the data file gives them.
+var METRO=['San Francisco','Oakland','San Jose','Sacramento','Los Angeles','San Diego','Fresno'];
+function tierOf(c){if(METRO.indexOf(c.name)>=0)return 1;if(c.tier)return c.tier;var r=rank(c.name);return r<28?1:r<99?2:3}
 var TIERZ={1:0,2:6.5,3:8};
 // Neighborhood names people recognize: "Moraga", not the street-level name; "Downtown" becomes the town.
 function locLabel(lc){var n=lc.short||lc.neighborhood;return !n||/downtown|civic center/i.test(n)||GENERIC.test(n.trim())?lc.area:n}
@@ -399,9 +417,11 @@ function mval(m){return m.c?cityVal(m.c):val(F[cur.k],m.lat,m.lon)}
 // Station observations: a separate, optional layer with its own symbol (a tagged square pinned to the station).
 var stnOn=true;try{stnOn=localStorage.getItem('dwl-map-stn')!=='0'}catch(_){}
 function obsLayerOn(){return stnOn&&!fcI&&!!cur.live&&cur.k!=='vis'}
-function stnMarker(e,v){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,key='stn:'+e.s.id,wu=thirdParty(e.o);
- var html='<div class="tm-stn'+(key===selKey?' sel':'')+(dark?' dark':'')+(wu?' wu':'')+'" style="--c:'+css(c)+'"><b>'+fmt(l,v)+'</b></div>';
- var m=L.marker([e.s.lat,e.s.lon],{icon:L.divIcon({className:'',html:html,iconSize:[34,34],iconAnchor:[17,33]}),keyboard:true,title:'Station '+e.s.name+' ('+e.s.id+')',riseOnHover:true,zIndexOffset:200});
+// A station reading uses the same round bubble as everything else, with a small dot marking it as a measurement
+// (a hollow ring for third-party stations). The inspector spells out observation vs. analysis.
+function stnMarker(e,v){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,key='stn:'+e.s.id,wu=thirdParty(e.o),sz=SZ(map.getZoom()),cw=circleW(l,v);
+ var html='<div class="tm-mk'+sz.cls+(key===selKey?' sel':'')+'"><div class="tm-bub obs'+(dark?' dark':'')+(wu?' wu':'')+(cw>sz.c?' wide':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'<i class="tm-od" aria-hidden="true"></i></div></div>';
+ var m=L.marker([e.s.lat,e.s.lon],{icon:L.divIcon({className:'',html:html,iconSize:[cw,cw],iconAnchor:[cw/2,cw/2]}),keyboard:true,title:'Station '+e.s.name+' ('+e.s.id+')',riseOnHover:true,zIndexOffset:200});
  m.on('click',function(ev){L.DomEvent.stopPropagation(ev);inspectStn(e.s.id)});m.on('keypress',function(ev){if(ev.originalEvent.key==='Enter')inspectStn(e.s.id)});return m}
 // Markers that would overlap are dropped, or keep only their circle when the name doesn't fit.
 // Full-screen: hide every panel; one small button brings them back.
@@ -410,30 +430,49 @@ function setFull(on){document.body.classList.toggle('tm-full',on);var b=$('tm-fs
  if(on){closeInspector();explorer(false)}placeFs();layout()}
 $('tm-fs').onclick=function(){setFull(!document.body.classList.contains('tm-full'))};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.body.classList.contains('tm-full'))setFull(false)});
+// Land/water on the 5 km grid (from the analysis file), so filler values stay on land.
+function isLand(lat,lon){var c=D&&D.coarse;if(!c||typeof c.land!=='string')return true;var y=Math.round((D.north-lat)/c.step),x=Math.round((lon-D.west)/c.step);if(y<0||x<0||y>=c.ny||x>=c.nx)return false;return c.land.charAt(y*c.nx+x)==='1'}
+// Marker spacing on screen: roomier statewide, closer in at neighborhood scale.
+function spacing(z){return z<8?100:z<11?84:72}
+// One marker system: round value bubbles. Named places go first (major cities always carry their name; smaller
+// towns and neighborhoods get names as you zoom in), then station readings, then the remaining places, then a
+// fixed hexagonal grid fills the gaps with plain values. The grid is anchored to the map itself, so it doesn't
+// reshuffle while panning. Nothing overlaps: every bubble and name is checked against what's already placed.
 function layout(){if(!D)return;placeScale();placeFs();var z=map.getZoom(),b=map.getBounds().pad(.15),l=cur;cityLayer.clearLayers();bubbles.clearLayers();
- var boxes=[],names=new Set(),hit=function(r){return r[0]<V[0]||r[2]>V[2]||r[1]<V[1]||r[3]>V[3]||boxes.some(function(q){return r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]})};
+ // Spacing (m) is kept from other bubbles; names and panels only need a small clearance.
+ var boxes=[],hit=function(r,m){m=m||0;return r[0]<V[0]||r[2]>V[2]||r[1]<V[1]||r[3]>V[3]||boxes.some(function(q){var g=q.c?m:Math.min(m,6);return r[0]-g<q[2]&&r[2]+g>q[0]&&r[1]-g<q[3]&&r[3]+g>q[1]})};
  // The screen edges and the floating panels (header, extremes, timeline dock) count as occupied, so no marker or
  // name ends up cut off or hidden underneath them.
  var o=map.containerPointToLayerPoint([0,0]),ms=map.getSize(),V=[o.x+2,o.y+2,o.x+ms.x-2,o.y+ms.y-2];
- ['.tm-top','#tm-dock'].concat(DESK.matches?['#mx']:[]).forEach(function(sel){var e=document.querySelector(sel);if(!e||e.hidden||e.style.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.width&&r.height)boxes.push([o.x+r.left,o.y+r.top,o.x+r.right,o.y+r.bottom])});
- var sz=SZ(z),lh=Math.round(sz.f*1.25);
- // Every place marker carries its name: the name tries the right, left, below and above the circle; if none fits,
- // the marker waits for a closer zoom rather than showing an unnamed value.
- var place=function(lat,lon,v,name){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),h=cw/2,nw=nameW(name,sz.f)-4,C=[p.x-h-1,p.y-h-1,p.x+h+1,p.y+h+1];if(hit(C))return null;
-  var cand={r:[p.x+h,p.y-lh/2,p.x+h+nw,p.y+lh/2],l:[p.x-h-nw,p.y-lh/2,p.x-h,p.y+lh/2],b:[p.x-nw/2,p.y+h,p.x+nw/2,p.y+h+lh],t:[p.x-nw/2,p.y-h-lh,p.x+nw/2,p.y-h]};
-  for(var k in cand)if(!hit(cand[k])){boxes.push(C,cand[k]);return k}return null};
- var model=function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(!isFinite(v))return;if(l.k==='vis'&&v>=7)return;if(l.k==='rr'||l.k==='or'||(l.k==='rp'&&v<.01)||(l.k==='pp'&&v<10))return;
-  var pos=place(m.lat,m.lon,v,m.name);if(pos===null)return;names.add(normName(m.name));if(m.loc&&rank(m.loc.area)>10)names.add(normName(m.loc.area));
-  bubble(m.lat,m.lon,v,false,m.key,function(){inspectPoint(m.lat,m.lon,m.key)},m.name,pos,Math.floor(m.r/100)).addTo(cityLayer)};
+ ['.tm-top','#tm-dock','#tm-fs'].concat(DESK.matches?['#mx']:[]).forEach(function(sel){var e=document.querySelector(sel);if(!e||e.hidden||e.style.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.width&&r.height)boxes.push([o.x+r.left,o.y+r.top,o.x+r.right,o.y+r.bottom])});
+ var sz=SZ(z),lh=Math.round(sz.f*1.25),S=spacing(z),noMk=l.k==='rr'||l.k==='or';
+ var skip=function(v){return !isFinite(v)||noMk||(l.k==='vis'&&v>=7)||(l.k==='rp'&&v<.01)||(l.k==='pp'&&v<10)};
+ var circ=function(p,cw){var h=cw/2,q=[p.x-h-1,p.y-h-1,p.x+h+1,p.y+h+1];q.c=1;return q};
+ // Returns where the name went (r, l, b, t), '' when the bubble is placed without a name, or null if it doesn't fit.
+ var place=function(lat,lon,v,name,gap){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),h=cw/2,C=circ(p,cw);if(hit(C,gap))return null;
+  if(name){var nw=nameW(name,sz.f)-4,cand={r:[p.x+h,p.y-lh/2,p.x+h+nw,p.y+lh/2],l:[p.x-h-nw,p.y-lh/2,p.x-h,p.y+lh/2],b:[p.x-nw/2,p.y+h,p.x+nw/2,p.y+h+lh],t:[p.x-nw/2,p.y-h-lh,p.x+nw/2,p.y-h]};
+   for(var k in cand)if(!hit(cand[k])){boxes.push(C,cand[k]);return k}}
+  boxes.push(C);return ''};
+ var named=function(t){return t<=1||(t===2&&z>=8.5)||(t===3&&z>=9.5)||z>=10.5};
+ var model=function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(skip(v))return;var t=Math.floor(m.r/100),pos=place(m.lat,m.lon,v,named(t)?m.name:null,6);if(pos===null)return;
+  bubble(m.lat,m.lon,v,false,m.key,function(){inspectPoint(m.lat,m.lon,m.key)},pos?m.name:null,pos||'r',t).addTo(cityLayer)};
  var set=modelSet(z),i=0,stop=z<10?set.length:set.filter(function(m){return m.r<400}).length;
- // Modeled places are the foundation: below zoom 10 all of them are placed first and stations fill the gaps;
- // closer in, the towns go first, then stations, then the neighborhood estimates.
  for(;i<stop;i++)model(set[i]);
  if(obsLayerOn()&&z>=7.5)obsStations().forEach(function(e){var st=e.s;if(!b.contains([st.lat,st.lon]))return;var v=l.live(e.o);if(!isFinite(v))return;
-  var p=map.latLngToLayerPoint([st.lat,st.lon]),bx=[p.x-16,p.y-34,p.x+16,p.y];if(hit(bx))return;boxes.push(bx);stnMarker(e,v).addTo(bubbles)});
+  var C=circ(map.latLngToLayerPoint([st.lat,st.lon]),circleW(l,v));if(hit(C,4))return;boxes.push(C);stnMarker(e,v).addTo(bubbles)});
  for(;i<set.length;i++)model(set[i]);
- var band=z<8,changed=band!==lastBand||names.size!==OURS.size||[].some.call(Array.from(names),function(n){return !OURS.has(n)});lastBand=band;if(changed){OURS=names;refreshLabels();}}
-var lastBand=null;
+ // Hexagonal fill: plain values (analysis or forecast estimates, not observations) wherever there's room.
+ // Two passes over a map-anchored hexagonal lattice: the main grid at the target spacing, then a half-spaced grid
+ // that only fills real holes (a point is taken only if nothing is within about 3/4 of the spacing).
+ var f=F[l.k];if(f&&!noMk){var pb=map.getPixelBounds();[S,S/2].forEach(function(G){var hh=G*.866,j0=Math.floor(pb.min.y/hh),j1=Math.ceil(pb.max.y/hh);
+  for(var j=j0;j<=j1;j++){var off=(j&1)?G/2:0,x0=Math.floor((pb.min.x-off)/G),x1=Math.ceil((pb.max.x-off)/G);
+   for(var x=x0;x<=x1;x++){var ll=map.unproject(L.point(x*G+off,j*hh),z);if(!isLand(ll.lat,ll.lng))continue;var v=val(f,ll.lat,ll.lng);if(skip(v))continue;
+    if(place(ll.lat,ll.lng,v,null,Math.max(4,S*.75-circleW(l,v)))===null)continue;
+    (function(la,lo,v){bubble(la,lo,v,false,'grid:'+la.toFixed(3)+','+lo.toFixed(3),function(){inspectPoint(la,lo,placeName(la,lo))},null,'r',4).addTo(cityLayer)})(ll.lat,ll.lng,v)}}})}
+ // The basemap's own town names are hidden while value bubbles are showing (ours carry the names), and come back
+ // for the radar layers, which have no bubbles.
+ if(townsOff!==!noMk){townsOff=!noMk;refreshLabels()}}
+var townsOff=false;
 map.on('zoomend moveend',function(){layout();extremes()});
 
 // ---------- Location inspector ----------
@@ -526,10 +565,17 @@ function inspectPoint(lat,lon,title){lastInspect={lat:lat,lon:lon,title:title};i
  renderInspector({ll:[lat,lon],title:title||(pl.charAt(0).toUpperCase()+pl.slice(1)),kind:adjusted?'adj':'grid',src:adjusted?'NOAA analysis (station adjusted)':'NOAA 2.5 km analysis · '+validTxt(),t:g.t,tlbl:adjusted?'Estimated':'Analysis',
   prim:[['fl','Feels like',fmt(BY.fl,g.fl)],['td','Dew point',isFinite(g.td)?Math.round(g.td)+'°':'–'],['rh','Humidity',isFinite(rh)?Math.round(rh)+'%':'–'],
    windTile(g.ws,g.wd),['wg','Gusts',isFinite(g.wg)?Math.round(g.wg)+' mph':'–'],['cc','Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–']],
-  sec:[['vis','Visibility',visTxt(g.vis)],['p','Pressure',dim('Station readings only')]],
+  sec:[['vis','Visibility',visTxt(g.vis)],trendTile(lat,lon,g.t)||['p','Pressure',dim('Station readings only')]],
   near:nearHtml(nearby(lat,lon)),
-  prov:[['Source','NOAA RTMA 2.5 km analysis'],['Valid',validTxt()+' PT'],['Station adjustment',adjusted?(adj>0?'+':'')+Math.round(adj)+'° toward nearby stations at similar elevation (NOAA had '+Math.round(g.raw)+'°)':'None'],['Location',(title?esc(pl)+' · ':'')+lat.toFixed(3)+', '+lon.toFixed(3)]],
+  prov:[['Type','Analysis estimate for this point, not a station reading'],['Source','NOAA RTMA 2.5 km analysis'],['Valid',validTxt()+' PT'],['Updated',(pubTxt()||'–')+' PT'],['Station adjustment',adjusted?(adj>0?'+':'')+Math.round(adj)+'° toward nearby stations at similar elevation (NOAA had '+Math.round(g.raw)+'°)':'None'],['Location',(title?esc(pl)+' · ':'')+lat.toFixed(3)+', '+lon.toFixed(3)]],
   method:'<b>NOAA analysis.</b> NOAA’s Real-Time Mesoscale Analysis blends observations, satellite and a short model run onto a 2.5 km grid every 15 minutes. It is an estimate for this point, not a live reading.'+(adjusted?'<br><br><b>Station adjustment.</b> Public and our own stations that reported in the last 90 minutes nudge the temperature toward what they measured. The analysis is first brought to each station’s height; a station far above or below its grid cell, or reading more than 12° from it, is skipped. The nudge fades over a few miles and with elevation difference, so a valley station doesn’t change the ridge above it, and older readings count for less. Third-party stations are never used.':'')});}
+// When the analysis file was published (separate from the time it is valid for).
+function pubTxt(){var g=D&&D.generated_utc,d=g?new Date(g):null;return d&&!isNaN(d)?d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):''}
+// Where the temperature is heading over the next ~3 hours, from the forecast (not the analysis).
+function trendTile(lat,lon,t){if(!E||fcSteps.length<2||!isFinite(t))return null;var tg=Date.now()+3*3600000,bi=-1;
+ for(var i=1;i<fcSteps.length;i++){if(fcSteps[i].ms<Date.now()+3600000)continue;if(bi<0||Math.abs(fcSteps[i].ms-tg)<Math.abs(fcSteps[bi].ms-tg))bi=i}
+ if(bi<0)return null;var v=val(stepFields(bi).t,lat,lon);if(!isFinite(v))return null;var d=v-t;
+ return ['t','Trend · next few hours',Math.abs(d)<1?'Steady':(d>0?'↑ Rising ':'↓ Falling ')+Math.abs(Math.round(d))+'°','to '+Math.round(v)+'° by '+fcWhen(fcSteps[bi]).replace(/^\w+ /,'')+' · forecast']}
 function cmpTxt(d){return !isFinite(d)?'':Math.abs(d)<1?'about the same as the map estimate':Math.abs(Math.round(d))+'° '+(d>0?'warmer':'colder')+' than the map estimate'}
 function inspectStn(id){var e=obsStations().filter(function(x){return x.s.id===id})[0];if(!e){var p=lastInspect;closeInspector();return}var st=e.s,o=e.o;
  if(fcI){inspectPoint(st.lat,st.lon,st.name);lastInspect={stn:id};return}lastInspect={stn:id};
@@ -695,22 +741,24 @@ function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(locs.map(
 function shortPlace(lat,lon){var p=placeName(lat,lon);return p.replace(/^near /,'').replace(/^\d+ mi /,'')}
 // Warmest / coldest: compared across the named places in view (the same modeled set the markers use), so the
 // callout always names a real place and says it is an estimate.
-function extremes(){var box=$('tm-ext');box.innerHTML='';if(!D)return;var l=cur,f=F[l.k];if(!f||!(l.hi||l.lo))return;
+function extremes(){var box=$('tm-ext');box.innerHTML='';box.classList.remove('glass');if(!D)return;var l=cur,f=F[l.k];if(!f||!(l.hi||l.lo))return;
  var b=map.getBounds(),mx=null,mn=null;
  b=visBounds();var whole=b.getSouth()<33.2&&b.getNorth()>41.4&&b.getWest()<-123.6&&b.getEast()>-114.9,scope=whole?'statewide':'in view';
  if(l.k!=='vis')modelSet(map.getZoom(),true).forEach(function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(!isFinite(v))return;if(!mx||v>mx.v)mx={v:v,m:m};if(!mn||v<mn.v)mn={v:v,m:m}});
- var chip=function(lbl,e){if(!e)return;var m=e.m,c=l.col(e.v)||[90,110,130],btn=document.createElement('button');btn.className='glass';btn.type='button';
-  btn.innerHTML='<i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+fmt(l,e.v)+'</i><span><small>'+lbl+'</small>'+esc(m.name)+'<em>'+(scope==='statewide'?'Statewide':'In this view')+' · '+(fcI?'forecast':'estimate')+'</em></span>';
+ // One slim line: label, value and place for the extreme(s), then the scope.
+ var chip=function(lbl,e){if(!e)return;var m=e.m,c=l.col(e.v)||[90,110,130],btn=document.createElement('button');btn.type='button';
+  btn.innerHTML='<small><b class="lg">'+lbl+'</b><b class="sh" aria-hidden="true">'+(lbl===l.lo?'▼':'▲')+'</b></small><i style="background:'+css(c)+';color:'+(lum(c)>.72?'#0b1724':'#fff')+'">'+fmt(l,e.v)+'</i><span>'+esc(m.name)+'</span>';
   btn.setAttribute('aria-label',lbl+' of the places '+scope+', '+(fcI?'forecast':'estimated')+': '+fmt(l,e.v)+' at '+m.key);
   btn.onclick=function(){map.flyTo([m.lat,m.lon],Math.max(map.getZoom(),10),{duration:.8});map.once('moveend',function(){inspectPoint(m.lat,m.lon,m.key)})};box.appendChild(btn)};
- if(l.k==='ws'||l.k==='wg'){if(mx&&mx.v>=10)chip(l.hi,mx);return}
- if(l.k==='rp'||l.k==='pp'){if(mx&&mx.v>=(l.k==='rp'?.01:10)){chip(l.hi,mx);return}var dr=document.createElement('button');dr.className='glass';dr.type='button';dr.tabIndex=-1;
-  dr.innerHTML='<i style="background:var(--live);color:#0b1724">✓</i><span><small>Dry · fcst</small>No rain expected '+(scope==='statewide'?'statewide':'in view')+'</span>';box.appendChild(dr);return}
+ var slim=function(){if(!box.children.length)return;var em=document.createElement('em');em.className='tm-xs';em.textContent=(scope==='statewide'?'Statewide':'In view')+' · '+(fcI?'forecast':'estimate');box.appendChild(em);box.classList.add('glass')};
+ if(l.k==='ws'||l.k==='wg'){if(mx&&mx.v>=10)chip(l.hi,mx);slim();return}
+ if(l.k==='rp'||l.k==='pp'){if(mx&&mx.v>=(l.k==='rp'?.01:10)){chip(l.hi,mx);return}var dr=document.createElement('button');dr.type='button';dr.tabIndex=-1;
+  dr.innerHTML='<small>Dry</small><i style="background:var(--live);color:#0b1724">✓</i><span>No rain expected '+(scope==='statewide'?'statewide':'in view')+'</span>';box.appendChild(dr);slim();return}
  if(l.k==='vis'){var s=f.step,x0=Math.max(0,Math.floor((b.getWest()-D.west)/s)),x1=Math.min(f.nx-1,Math.ceil((b.getEast()-D.west)/s)),y0=Math.max(0,Math.floor((D.north-b.getNorth())/s)),y1=Math.min(f.ny-1,Math.ceil((D.north-b.getSouth())/s)),lo=null;
   for(var y=y0;y<=y1;y++)for(var x=x0;x<=x1;x++){var v=f.a[y*f.nx+x];if(v===D.missing)continue;v/=f.scale;if(!lo||v<lo.v)lo={v:v,lat:D.north-y*s,lon:D.west+x*s}}
   if(lo&&lo.v<3){var nm=shortPlace(lo.lat,lo.lon);chip(l.lo,{v:lo.v,m:{name:nm,key:placeName(lo.lat,lo.lon),lat:lo.lat,lon:lo.lon}})}
-  else{var nb=document.createElement('button');nb.className='glass';nb.type='button';nb.tabIndex=-1;nb.innerHTML='<i style="background:var(--live);color:#0b1724">✓</i><span><small>Fog</small>None in view right now</span>';box.appendChild(nb)}return}
- if(l.hi)chip(l.hi,mx);if(l.lo&&mn&&mx&&mn.m!==mx.m)chip(l.lo,mn);}
+  else{var nb=document.createElement('button');nb.type='button';nb.tabIndex=-1;nb.innerHTML='<small>Fog</small><i style="background:var(--live);color:#0b1724">✓</i><span>None in view right now</span>';box.appendChild(nb)}slim();return}
+ if(l.hi)chip(l.hi,mx);if(l.lo&&mn&&mx&&mn.m!==mx.m)chip(l.lo,mn);slim();}
 
 // ---------- Locate me ----------
 var me=null;$('tm-locate').onclick=function(){var btn=this;if(!navigator.geolocation)return;btn.classList.add('busy');

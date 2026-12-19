@@ -12,6 +12,6 @@ class_name = "AlertPush"
 tag = "v1-alert-push"
 new_sqlite_classes = ["AlertPush"]
 
-# Check NWS alerts every 2 minutes.
+# Check NWS alerts every 2 minutes; check map data freshness every 15 minutes (freshness.js).
 [triggers]
-crons = ["*/2 * * * *"]
+crons = ["*/2 * * * *", "*/15 * * * *"]
