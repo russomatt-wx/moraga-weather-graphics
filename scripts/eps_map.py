@@ -23,7 +23,7 @@ import eccodes
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "https://storage.googleapis.com/ecmwf-open-data"
+BASE = os.environ.get("ECMWF_BASE", "https://storage.googleapis.com/ecmwf-open-data")   # AWS mirror (ecmwf-forecasts) keeps runs back to 2023
 SOUTH, WEST, NORTH, EAST = 32.25, -124.75, 42.25, -113.75     # covers the map box (all of California) with one point to spare
 # Precipitation, radar-style rate and upper air use a wider box, so rain offshore and over Oregon/Nevada/Mexico isn't cut
 # off at the edge of California. Temperature stays on the box above (the terrain and calibration files are tied to it).
@@ -127,8 +127,12 @@ def fetch(run, step, stream, want, key=lambda d: d["param"], bb=None):
 
 def main():
     now = datetime.now(timezone.utc)
-    run = latest_run(now)
-    if os.environ.get("LAST_INIT") == run.strftime("%Y-%m-%dT%H:%MZ") and not os.environ.get("FORCE"):
+    # Archive mode (scripts/verify_archive.py): a fixed past run, every step from 0 h, ensemble only.
+    archive = os.environ.get("RUN_INIT")
+    run = datetime.strptime(archive, "%Y%m%d%H").replace(tzinfo=timezone.utc) if archive else latest_run(now)
+    if archive:
+        now = run
+    if not archive and os.environ.get("LAST_INIT") == run.strftime("%Y-%m-%dT%H:%MZ") and not os.environ.get("FORCE"):
         print("ECMWF run", run.isoformat(), "already published; nothing to do")
         return
     lead = lambda s: ((run + timedelta(hours=s)) - now).total_seconds() / 3600
@@ -182,6 +186,8 @@ def main():
         # Radar look: the main (single, higher-detail) run's precipitation rate at this moment and its type,
         # the same fields simulated-radar maps of ECMWF use. Not every step is published for every run.
         try:
+            if archive:
+                raise LookupError("archive mode: ensemble only")
             o = step_fields(run, s, ["tprate", "ptype"], "oper", bb=WIDE)[0]
             if "tprate" in o:
                 rate = np.maximum(0.0, o["tprate"][0]) * 3600 / 25.4                      # inches per hour
@@ -191,8 +197,11 @@ def main():
                     ty = np.where(pt == 1, 1, np.where(np.isin(pt, [5, 6]), 2, np.where(np.isin(pt, [3, 4, 7, 8, 12]), 3, 0)))
                     row["ty"] = np.where(rate * 25.4 >= 0.1, np.where(ty == 0, 1, ty), 0).astype(int).ravel().tolist()   # 1 rain, 2 snow, 3 mix/ice
         except Exception as e:
-            print(f"  +{s}h no main-run precipitation rate ({e.__class__.__name__})")
+            if not archive:
+                print(f"  +{s}h no main-run precipitation rate ({e.__class__.__name__})")
         try:
+            if archive:
+                raise LookupError("archive mode: ensemble only")
             u, _, _ = ua_fields(run, s)
             ua = {"h": s, "valid_utc": row["valid_utc"]}
             if "t850" in u:
@@ -208,7 +217,8 @@ def main():
             if len(ua) > 2:
                 ua_steps.append(ua)
         except Exception as e:
-            print(f"  +{s}h no upper-air fields ({e.__class__.__name__})")
+            if not archive:
+                print(f"  +{s}h no upper-air fields ({e.__class__.__name__})")
         out_steps.append(row)
         print(f"  +{s}h {row['members']} members {time.time() - t0:.0f}s  mean T {np.mean(row['t']) / 10:.1f}F"
               + (f"  max rain {max(row['rp']) / 100:.2f}in" if "rp" in row else ""))
@@ -219,7 +229,7 @@ def main():
            # precipitation fields (rp, r90, pp, p10, p25, rr, ty) are on this wider grid
            "p": {"north": float(plat[0]), "west": float(plon[0]), "nx": int(len(plon)), "ny": int(len(plat)), "step": 0.25},
            "steps": out_steps}
-    dest = ROOT / "map-eps"
+    dest = Path(os.environ.get("OUT_DIR", ROOT / "map-eps"))
     dest.mkdir(exist_ok=True)
     (dest / "norcal_eps.json").write_text(json.dumps(out, separators=(",", ":")))
     print("wrote", len(out_steps), "steps", (dest / "norcal_eps.json").stat().st_size // 1024, "KB")

@@ -1,0 +1,52 @@
+name: Forecast verification backfill
+# One-off: fill the R2 archive with past ECMWF ensemble runs and URMA analyses (both are kept publicly on AWS).
+# Run several date ranges side by side; anything already stored is skipped. See verify_archive.yml for secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: 'urma or ecmwf'
+        required: true
+        default: urma
+      start:
+        description: 'first day, YYYY-MM-DD'
+        required: true
+      end:
+        description: 'last day, YYYY-MM-DD'
+        required: true
+      every:
+        description: 'URMA: hours between analyses (3 matches the forecast steps)'
+        default: '3'
+      cycles:
+        description: 'ECMWF: runs to keep'
+        default: '00,12'
+permissions:
+  contents: read
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy eccodes boto3
+      - name: Backfill
+        env:
+          REQUIRE_R2: '1'
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'dwl-archive' }}
+          KIND: ${{ inputs.kind }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          EVERY: ${{ inputs.every }}
+          CYCLES: ${{ inputs.cycles }}
+        run: |
+          if [ "$KIND" = urma ]; then python scripts/verify_archive.py urma "$START" "$END" --every "$EVERY"
+          else python scripts/verify_archive.py ecmwf "$START" "$END" --cycles "$CYCLES"; fi
+          python scripts/verify_archive.py status

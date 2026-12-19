@@ -1,0 +1,42 @@
+name: Forecast verification archive
+# Saves every ECMWF ensemble run and NOAA's URMA analysis (the "truth") to the Cloudflare R2 bucket, so
+# Diablo Weather Lab's own forecast corrections can be trained and scored. scripts/verify_archive.py
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   (an R2 API token with Object Read & Write on the bucket)
+# and optionally the repository variable R2_BUCKET (default dwl-archive).
+on:
+  workflow_dispatch:
+  schedule:
+    # Every 3 hours. Each run catches up on anything from the last 2 days not yet stored, so skipped
+    # schedules lose nothing. URMA appears about 7 hours after its valid time.
+    - cron: '17 */3 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: verify-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy eccodes boto3
+      - name: Archive recent forecasts and analyses
+        env:
+          REQUIRE_R2: '1'
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'dwl-archive' }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 secrets not set yet; nothing archived (see the comments at the top of this file)"; exit 0
+          fi
+          python scripts/verify_archive.py recent && python scripts/verify_archive.py status
