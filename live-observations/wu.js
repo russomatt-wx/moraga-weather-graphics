@@ -221,6 +221,11 @@ export async function skyFor(city, env, solarNow, log) {
         // Rain reported at an airport within 15 miles and the light is dim (real cloud, not haze): it's raining
         // here too, even when the radar can't see it (low cloud bases sit under the beam).
         if (deck && deck.wetNear && ratio < 0.6) { s = { ...deck.wetNear }; }
+        // The opposite case: a dim sensor while the airports see clear sky or a few clouds. With a low sun
+        // (mornings, winter) the hills and trees shade the sensor, so the airports' sky is the better read.
+        else if (deck && ratio < 0.45 && Math.max(deck.cover || 0, deck.near || 0) <= 1) {
+          s = { text: 'Mostly sunny', code: 1, shaded_sensor: true };
+        }
         else if (cov >= 3 && s.code <= 2 && s.text !== 'Cloudy') {
           s = cov >= 4 && ratio < 0.9 ? { text: 'Cloudy', code: 3 } : { text: 'Mostly cloudy', code: 2 };
           s.thin_deck = true;
