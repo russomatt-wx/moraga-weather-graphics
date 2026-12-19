@@ -721,7 +721,9 @@ var me=null;$('tm-locate').onclick=function(){var btn=this;if(!navigator.geoloca
 
 // ---------- Loading and refreshing (paused while the tab is hidden) ----------
 function loadGrid(i){i=i||0;return fetch(DATA_URLS[i]+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<DATA_URLS.length)return loadGrid(i+1);throw 0});}
-var tRepaint=null;function liveChanged(){clearTimeout(tRepaint);tRepaint=setTimeout(function(){if(!D)return;applyCorrections();if(cur.k==='t'||cur.k==='fl'){paint();isolines()}layout();extremes()},500);}
+// Readings arrive one by one for ~20 s after opening. Apply them in batches (after a 1.2 s lull, or at least every
+// 8 s) rather than one at a time, so the colors don't keep shifting while someone is scrubbing the timeline.
+var tRepaint=null,firstPend=0;function liveChanged(){if(!firstPend)firstPend=Date.now();clearTimeout(tRepaint);tRepaint=setTimeout(function(){firstPend=0;if(!D)return;applyCorrections();if(cur.k==='t'||cur.k==='fl'){paint();isolines()}layout();extremes()},Date.now()-firstPend>8000?0:1200);}
 function refreshGrid(first){return loadGrid().then(function(d){lastOk=Date.now();if(D&&d.valid_utc===D.valid_utc)return;buildFields(d);attachRadar();cache={};applyCorrections();if(E)prepareEps();
   if(!NOW[cur.k])cur=BY.t;buildExplorer();setLayer(cur.k);status();var s=$('tm-status');if(s)s.remove();
   })
