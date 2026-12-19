@@ -235,21 +235,53 @@ function range(l){if(l.fixed)return l.fixed;if(l.col===TEMP)return [T_MIN,T_MAX]
  var ek=l.k==='fl'?'t':l.k;fcSteps.forEach(function(st){var a=st[ek];if(!a)return;for(var j=0;j<a.length;j++){if(a[j]<lo)lo=a[j];if(a[j]>hi)hi=a[j]}});
  lo=Math.floor(lo/10)*10;hi=Math.ceil(hi/10)*10;if(hi-lo<20)hi=lo+20;var r=[lo,hi];return (rangeCache[key]=r);}
 function fieldBox(f){return f.north!=null?{n:f.north,s:f.north-(f.ny-1)*f.step,w:f.west,e:f.west+(f.nx-1)*f.step,own:true}:{n:D.north,s:D.south,w:D.west,e:D.east}}
-function paint(){var l=cur,f=F[l.k];if(!f){if(overlay)overlay.setOpacity(0);return}if(overlay)overlay.setOpacity(1);var key=D.valid_utc+':'+fcI+':'+l.k+(l.k==='or'&&RAD?':'+RAD.valid_utc:'')+(l.k==='t'||l.k==='fl'||fcI?':'+corrV:''),B=fieldBox(f);
- if(!cache[key]){var W=B.own?1900:1700,mercY=function(la){return Math.log(Math.tan(Math.PI/4+la*Math.PI/360))},yN=mercY(B.n),yS=mercY(B.s);
-  var H=Math.round(W*(yN-yS)/((B.e-B.w)*Math.PI/180)),cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),im=g.createImageData(W,H),p=im.data;
-  for(var r=0;r<H;r++){var my=yN-(r+.5)/H*(yN-yS),lat=(2*Math.atan(Math.exp(my))-Math.PI/2)*180/Math.PI;
-   for(var c=0;c<W;c++){var lon=B.w+(c+.5)/W*(B.e-B.w),v=val(f,lat,lon);if(!isFinite(v))continue;var a=alphaOf(l,v);if(!a)continue;
-    // Model-domain edge (open ocean, Oregon, Nevada, Mexico): fade over the last half degree instead of a hard cut.
-    if(B.own)a=Math.round(a*Math.min(1,(lat-B.s)/.5,(B.n-lat)/.5,(lon-B.w)/.5,(B.e-lon)/.5));
-    var col=l.colAt?l.colAt(v,lat,lon):l.col(v),k=(r*W+c)*4;p[k]=col[0];p[k+1]=col[1];p[k+2]=col[2];p[k+3]=a;}}
-  g.putImageData(im,0,0);cache[key]=cv.toDataURL('image/png');}
- var bb=[[B.s,B.w],[B.n,B.e]];showField(cache[key],bb);}
-// Cross-fade: the new field fades in over the old one, which is removed afterwards, so the basemap never flashes.
-var pendField=null;
-function showField(url,bb){if(overlay&&overlay._url===url&&overlay.getBounds().equals(L.latLngBounds(bb)))return;if(pendField){map.removeLayer(pendField);pendField=null}
- var nx=L.imageOverlay(url,bb,{pane:'field',className:'tm-field',opacity:0}).addTo(map);pendField=nx;
- nx.once('load',function(){if(pendField!==nx)return;pendField=null;nx.setOpacity(1);var old=overlay;overlay=nx;if(old)setTimeout(function(){if(old!==overlay)map.removeLayer(old)},260)})}
+// Field layer: ONE canvas that stays on the map. Each time step is drawn straight into it (no PNG encode/decode,
+// no swapping of image layers), so scrubbing through time never shows the basemap between frames.
+// While the slider moves, a lighter image is drawn (still finer than the 2.5 km data); once it rests, the
+// full-detail image is computed in small slices between frames and swapped in.
+var FieldLayer=L.ImageOverlay.extend({_initImage:function(){var c=this._image=this._url;L.DomUtil.addClass(c,'leaflet-image-layer');
+ if(this._zoomAnimated)L.DomUtil.addClass(c,'leaflet-zoom-animated');if(this.options.className)L.DomUtil.addClass(c,this.options.className);c.onselectstart=L.Util.falseFn;c.onmousemove=L.Util.falseFn}});
+var fieldCv=null,fieldLayer=null,shownKey=null,shownHi=false,LRU=[],HI={},HIL=[],hiJob=null,fadeNext=false;
+function fieldSize(B,W){var mercY=function(la){return Math.log(Math.tan(Math.PI/4+la*Math.PI/360))};return {W:W,H:Math.round(W*(mercY(B.n)-mercY(B.s))/((B.e-B.w)*Math.PI/180)),yN:mercY(B.n),yS:mercY(B.s)}}
+function fieldRows(l,f,B,z,p,r0,r1){var W=z.W,H=z.H,yN=z.yN,yS=z.yS;
+ for(var r=r0;r<r1;r++){var my=yN-(r+.5)/H*(yN-yS),lat=(2*Math.atan(Math.exp(my))-Math.PI/2)*180/Math.PI;
+  for(var c=0;c<W;c++){var lon=B.w+(c+.5)/W*(B.e-B.w),v=val(f,lat,lon);if(!isFinite(v))continue;var a=alphaOf(l,v);if(!a)continue;
+   // Model-domain edge (open ocean, Oregon, Nevada, Mexico): fade over the last half degree instead of a hard cut.
+   if(B.own)a=Math.round(a*Math.min(1,(lat-B.s)/.5,(B.n-lat)/.5,(lon-B.w)/.5,(B.e-lon)/.5));
+   var col=l.colAt?l.colAt(v,lat,lon):l.col(v),k=(r*W+c)*4;p[k]=col[0];p[k+1]=col[1];p[k+2]=col[2];p[k+3]=a;}}}
+function fullW(B){return B.own?1900:1700}
+function fieldKey(l,i){return D.valid_utc+':'+i+':'+l.k+(l.k==='or'&&RAD?':'+RAD.valid_utc:'')+(l.k==='t'||l.k==='fl'||i?':'+corrV:'')}
+function lowIm(l,f,B,key){var im=cache[key];if(!im){var z=fieldSize(B,Math.round(fullW(B)/2.6));im=new ImageData(z.W,z.H);fieldRows(l,f,B,z,im.data,0,z.H);cache[key]=im;LRU.push(key);while(LRU.length>32)delete cache[LRU.shift()]}return im}
+function paint(){var l=cur,f=F[l.k];if(!f){if(fieldLayer)fieldLayer.setOpacity(0);return}
+ var key=fieldKey(l,fcI),B=fieldBox(f);prefetch();
+ if(fadeNext){fadeNext=false;ghost()}
+ if(key===shownKey&&fieldLayer){fieldLayer.setOpacity(1);if(!shownHi)hiRes(key,l,f,B);return}
+ if(hiJob){clearTimeout(hiJob.t);cancelAnimationFrame(hiJob.f);hiJob=null}
+ var im=HI[key];shownHi=!!im;
+ if(!im)im=lowIm(l,f,B,key);
+ showIm(im,B);shownKey=key;if(!shownHi)hiRes(key,l,f,B);}
+function showIm(im,B){var bb=L.latLngBounds([[B.s,B.w],[B.n,B.e]]);
+ if(!fieldLayer){fieldCv=document.createElement('canvas');fieldLayer=new FieldLayer(fieldCv,bb,{pane:'field',className:'tm-field'}).addTo(map)}
+ else if(!fieldLayer.getBounds().equals(bb))fieldLayer.setBounds(bb);
+ if(fieldCv.width!==im.width||fieldCv.height!==im.height){fieldCv.width=im.width;fieldCv.height=im.height}
+ fieldCv.getContext('2d').putImageData(im,0,0);fieldLayer.setOpacity(1);}
+// Full detail once the slider rests: ~10 ms of rows per frame, so the page stays responsive; dropped if the step changes.
+function hiRes(key,l,f,B){if(hiJob&&hiJob.key===key)return;if(hiJob){clearTimeout(hiJob.t);cancelAnimationFrame(hiJob.f)}
+ var z=fieldSize(B,fullW(B)),im=null,r=0,job=hiJob={key:key,f:0};
+ job.t=setTimeout(function step(){if(hiJob!==job)return;if(!im)im=new ImageData(z.W,z.H);var t0=performance.now();
+  while(r<z.H&&performance.now()-t0<10){var r1=Math.min(z.H,r+8);fieldRows(l,f,B,z,im.data,r,r1);r=r1}
+  if(r<z.H){job.f=requestAnimationFrame(step);return}
+  hiJob=null;HI[key]=im;HIL.push(key);while(HIL.length>3)delete HI[HIL.shift()];if(shownKey===key){showIm(im,B);shownHi=true}},220)}
+// In idle time, pre-draw the other forecast steps of the chosen layer (nearest first), so scrubbing mostly just
+// shows images that are already drawn. Stops as soon as the layer or step changes; one step per idle slot.
+var preT=null,preGen=0;function prefetch(){clearTimeout(preT);var g=++preGen;preT=setTimeout(function(){if(!E||!D||g!==preGen)return;var l=cur,c=fcI,order=[],j=0;
+ for(var d=1;d<fcSteps.length;d++)[c+d,c-d].forEach(function(i){if(i>=0&&i<fcSteps.length)order.push(i)});
+ var idle=window.requestIdleCallback?function(cb){return requestIdleCallback(cb,{timeout:250})}:function(cb){return setTimeout(cb,40)};
+ (function next(){if(g!==preGen||cur!==l)return;while(j<order.length){var i=order[j++],f=stepFields(i)[l.k];if(!f)continue;var k=fieldKey(l,i);if(cache[k]||HI[k])continue;lowIm(l,f,fieldBox(f),k);break}if(j<order.length)idle(next)})()},600)}
+// Layer switches cross-fade: a snapshot of the old field fades out ON TOP of the new one, so the basemap never shows through.
+function ghost(){if(!fieldLayer||!fieldCv.width||+fieldLayer.options.opacity===0)return;var g=document.createElement('canvas');g.width=fieldCv.width;g.height=fieldCv.height;g.getContext('2d').drawImage(fieldCv,0,0);
+ var gl=new FieldLayer(g,fieldLayer.getBounds(),{pane:'field',className:'tm-field-ghost'}).addTo(map);
+ requestAnimationFrame(function(){requestAnimationFrame(function(){gl.setOpacity(0)})});setTimeout(function(){map.removeLayer(gl)},330)}
 // Isotherms: marching squares on the grid itself, so the lines agree exactly with the colors.
 function isolines(){if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}var l=cur,f=F[l.k];if(!l.iso||!f)return;
  var nx=f.nx,ny=f.ny,M=D.missing,s=f.step,minor=[],major=[],step=l.iso,N0=f.north!=null?f.north:D.north,W0=f.west!=null?f.west:D.west,P=function(x,y){return [N0-y*s,W0+x*s]};
@@ -321,7 +353,7 @@ function setLayer(k){var L0=BY[k];if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').inn
  if(cur.fcOnly&&!fcI&&fcSteps.length>1){setStep(1);}try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
  var u=new URL(location.href);if(k==='t')u.searchParams.delete('layer');else u.searchParams.set('layer',k);history.replaceState(null,'',u);
  document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k))});
- if(!D)return;paint();isolines();legend();layout();arrows();extremes();}
+ if(!D)return;fadeNext=true;paint();isolines();legend();layout();arrows();extremes();}
 
 // ---------- Bubbles ----------
 var bubbles=L.layerGroup().addTo(map),cityLayer=L.layerGroup().addTo(map),selKey=null;
@@ -617,9 +649,12 @@ function timeline(){var box=$('tm-time');if(fcSteps.length<2){if(!box.hidden){bo
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
  document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog: current analysis only, no forecast':''});}
 function setStep(i){i=Math.max(0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
- timeline();status();paint();isolines();legend();layout();arrows();extremes();
+ timeline();status();paint();isoSoon();legend();layout();arrows();extremes();
  if(lastInspect&&!$('mi').hidden){var li=lastInspect;if(li.stn)inspectStn(li.stn);else inspectPoint(li.lat,li.lon,li.title)}}
-$('tm-slider').addEventListener('input',function(){stopPlay();setStep(+this.value)});
+// One step per screen refresh at most: fast drags skip straight to where the finger is.
+var slPend=null;$('tm-slider').addEventListener('input',function(){stopPlay();if(slPend===null)requestAnimationFrame(function(){var v=slPend;slPend=null;setStep(v)});slPend=+this.value});
+// Contour lines are redrawn once the timeline rests (old ones are cleared at once, so they never disagree with the colors).
+var isoT=null;function isoSoon(){clearTimeout(isoT);if(isoLayer){map.removeLayer(isoLayer);isoLayer=null;isoMinor=null}isoT=setTimeout(isolines,180)}
 function stopPlay(){if(playT){clearInterval(playT);playT=null}$('tm-play').innerHTML='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';$('tm-play').setAttribute('aria-label','Play forecast')}
 $('tm-play').onclick=function(){if(playT){stopPlay();return}if(fcI>=fcSteps.length-1)setStep(0);this.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';this.setAttribute('aria-label','Pause forecast');
  playT=setInterval(function(){if(document.hidden)return;if(fcI>=fcSteps.length-1){stopPlay();return}setStep(fcI+1)},1100);};
