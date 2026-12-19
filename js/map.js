@@ -122,8 +122,9 @@ var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoo
  .setView(home?[home.lat,home.lon]:(window.innerWidth<600?[36.6,-119.3]:[37.25,-119.3]),home?10:(window.innerWidth<600?5.5:6.5));
 [['field',320],['iso',326],['roads',330],['arrows',340],['labels',450]].forEach(function(p){map.createPane(p[0]);map.getPane(p[0]).style.zIndex=p[1];map.getPane(p[0]).style.pointerEvents='none'});
 var PM='basemap/california.pmtiles',theme;
+var TDPR=Math.min(window.devicePixelRatio||1,2); // 3x tiles triple basemap memory on iPhones for no visible gain
 try{theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':THEME==='black'?'black':'dark',lang:'en'})}catch(_){theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':'dark',lang:'en'})}
-protomapsL.leafletLayer({url:PM,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
+protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
 // Borders and highways sit above the color field, drawn with our own styles so they read clearly on any color.
 var zi=function(st){return function(z){for(var i=1;i<st.length;i++)if(z<=st[i][0]){var a=st[i-1],b=st[i],t=(z-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t))}return st[st.length-1][1]}};
 var INK=LIGHT?{hw:'rgba(40,52,66,.62)',cas:'rgba(255,255,255,.6)',maj:'rgba(40,52,66,.3)',mn:'rgba(40,52,66,.16)',st:'#3a4d63',stc:'rgba(255,255,255,.85)',co:'rgba(25,35,50,.28)'}
@@ -140,7 +141,7 @@ var lineRules=[
  {dataLayer:'roads',symbolizer:new protomapsL.LineSymbolizer({color:INK.hw,width:hwW}),filter:isHw},
  {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.stc,width:function(z){return stW(z)+2.6}}),filter:isState},
  {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.st,width:stW}),filter:isState}];
-protomapsL.leafletLayer({url:PM,paintRules:lineRules,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
+protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,paintRules:lineRules,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
 // Route badges: blue interstate, white US route, green state route.
 // Route shields drawn in the shape of the real signs: Interstate (red/white/blue), US route (black and white),
 // California state route (green spade).
@@ -167,7 +168,7 @@ var OURS=new Set(),normName=function(n){return String(n||'').toLowerCase().repla
 var labelRules=theme.labelRules.map(function(r){if(r.dataLayer!=='places')return r;var f0=r.filter;
  return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};if(townsOff)return false;if(map.getZoom()<8&&p.kind!=='region'&&p.kind!=='country')return false;return true}})});
 labelRules.push(shieldRule);
-var labelLayer=protomapsL.leafletLayer({url:PM,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
+var labelLayer=protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
 var scaleCtl=L.control.scale({position:'bottomleft',imperial:true,metric:false,maxWidth:100}).addTo(map);
 function placeScale(){var c=map.getContainer().querySelector('.leaflet-bottom.leaflet-left');if(!c)return;if(DESK.matches){c.style.bottom='';return}
  var d=$('tm-dock').getBoundingClientRect(),mi=$('mi'),top=d.top;if(!mi.hidden){var r=mi.getBoundingClientRect();top=Math.min(top,r.top)}c.style.bottom=Math.max(0,window.innerHeight-top+4)+'px'}
@@ -294,7 +295,7 @@ function hiRes(key,l,f,B){if(hiJob&&hiJob.key===key)return;if(hiJob){clearTimeou
  job.t=setTimeout(function step(){if(hiJob!==job)return;if(!im)im=new ImageData(z.W,z.H);var t0=performance.now();
   while(r<z.H&&performance.now()-t0<10){var r1=Math.min(z.H,r+8);fieldRows(l,f,B,z,im.data,r,r1);r=r1}
   if(r<z.H){job.f=requestAnimationFrame(step);return}
-  hiJob=null;HI[key]=im;HIL.push(key);while(HIL.length>3)delete HI[HIL.shift()];if(shownKey===key){showIm(im,B);shownHi=true}},220)}
+  hiJob=null;HI[key]=im;HIL.push(key);while(HIL.length>2)delete HI[HIL.shift()];if(shownKey===key){showIm(im,B);shownHi=true}},220)}
 // In idle time, pre-draw the other forecast steps of the chosen layer (nearest first), so scrubbing mostly just
 // shows images that are already drawn. Stops as soon as the layer or step changes; one step per idle slot.
 var preT=null,preGen=0;function prefetch(){clearTimeout(preT);var g=++preGen;preT=setTimeout(function(){if(!E||!D||g!==preGen)return;var l=cur,c=fcI,order=[],j=0;
@@ -394,7 +395,7 @@ function buildExplorer(){var cats=[],box=$('mx-cats');LAYERS.forEach(function(l)
 function explorer(open){var mx=$('mx');if(open===undefined)open=mx.hidden;if(open)buildExplorer();mx.hidden=!open;$('tm-layer-btn').setAttribute('aria-expanded',String(open));if(D){layout();extremes()}
  if(open){if(!DESK.matches)closeInspector();var a=mx.querySelector('[aria-pressed="true"]');if(a)a.focus({preventScroll:true});}}
 $('tm-layer-btn').onclick=function(){explorer()};$('mx-x').onclick=function(){explorer(false);$('tm-layer-btn').focus()};
-function setLayer(k){var L0=BY[k];if(k==='d24'&&!PAST)loadPast();if(k==='an'&&!NORM){loadNormals();}if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').innerHTML='<span>Loading upper-air data…</span>';loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(k)});return}if(!L0||!hasLayer(L0)||(fcI&&!F[k]&&k!=='d24'&&k!=='an')||(L0.obs&&!NOW[k]))k='t';cur=BY[k];
+function setLayer(k){var L0=BY[k];if(k==='d24'&&!PAST)loadPast();if(k==='an'&&!NORM){loadNormals();}if(L0&&L0.ua&&!UA&&!uaFail&&E){$('tm-src').innerHTML='<span>Loading upper-air data…</span>';loadUA().then(function(){if(fcI)F=stepFields(fcI);buildExplorer();setLayer(k)});return}if(!L0||!hasLayer(L0)||(fcI&&!F[k]&&k!=='d24'&&k!=='an')||(L0.obs&&!NOW[k]))k='t';cur=BY[k];if(fcI)fcExtra(F);
 // Rain and the upper-air charts are forecast only: choosing one at "Now" moves the timeline to the first forecast period.
  if((cur.fcOnly||cur.ua)&&!fcI&&fcSteps.length>1){setStep(1);}try{localStorage.setItem('dwl-map-layer',k)}catch(_){}
  var u=new URL(location.href);if(k==='t')u.searchParams.delete('layer');else u.searchParams.set('layer',k);history.replaceState(null,'',u);
@@ -729,7 +730,13 @@ function d24For(ms,t){var p=ms-864e5,ta=Date.parse(D.valid_utc.replace(/Z?$/,'Z'
  else if(E&&E.all&&E.ref&&E.ref.t){var e=null;E.all.forEach(function(x){if(x.ms===p)e=x});if(e&&e.t){var dl=new Float32Array(e.t.length);for(var q=0;q<dl.length;q++)dl[q]=e.t[q]-E.ref.t[q];
    prev=new Int16Array(nx*ny);for(var y=0;y<ny;y++){var la=D.north-y*D.step;for(var x=0;x<nx;x++){var k=y*nx+x;prev[k]=D.t[k]===M?M:Math.round(D.t[k]+eBil(dl,la,D.west+x*D.step))}}}}
  if(!prev)return null;var o=new Int16Array(nx*ny);for(var k2=0;k2<o.length;k2++)o[k2]=t[k2]===M||prev[k2]===M?M:t[k2]-prev[k2];return o}
-function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fcSteps[i],ref=E.ref,M=D.missing,h=(s.ms-Date.parse(D.valid_utc.replace(/Z?$/,'Z')))/3600000,decay=Math.exp(-h/6),out={};
+// Anomaly and 24-hour change are worked out only for the layer on screen (they are full-size grids per step).
+function fcExtra(o){if(!o||!o._t)return o;var nx=D.nx,ny=D.ny;
+ if(cur.k==='an'&&!o.an&&NORM){var a=anFor(o._t,o._ms);if(a)o.an=field(a,nx,ny,D.step)}
+ if(cur.k==='d24'&&!o._dT){o._dT=1;var d=d24For(o._ms,o._t);if(d)o.d24=field(d,nx,ny,D.step)}return o}
+// Phones run out of memory with every step kept: hold the most recent 24.
+var fcSeq=0;function fcKeep(i,o){o._seq=++fcSeq;fcCache[i]=o;var ks=Object.keys(fcCache);while(ks.length>24){var old=null;ks.forEach(function(k){if(+k!==fcI&&fcCache[k]!==o&&(old===null||fcCache[k]._seq<fcCache[old]._seq))old=k});if(old===null)break;delete fcCache[old];ks=Object.keys(fcCache)}return o}
+function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcExtra(fcCache[i]);var s=fcSteps[i],ref=E.ref,M=D.missing,h=(s.ms-Date.parse(D.valid_utc.replace(/Z?$/,'Z')))/3600000,decay=Math.exp(-h/6),out={};
  // Near-term: tonight's detailed analysis plus the ensemble's change. Later: the ensemble itself, adjusted for
  // terrain height (cooler on higher ground). The blend shifts from the first to the second over ~6 hours, so
  // tonight's valley-and-ridge pattern doesn't get carried into tomorrow afternoon.
@@ -741,7 +748,7 @@ function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fc
   // gets only how that bias differs from the bias at analysis time.
   if(bS)near+=bs-bBil(bR,la,lo);
   t[k]=Math.round(wN>=1||!s.t?near:wN*near+(1-wN)*(eBil(s.t,la,lo)+bs+LAPSE*(eBil(TER.zsA,la,lo)-Z[k])))}}
- out.t=field(t,nx,ny,D.step);var an=anFor(t,s.ms);if(an)out.an=field(an,nx,ny,D.step);var d24=d24For(s.ms,t);if(d24)out.d24=field(d24,nx,ny,D.step);
+ out.t=field(t,nx,ny,D.step);out._t=t;out._ms=s.ms;fcExtra(out);
  if(s.rr){out.rr=pField(s.rr);if(s.ty)out.ty=pField(s.ty,true)}if(s.rp){out.rp=pField(s.rp);out.pp=pField(s.pp)}if(s.ra){out.ra=pField(s.ra);if(s.a90)out.a90=pField(s.a90)}UKEYS.forEach(function(k){if(s[k])out[k]=pField(s[k])});
  var C=D.coarse;if(C){var n2=C.nx*C.ny,mk=function(){var a=new Int16Array(n2);a.fill(M);return a},td=mk(),ws=mk(),wg=mk(),cc=mk(),wd=mk(),rh=mk(),rp=mk(),pp=mk();
   for(var y2=0;y2<C.ny;y2++){var la2=D.north-y2*C.step;for(var x2=0;x2<C.nx;x2++){var j=y2*C.nx+x2,lo2=D.west+x2*C.step,tt=val(out.t,la2,lo2);if(!isFinite(tt))continue;
@@ -755,7 +762,7 @@ function stepFields(i){if(!i)return NOW;if(fcCache[i])return fcCache[i];var s=fc
   if(s.cc)out.cc=field(cc,C.nx,C.ny,C.step);if(s.u)out.wd=field(wd,C.nx,C.ny,C.step,1,true);
   if(out.td&&out.ws){var fl=new Int16Array(nx*ny);for(var y3=0;y3<ny;y3++){var la3=D.north-y3*D.step;for(var x3=0;x3<nx;x3++){var q3=y3*nx+x3;if(t[q3]===M){fl[q3]=M;continue}var lo3=D.west+x3*D.step;
     fl[q3]=Math.round(feels(t[q3],val(out.td,la3,lo3),val(out.ws,la3,lo3)||0))}}out.fl=field(fl,nx,ny,D.step);}}
- fcCache[i]=out;return out;}
+ return fcKeep(i,out);}
 function runZ(){var r=new Date(E.init_utc.replace(/Z?$/,'Z'));return ('0'+r.getUTCHours()).slice(-2)+'Z'}
 function runLbl(){var r=new Date(E.init_utc.replace(/Z?$/,'Z'));return 'ECMWF '+runZ()+' '+r.toLocaleString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})}
 function runTxt(){var r=new Date(E.init_utc.replace(/Z?$/,'Z'));return r.toLocaleString('en-US',{weekday:'short',hour:'numeric',timeZone:'America/Los_Angeles'})}
