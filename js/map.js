@@ -16,7 +16,9 @@ var hx=function(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),p
 // Temperature colors: one fixed scale everywhere (field, markers, legend, inspector), never stretched by place,
 // date, zoom or model. Anchors are interpolated smoothly; the 50s are green, 60s-70s yellow, 80s orange, 90s+ red.
 var DIVT=ramp([[-20,'#2B2D8F'],[-12,'#2F6FD0'],[-6,'#5FB0E6'],[-2,'#BFE3F2'],[0,'#F2F2EE'],[2,'#F6D9B5'],[6,'#F3A45C'],[12,'#E5562F'],[20,'#9E1530']].map(function(a){return [a[0],hx(a[1])]}));
-var T_MIN=-20,T_MAX=130,TEMP=ramp([[-20,'#FFF4FA'],[0,'#F5DEF1'],[20,'#E9C6E8'],[30,'#A69AE5'],[40,'#477FE0'],[45,'#24B8DF'],[50,'#20C99A'],[55,'#39D65D'],[60,'#A5DE3F'],[65,'#D9DF37'],[70,'#F5DF36'],[80,'#FFAD32'],[90,'#F36B32'],[100,'#E93640'],[110,'#D72C58'],[120,'#C52A91'],[130,'#A922B8']].map(function(a){return [a[0],hx(a[1])]}));
+// Temperature (°F): one fixed scale for the field, bubbles, legend and inspector, never stretched to the view.
+// The legend covers -20 to 130; past those the colors keep going (paler below, deeper above) instead of clamping.
+var T_MIN=-20,T_MAX=130,TEMP_ST=[[-40,'#FCF1F8'],[-20,'#F5D7E9'],[-10,'#D9B9E5'],[0,'#A99BE8'],[10,'#806FD1'],[20,'#6484DF'],[30,'#477FE0'],[40,'#28B8DB'],[50,'#24C96B'],[55,'#39D65D'],[60,'#F0DC32'],[70,'#F5A52E'],[80,'#ED6332'],[90,'#DF303D'],[100,'#C92D49'],[110,'#BD258D'],[120,'#A922B8'],[130,'#8E1CA5'],[150,'#5A1270']],TEMP=ramp(TEMP_ST.map(function(a){return [a[0],hx(a[1])]}));
 var DEW=ramp([[0,[146,104,66]],[20,[186,142,84]],[32,[208,190,118]],[42,[132,196,104]],[52,[38,172,132]],[60,[28,138,190]],[68,[70,86,200]],[76,[132,56,170]]]);
 // Rain per period (inches) and chance of rain (%)
 // Accumulated rain: fixed inch anchors, same everywhere in the state; under .01" is dry and left uncolored.
@@ -361,14 +363,14 @@ function status(){var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot s
 // ---------- Legend, layer button, explorer ----------
 function fmt(l,v){if(!isFinite(v))return '–';if(l.signed){var n=Math.round(v);return (n>0?'+':n<0?'−':'')+Math.abs(n)+'°'}if(l.ua)return Math.round(v)+(l.k==='t850'?'°C':l.k==='r700'?'%':l.k==='w250'?' kt':'');if(l.k==='rp'||l.k==='ra')return v<.005?'0':v<.995?v.toFixed(2).replace(/^0/,''):v.toFixed(1);if(l.k==='vis')return v>=10?'10+':v<1?(Math.round(v*4)/4).toString().replace(/^0/,''):Math.round(v).toString();
  if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';return Math.round(v)+(l.k==='cc'||l.k==='rh'||l.k==='pp'?'%':(l.k==='ws'||l.k==='wg')?'':'°');}
-function rampCss(l,lo,hi){var st=[],n=24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
+function rampCss(l,lo,hi){var st=[],n=l.col===TEMP?75:24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
 function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=l.k==='or'?'linear-gradient(90deg,'+DBZ_ST.map(function(a,i){return a[1]+' '+(i/(DBZ_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rr'?'linear-gradient(90deg,'+RR_ST.map(function(a,i){return a[1]+' '+(i/(RR_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rp'?'linear-gradient(90deg,'+RAIN_ST.map(function(a,i){return a[1]+' '+(i/(RAIN_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='ra'?'linear-gradient(90deg,'+RAINT_ST.map(function(a,i){return a[1]+' '+(i/(RAINT_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':rampCss(l,lo,hi);
  var div=l.k==='t850'?10:l.k==='z500'?18:l.k==='th'?30:l.k==='r700'?25:l.k==='w250'?26:l.k==='rp'?.25:l.k==='cc'||l.k==='rh'||l.k==='pp'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
  var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.k==='ra')return last?'8+ in':String(t).replace(/^0/,'');if(l.k==='rr'||l.k==='or')return t;if(l.ua)return Math.round(t)+(last?' '+l.unit:'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
  if(l.k==='rp')tk=[.01,.1,.5,1,2];if(l.k==='ra')tk=[.01,.1,.5,1,2,4,8];if(l.k==='rr')tk=['Light','Moderate','Heavy'];if(l.k==='or')tk=['5','25','45','65 dBZ'];
  // Temperature: labels sit at their true place on the (fixed) scale.
  var tt=$('tm-ticks');tt.classList.toggle('abs',l.col===TEMP);
- if(l.col===TEMP)tt.innerHTML=[20,40,60,80,100,120].map(function(t){return '<span style="left:'+((t-lo)/(hi-lo)*100).toFixed(2)+'%">'+t+'°</span>'}).join('');
+ if(l.col===TEMP)tt.innerHTML=[-20,0,20,40,60,80,100,130].map(function(t){var x=(t-lo)/(hi-lo)*100;return '<span style="left:'+x.toFixed(2)+'%'+(x<=0?';transform:none':x>=100?';transform:translateX(-100%)':'')+'">'+(t<0?'−'+(-t):t)+'°</span>'}).join('');
  else tt.innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
