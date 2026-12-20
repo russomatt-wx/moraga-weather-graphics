@@ -44,10 +44,24 @@ function readPage() {
       temp: num(q('#public-current-temp')?.textContent),
       condition: q('#public-current-condition')?.textContent.trim() || '',
       ...iconOf(q('#public-hero-icon img')),
+      high: num(q('#public-high-low')?.textContent.match(/H:\s*(-?\d+)/)?.[1]),
+      low: num(q('#public-high-low')?.textContent.match(/L:\s*(-?\d+)/)?.[1]),
+      wind: q('#public-wind')?.textContent.trim() || null,          // e.g. "NW 6" (mph) or "Calm"
+      gust: num(q('#public-gust')?.textContent),
+      humidity: num(q('#public-humidity')?.textContent),
+      dew_point: num(q('#public-dew')?.textContent),
+      pressure: num(q('#public-pressure')?.textContent),            // inHg
+      pressure_trend: q('#public-pressure-trend')?.textContent.trim() || null, // only set from real tendency data
+      rain_today: q('#public-rain')?.textContent.trim() || null,    // observed since midnight
       station: (status.match(/Station\s+([A-Z0-9]+)/) || [])[1] || null,
       observed: (status.match(/observed\s+([0-9:]+\s*[AP]M)/i) || [])[1] || null,
       status
     },
+    alerts: [...document.querySelectorAll('#public-alerts .dwl-alert')].map(a => ({
+      title: a.querySelector('.dwl-alert-title')?.textContent.trim() || '',
+      when: a.querySelector('.dwl-alert-when')?.textContent.trim() || '',
+      level: (a.className.match(/is-(\w+)/) || [])[1] || null
+    })).filter(a => a.title),
     hours, days
   };
 }
@@ -68,7 +82,7 @@ async function snapshot(page, loc) {
   if (!Number.isFinite(d.current.temp) || d.days.length < 7) throw Error('incomplete page');
   return { version: 1, id: loc.id, key: loc.key, name: d.name || loc.heading || loc.key, region: loc.region,
     generated_utc: new Date().toISOString(), link: SITE + '?city=' + encodeURIComponent(loc.key),
-    current: d.current, hours: d.hours.slice(0, 12), days: d.days.slice(0, 10) };
+    current: d.current, alerts: d.alerts, hours: d.hours.slice(0, 12), days: d.days.slice(0, 10) };
 }
 
 (async () => {
