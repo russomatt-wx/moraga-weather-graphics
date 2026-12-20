@@ -1,0 +1,47 @@
+name: Widget feed
+# Twice an hour: reads each location's Local page from the published site (scripts/widget_snapshot.js)
+# and publishes one small JSON per location to the widget-data branch, as a single commit that replaces
+# the previous one. The iOS widget reads it from raw.githubusercontent.com.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/widget_snapshot.js'
+      - '.github/workflows/widget_feed.yml'
+  schedule:
+    - cron: '14,44 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: widget-feed
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      # Start from the files already published, so a location that fails this run keeps its last snapshot.
+      - name: Previous snapshots
+        run: |
+          mkdir -p widget-data
+          git fetch -q --depth 1 origin widget-data && git --work-tree=widget-data checkout FETCH_HEAD -- . || echo 'no previous feed'
+          git reset -q
+      - run: node scripts/widget_snapshot.js widget-data
+      - name: Publish to the widget-data branch (latest only)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd widget-data
+          rm -rf .git
+          git init -q -b widget-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add *.json
+          git commit -q -m "Widget feed $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" widget-data:widget-data
