@@ -1,163 +1,321 @@
 /* Diablo Weather Lab: Local page redesign (preview).
    Active only when <html> has the "v2" class (?v2=1). Everything is scoped to html.v2, so the live page is unchanged.
-   Spacing follows a 4px scale. Colors: deep navy base, cyan for interaction and selected states. */
+   Follows the redesign mockups: deep navy panels with a fine cyan edge, small uppercase section titles,
+   a compact aligned 10-day table, a slim 36-hour strip, and map / radar preview cards. */
 
 html.v2 {
-  --v2-bg: #071726;
-  --v2-s1: #0c2237;            /* primary surfaces */
-  --v2-s2: #102a42;            /* secondary surfaces */
+  --v2-bg: #061423;
+  --v2-s1: #0b2136;
+  --v2-s2: #0f2a43;
   --v2-cyan: #36c9ea;
-  --v2-blue: #478fea;
-  --v2-violet: #a68aff;
-  --v2-amber: #f5b13d;
+  --v2-cyan-2: #5fd6f7;
+  --v2-amber: #f6c443;
   --v2-text: #ffffff;
-  --v2-text-2: #c4d4e4;
-  --v2-muted: #8ea6bc;
-  --v2-line: rgba(140, 190, 230, .14);
-  --v2-line-2: rgba(140, 190, 230, .22);
-  --v2-edge: rgba(54, 201, 234, .28);
-  --v2-r: 20px;
-  --v2-r-sm: 14px;
+  --v2-text-2: #c8d6e4;
+  --v2-muted: #8fa6bb;
+  --v2-line: rgba(140, 190, 230, .13);
+  --v2-line-2: rgba(140, 190, 230, .2);
+  --v2-edge: rgba(54, 201, 234, .42);
+  --v2-r: 18px;
   --v2-pad: 16px;
   --v2-gap: 12px;
 }
+html.v2 body.public-mode { background: radial-gradient(120% 60% at 50% 0%, #0c2a45 0%, var(--v2-bg) 60%) fixed, var(--v2-bg) !important; }
 
-/* ---------- Surfaces: one restrained treatment instead of glowing outlines everywhere ---------- */
+/* ---------- Header, tabs, location ---------- */
+html.v2 body #public-shell .dwl-header { display: flex !important; flex-direction: column; align-items: center; padding: 14px 0 6px !important; background: none !important; border: 0 !important; box-shadow: none !important; min-height: 0 !important; }
+html.v2 body #public-shell .dwl-brand { display: flex !important; align-items: center; justify-content: center; gap: 10px; }
+html.v2 body #public-shell .dwl-mark { width: 62px !important; height: auto !important; }
+html.v2 body #public-shell .dwl-wordmark { display: grid !important; grid-template-columns: auto auto; column-gap: .32em; line-height: 1.02 !important; text-align: left; }
+html.v2 body #public-shell .dwl-wordmark span { font: 800 20px/1.05 'Outfit', var(--font-ui), sans-serif !important; letter-spacing: .14em !important; color: #fff !important; text-transform: uppercase; background: none !important; -webkit-text-fill-color: #fff !important; }
+html.v2 body #public-shell .dwl-wm-1 { grid-column: 1 / -1; }
+html.v2 body #public-shell .dwl-tagline { display: block !important; margin-top: 8px !important; font: 600 10.5px/1 var(--font-ui), sans-serif !important; letter-spacing: .14em !important; text-transform: uppercase; color: var(--v2-cyan-2) !important; opacity: .9; }
+html.v2 body #public-shell .dwl-ridge { display: none !important; }
+
+html.v2 body #public-shell .dwl-toggle.dwl-nav4 { display: flex !important; justify-content: center; gap: 6px; padding: 4px !important; margin: 12px auto 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; max-width: 420px; }
+html.v2 body #public-shell .dwl-nav4 > * { flex: 1 1 0; display: flex !important; align-items: center; justify-content: center; min-height: 40px !important; padding: 0 10px !important;
+  border-radius: 10px !important; border: 1px solid transparent !important; background: none !important; box-shadow: none !important; color: var(--v2-text-2) !important; font: 600 15px/1 var(--font-ui), sans-serif !important; text-decoration: none; }
+html.v2 body #public-shell .dwl-nav4 > * svg { display: none !important; }
+html.v2 body #public-shell .dwl-nav4 > * span { font: inherit !important; color: inherit !important; }
+html.v2 body #public-shell .dwl-nav4 > [aria-current="page"] { color: #fff !important; border-color: var(--v2-edge) !important; background: linear-gradient(180deg, rgba(54, 201, 234, .28), rgba(54, 201, 234, .12)) !important; box-shadow: 0 0 18px -6px rgba(54, 201, 234, .6) !important; }
+
+html.v2 body #public-shell .dwl-locbar { margin-top: 12px !important; gap: 0 !important; }
+html.v2 body #public-shell .dwl-locbar-btn { width: 100%; min-height: 46px !important; border-radius: 14px !important; border: 1px solid var(--v2-line-2) !important; background: rgba(11, 33, 54, .85) !important; box-shadow: none !important; padding: 0 14px !important; gap: 8px !important; }
+html.v2 body #public-shell .dwl-locbar-btn svg { color: var(--v2-cyan) !important; width: 18px !important; height: 18px !important; }
+html.v2 body #public-shell .dwl-locbar-name { font: 700 16px/1 var(--font-ui), sans-serif !important; color: #fff !important; }
+html.v2 body #public-shell .dwl-locbar-change { order: 3; margin-left: 2px !important; font-size: 0 !important; color: var(--v2-text-2) !important; }
+html.v2 body #public-shell .dwl-locbar-change span { font-size: 13px !important; }
+html.v2 body #public-shell .dwl-locbar-star { order: 4; margin-left: auto !important; color: var(--v2-text-2) !important; font-size: 18px !important; }
+html.v2 body #public-shell .dwl-theme-btn { display: none !important; }
+
+/* ---------- Panels ---------- */
 html.v2 body #public-shell > section.dwl-panel,
 html.v2 body #public-shell .v2-side > section.dwl-panel,
 html.v2 body #public-shell > .public-hero {
-  background: linear-gradient(180deg, rgba(16, 42, 66, .92), rgba(12, 34, 55, .92)) !important;
-  border: 1px solid var(--v2-line-2) !important;
+  background: linear-gradient(180deg, rgba(15, 42, 67, .94), rgba(9, 30, 50, .94)) !important;
+  border: 1px solid var(--v2-edge) !important;
   border-radius: var(--v2-r) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 28px -18px rgba(0, 0, 0, .7) !important;
+  box-shadow: 0 0 0 1px rgba(54, 201, 234, .05), 0 0 24px -10px rgba(54, 201, 234, .45), 0 14px 30px -20px rgba(0, 0, 0, .8) !important;
+  padding: 14px var(--v2-pad) !important;
   animation: none !important;
 }
-html.v2 body #public-shell > .public-hero {   /* the anchor of the page: a touch brighter edge */
-  border-color: var(--v2-edge) !important;
-  background: radial-gradient(120% 90% at 85% 0%, rgba(71, 143, 234, .16), transparent 60%), linear-gradient(180deg, #11304b, #0c2237) !important;
-}
-html.v2 body #public-shell .dwl-panel::before, html.v2 body #public-shell .dwl-panel::after { box-shadow: none !important; }
+html.v2 body #public-shell .dwl-panel::before, html.v2 body #public-shell .dwl-panel::after { display: none !important; }
 
-/* Section headings: strong, consistent, uppercase label style */
-html.v2 body #public-shell .dwl-panel-h h2, html.v2 body #public-shell .dwl-panel-h h3 {
-  font-size: 15px !important; font-weight: 800 !important; letter-spacing: .06em !important; text-transform: uppercase; color: var(--v2-text) !important;
-}
+/* Section titles: small, uppercase, bold (as in the mockup) */
+html.v2 body #public-shell .dwl-panel-h, html.v2 body #public-shell .dwl-wear-head { display: flex !important; align-items: center; gap: 8px !important; margin: 0 0 10px !important; padding: 0 !important; border: 0 !important; min-height: 24px; }
+html.v2 body #public-shell .dwl-panel-h h2, html.v2 body #public-shell .dwl-panel-h h3, html.v2 body #public-shell .dwl-wear-head h2 {
+  font: 800 15px/1.1 var(--font-ui), sans-serif !important; letter-spacing: .04em !important; text-transform: uppercase; color: #fff !important; margin: 0 !important; background: none !important; -webkit-text-fill-color: #fff !important; }
+html.v2 body #public-shell .dwl-ph-ic { width: 20px !important; height: 20px !important; background: none !important; border: 0 !important; box-shadow: none !important; color: var(--v2-cyan) !important; padding: 0 !important; display: inline-flex !important; }
+html.v2 body #public-shell .dwl-ph-ic svg, html.v2 body #public-shell .dwl-wear-head > svg { width: 20px !important; height: 20px !important; color: var(--v2-cyan) !important; }
+html.v2 body #public-shell .dwl-ph-ic svg path, html.v2 body #public-shell .dwl-ph-ic svg circle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html.v2 body #public-shell .dwl-ph-tag, html.v2 body #public-shell .dwl-wear-badge { display: none !important; }
+html.v2 body #public-shell .v2-h36 .dwl-ph-ic, html.v2 body #public-shell .v2-days .dwl-ph-ic,
+html.v2 body #public-shell .v2-h36 .dwl-ai-chip, html.v2 body #public-shell .v2-h36 .dwl-panel-sub, html.v2 body #public-shell .v2-days .dwl-panel-sub { display: none !important; }
+html.v2 body #public-shell .v2-days .dwl-ai-chip { margin-left: auto !important; padding: 5px 12px !important; border-radius: 999px !important; border: 1px solid var(--v2-edge) !important; background: rgba(54, 201, 234, .1) !important;
+  color: var(--v2-cyan-2) !important; font: 600 12px/1 var(--font-ui), sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; box-shadow: none !important; }
+html.v2 body #public-shell .v2-days .dwl-ai-chip svg { display: none !important; }
+html.v2 .v2-hbtn { margin-left: auto; width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; cursor: pointer; border-radius: 8px !important; min-height: 0 !important; }
+html.v2 .v2-hchev { width: 8px; height: 8px; border-right: 2px solid var(--v2-text-2); border-bottom: 2px solid var(--v2-text-2); transform: rotate(-45deg); transition: transform .2s ease; }
+html.v2 .v2-more .v2-hchev { transform: rotate(45deg); margin-top: -4px; }
+html.v2 .v2-expanded .v2-more .v2-hchev { transform: rotate(-135deg); margin-top: 4px; }
 
-/* ---------- Current conditions: metrics as one row with fine separators, not boxes ---------- */
-html.v2 body #public-shell .dwl-now-temp { font-size: clamp(64px, 19vw, 96px) !important; font-weight: 700 !important; letter-spacing: -.03em; line-height: .95 !important; }
-html.v2 body #public-shell .dwl-now-tiles {
-  background: none !important; border: 0 !important; border-top: 1px solid var(--v2-line) !important; border-bottom: 1px solid var(--v2-line) !important;
-  border-radius: 0 !important; box-shadow: none !important; padding: 12px 0 !important; margin-top: 16px !important;
-}
-html.v2 body #public-shell .dwl-now-tiles > div + div { border-left: 1px solid var(--v2-line) !important; }
-html.v2 body #public-shell .dwl-now-tiles svg { width: 22px !important; height: 22px !important; filter: none !important; color: var(--v2-cyan) !important; }
-html.v2 body #public-shell .dwl-now-tiles span { color: var(--v2-muted) !important; font-size: 12px !important; text-transform: uppercase; letter-spacing: .05em; }
-html.v2 body #public-shell .dwl-now-row { border: 0 !important; background: none !important; box-shadow: none !important; }
+/* ---------- Current conditions ---------- */
+html.v2 body #public-shell .public-hero .dwl-now { padding: 0 !important; }
+html.v2 body #public-shell .dwl-now-time { display: flex !important; align-items: center; gap: 8px; margin: 0 0 6px !important; font: 500 12.5px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; letter-spacing: 0 !important; text-transform: none !important; }
+html.v2 .v2-cc-t { font: 800 15px/1.1 var(--font-ui), sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; margin-right: auto; }
+html.v2 body #public-shell #public-current-time::before { content: 'Updated '; }
+html.v2 body #public-shell #public-current-time { color: var(--v2-text-2) !important; font-weight: 500 !important; letter-spacing: 0 !important; }
+html.v2 body #public-shell .dwl-push-btn { font-size: 0 !important; padding: 0 !important; width: 30px; height: 30px; min-height: 0 !important; display: inline-grid !important; place-items: center; border-radius: 50% !important; border: 1px solid var(--v2-line-2) !important; background: none !important; }
+html.v2 body #public-shell .dwl-push-btn svg { width: 16px !important; height: 16px !important; margin: 0 !important; color: var(--v2-text-2); }
+html.v2 body #public-shell .dwl-cc-live { order: 5; }
+html.v2 body #public-shell .dwl-now-main { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; margin: 0 !important; }
+html.v2 body #public-shell .dwl-now-left { display: flex !important; flex-direction: column; gap: 4px; }
+html.v2 body #public-shell .dwl-now-temp { font: 700 clamp(72px, 21vw, 96px)/.95 var(--font-ui), sans-serif !important; letter-spacing: -.03em !important; color: #fff !important; background: none !important; -webkit-text-fill-color: #fff !important; }
+html.v2 body #public-shell .dwl-now-temp .dwl-cc-deg { font-size: .62em !important; vertical-align: top; font-weight: 600 !important; }
+html.v2 body #public-shell .dwl-now-cond { font: 600 20px/1.2 var(--font-ui), sans-serif !important; color: #fff !important; text-transform: none !important; letter-spacing: 0 !important; }
+html.v2 body #public-shell .dwl-now-hl { font: 700 18px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-amber) !important; word-spacing: .25em; }
+html.v2 body #public-shell .dwl-now-icon .dwl-icon { width: 132px !important; height: 99px !important; object-fit: contain; }
 
-/* ---------- 10-day: fine separators, rows not cards; the open day is lit and joined to its panel ---------- */
-html.v2 body #public-shell .dwl-panel .dwl-days { gap: 0 !important; }
-html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day {
-  background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--v2-line) !important; border-radius: 0 !important;
-  box-shadow: none !important; cursor: pointer; position: relative; padding-right: 18px !important;
-  transition: background-color .18s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day:last-of-type { border-bottom: 0 !important; }
-@media (hover: hover) { html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day:hover { background: rgba(54, 201, 234, .05) !important; } }
-html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day:focus-visible { outline: 2px solid var(--v2-cyan); outline-offset: -2px; border-radius: 10px !important; }
-html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day.is-open {
-  background: linear-gradient(180deg, rgba(54, 201, 234, .12), rgba(54, 201, 234, .05)) !important;
-  border-bottom-color: transparent !important; border-radius: 14px 14px 0 0 !important;
-  box-shadow: inset 0 1px 0 rgba(54, 201, 234, .35), inset 1px 0 0 rgba(54, 201, 234, .22), inset -1px 0 0 rgba(54, 201, 234, .22) !important;
-}
-html.v2 .v2-chev { position: absolute; right: 4px; top: 50%; width: 7px; height: 7px; margin-top: -5px;
-  border-right: 2px solid var(--v2-muted); border-bottom: 2px solid var(--v2-muted); transform: rotate(-45deg); transition: transform .22s ease, border-color .18s; }
-html.v2 .dwl-day.is-open .v2-chev { transform: rotate(45deg); border-color: var(--v2-cyan); margin-top: -8px; }
+/* The six readings: one 3 x 2 grid with fine dividers (humidity, wind, pressure / sunrise, sunset, rain today) */
+html.v2 body #public-shell .dwl-now-tiles, html.v2 body #public-shell .dwl-now-row {
+  display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 !important; margin: 0 !important; padding: 0 !important;
+  background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html.v2 body #public-shell .dwl-now-tiles { margin-top: 14px !important; border-top: 1px solid var(--v2-line) !important; }
+html.v2 body #public-shell .dwl-now-row { border-top: 1px solid var(--v2-line) !important; }
+html.v2 body #public-shell .dwl-now-tiles > div:nth-child(2) { display: none !important; }   /* dew point is in the Lab */
+html.v2 body #public-shell .dwl-now-sun { display: contents !important; }
+html.v2 body #public-shell .dwl-now-sun[hidden] { display: none !important; }
+html.v2 body #public-shell .dwl-now-tiles > div, html.v2 body #public-shell .dwl-now-sun > span, html.v2 body #public-shell .dwl-now-rain {
+  display: grid !important; grid-template-columns: 24px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; align-content: center;
+  padding: 10px 6px 10px 10px !important; margin: 0 !important; min-height: 56px; background: none !important; border: 0 !important; box-shadow: none !important; text-align: left !important; }
+html.v2 body #public-shell .dwl-now-tiles > div + div, html.v2 body #public-shell .dwl-now-row > :not(:first-child), html.v2 body #public-shell .dwl-now-sun > span + span { border-left: 1px solid var(--v2-line) !important; }
+html.v2 body #public-shell .dwl-now-tiles > div:first-child, html.v2 body #public-shell .dwl-now-sun > span:first-child { padding-left: 0 !important; }
+html.v2 body #public-shell .dwl-now-tiles svg, html.v2 body #public-shell .dwl-now-row svg { grid-row: 1 / 3; width: 24px !important; height: 24px !important; margin: 0 !important; filter: none !important; }
+html.v2 body #public-shell .dwl-now-tiles svg { color: var(--v2-cyan) !important; }
+html.v2 body #public-shell .dwl-now-tiles > div > span, html.v2 body #public-shell .dwl-now-row small {
+  grid-column: 2; font: 500 12px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; text-transform: none !important; letter-spacing: 0 !important; margin: 0 !important; display: block !important; opacity: 1 !important; }
+html.v2 body #public-shell .dwl-now-tiles > div > b, html.v2 body #public-shell .dwl-now-row b {
+  grid-column: 2; font: 700 15px/1.25 var(--font-ui), sans-serif !important; color: #fff !important; opacity: 1 !important; white-space: nowrap; display: flex !important; align-items: baseline; gap: 4px; margin: 0 !important; }
+html.v2 body #public-shell .dwl-now-tiles b span, html.v2 body #public-shell .dwl-now-tiles b small { color: #fff !important; opacity: 1 !important; font: inherit !important; }
+html.v2 body #public-shell #public-gust { font-size: 12px !important; color: var(--v2-text-2) !important; }
+html.v2 body #public-shell .dwl-cc-trend { color: #5ee08a !important; font-style: normal; }
+html.v2 body #public-shell .dwl-now-alerts { margin-top: 12px !important; }
 
-/* Expand / collapse: animates the panel's height from 0 to its content (no fixed heights, no page jump) */
+/* ---------- Next 36 hours: a slim strip, no boxes ---------- */
+html.v2 body #public-shell .v2-h36 .dwl-panel-h { margin-bottom: 6px !important; }
+html.v2 body #public-shell #public-hourly { display: flex !important; gap: 0 !important; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 0 !important; margin: 0 !important;
+  mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
+html.v2 body #public-shell #public-hourly::-webkit-scrollbar { display: none; }
+html.v2 body #public-shell #public-hourly .public-hour {
+  flex: 0 0 20% !important; min-width: 58px !important; width: auto !important; display: flex !important; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 2px !important; margin: 0 !important;
+  background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; scroll-snap-align: start; height: auto !important; min-height: 0 !important; }
+html.v2 body #public-shell #public-hourly .public-hour-day, html.v2 body #public-shell #public-hourly .public-hour-wind,
+html.v2 body #public-shell #public-hourly .public-hour-qpf, html.v2 body #public-shell #public-hourly .dwl-qpf-col { display: none !important; }
+html.v2 body #public-shell #public-hourly .public-hour > strong:first-of-type { font: 600 13px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; letter-spacing: 0 !important; }
+html.v2 body #public-shell #public-hourly .public-hour-icon .dwl-icon { width: 46px !important; height: 34px !important; object-fit: contain; }
+html.v2 body #public-shell #public-hourly .public-hour-temp { font: 700 21px/1.1 var(--font-ui), sans-serif !important; color: var(--hour-color, #fff) !important; }
+html.v2 body #public-shell #public-hourly .public-hour-rain { font: 700 12px/1 var(--font-ui), sans-serif !important; color: var(--v2-cyan-2) !important; min-height: 12px; }
+html.v2 body #public-shell #public-hourly:not(.has-qpf) .public-hour-rain { display: none !important; }
+
+/* ---------- Weather outlook ---------- */
+html.v2 body #public-shell .v2-out .public-outlook-headline { font: 700 20px/1.25 var(--font-ui), sans-serif !important; color: var(--v2-cyan-2) !important; margin: 0 0 6px !important; letter-spacing: 0 !important; text-transform: none !important; }
+html.v2 body #public-shell .v2-out #public-discussion { font: 400 15px/1.5 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; margin: 0 !important; }
+html.v2 body #public-shell .v2-out #public-discussion p { margin: 0 0 10px !important; }
+html.v2 body #public-shell .v2-clamp:not(.v2-expanded) #public-discussion { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+html.v2 body #public-shell .v2-clamp:not(.v2-expanded) #public-discussion p { display: inline; }
+html.v2 body #public-shell .v2-clamp:not(.v2-expanded) .public-outlook-source { display: none !important; }
+
+/* ---------- 10-day table ---------- */
+html.v2 body #public-shell .v2-days .dwl-days { display: block !important; gap: 0 !important; }
+html.v2 body #public-shell .v2-days .dwl-more, html.v2 body #public-shell .v2-days .dwl-holiday, html.v2 body #public-shell .v2-days .dwl-pill { display: none !important; }
+html.v2 body #public-shell .v2-days .dwl-days.is-collapsed > .dwl-day { display: grid !important; }
+html.v2 .v2-d-head { display: none; }
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d {
+  display: grid !important; grid-template-columns: minmax(0, 1fr) 40px 96px 72px 14px !important;
+  grid-template-areas: "day ic rain temps chev"; align-items: center; column-gap: 8px !important; min-height: 46px; height: auto !important;
+  padding: 4px 4px !important; margin: 0 !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--v2-line) !important; border-radius: 0 !important;
+  box-shadow: none !important; cursor: pointer; position: relative; transition: background-color .18s ease; -webkit-tap-highlight-color: transparent; }
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d:last-of-type { border-bottom: 0 !important; }
+html.v2 .v2-d-day { grid-area: day; display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
+html.v2 .v2-d-day b { font: 700 16px/1 var(--font-ui), sans-serif; color: #fff; }
+html.v2 .v2-d-day span { font: 500 13px/1 var(--font-ui), sans-serif; color: var(--v2-text-2); }
+html.v2 .v2-d-ic { grid-area: ic; display: grid; place-items: center; }
+html.v2 .v2-d-ic .dwl-icon { width: 38px !important; height: 30px !important; object-fit: contain; }
+html.v2 .v2-d-cond { grid-area: cond; display: none; font: 500 15px/1.2 var(--font-ui), sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.v2 .v2-d-rain { grid-area: rain; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font: 600 15px/1 var(--font-ui), sans-serif; color: #fff; }
+html.v2 .v2-d-pop { min-width: 34px; text-align: right; }
+html.v2 .v2-d-amt { color: var(--v2-cyan-2); }
+html.v2 .v2-d-lo, html.v2 .v2-d-hi { font: 700 17px/1 var(--font-ui), sans-serif; text-align: right; white-space: nowrap; }
+html.v2 .v2-d-lo { color: #fff; }
+html.v2 .v2-d-bar { grid-area: bar; display: none; position: relative; height: 6px; border-radius: 999px; background: rgba(140, 190, 230, .16); }
+html.v2 .v2-d-bar > i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+html.v2 .v2-d-now { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; border: 2px solid #0b2136; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+/* Phone: day | icon | rain | high low | chevron (high first, then low, as in the mockup) */
+html.v2 .v2-d-hi { grid-area: temps; justify-self: start; }
+html.v2 .v2-d-lo { grid-area: temps; justify-self: end; }
+html.v2 .v2-chev { grid-area: chev; position: static; justify-self: center; width: 7px; height: 7px; border-right: 2px solid var(--v2-text-2); border-bottom: 2px solid var(--v2-text-2); transform: rotate(-45deg); transition: transform .22s ease, border-color .18s; }
+html.v2 .dwl-day.is-open .v2-chev { transform: rotate(45deg); border-color: var(--v2-cyan); margin-top: -4px; }
+@media (hover: hover) { html.v2 body #public-shell .dwl-days > .dwl-day.v2-d:hover { background: rgba(54, 201, 234, .05) !important; } }
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d:focus-visible { outline: 2px solid var(--v2-cyan); outline-offset: -2px; border-radius: 10px !important; }
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open {
+  background: linear-gradient(180deg, rgba(54, 201, 234, .16), rgba(54, 201, 234, .06)) !important; border-bottom-color: transparent !important; border-radius: 12px 12px 0 0 !important;
+  box-shadow: inset 0 1px 0 var(--v2-edge), inset 1px 0 0 var(--v2-edge), inset -1px 0 0 var(--v2-edge) !important; }
+html.v2 body #public-shell .v2-days .dwl-score-link { display: block; margin-top: 10px !important; font-size: 13px !important; color: var(--v2-muted) !important; }
+
+/* ---------- Day detail ---------- */
 html.v2 .v2-dx { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s ease, opacity .2s ease; opacity: 0; }
 html.v2 .v2-dx.open { grid-template-rows: 1fr; opacity: 1; }
 html.v2 .v2-dx.no-anim { transition: none; }
 html.v2 .v2-dx > .v2-dx-in { overflow: hidden; min-height: 0; }
 @media (prefers-reduced-motion: reduce) { html.v2 .v2-dx, html.v2 .v2-chev { transition: none; } }
-html.v2 .v2-dx-in {
-  margin: 0 0 8px; padding: 0 14px; border-radius: 0 0 14px 14px;
-  background: linear-gradient(180deg, rgba(54, 201, 234, .05), rgba(7, 23, 38, .35));
-  box-shadow: inset 1px 0 0 rgba(54, 201, 234, .22), inset -1px 0 0 rgba(54, 201, 234, .22), inset 0 -1px 0 rgba(54, 201, 234, .22);
-}
-html.v2 .v2-dx.open .v2-dx-in { padding-top: 14px; padding-bottom: 14px; }
-
-/* A. Overview */
+html.v2 .v2-dx-in { margin: 0 0 8px; padding: 0 10px; border-radius: 0 0 12px 12px; background: linear-gradient(180deg, rgba(54, 201, 234, .06), rgba(6, 20, 35, .4));
+  box-shadow: inset 1px 0 0 var(--v2-edge), inset -1px 0 0 var(--v2-edge), inset 0 -1px 0 var(--v2-edge); }
+html.v2 .v2-dx.open .v2-dx-in { padding-top: 10px; padding-bottom: 12px; }
+html.v2 .v2-dx-card { padding: 12px; border-radius: 12px; border: 1px solid var(--v2-line-2); background: rgba(6, 20, 35, .45); }
 html.v2 .v2-dx-over { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
-html.v2 .v2-dx-ic .dwl-icon { width: 64px !important; height: 48px !important; object-fit: contain; }
-html.v2 .v2-dx-tt { display: flex; flex-direction: column; min-width: 0; }
-html.v2 .v2-dx-tt b { font-size: 19px; font-weight: 750; color: var(--v2-text); line-height: 1.2; }
-html.v2 .v2-dx-tt span { font-size: 14px; color: var(--v2-text-2); }
-html.v2 .v2-dx-hl { display: flex; gap: 12px; font-size: 14px; color: var(--v2-muted); white-space: nowrap; }
-html.v2 .v2-dx-hl b { font-size: 24px; font-weight: 750; margin-left: 2px; }
-html.v2 .v2-dx-story { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--v2-text-2); }
-
-/* B/C. Every 3 hours + segmented control */
-html.v2 .v2-dx-hh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; }
-html.v2 .v2-dx-lbl { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--v2-muted); }
-html.v2 .v2-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(7, 23, 38, .7); border: 1px solid var(--v2-line-2); }
-html.v2 body #public-shell .v2-seg button { appearance: none; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--v2-text-2) !important;
-  font: 700 13px/1 var(--font-ui) !important; padding: 8px 14px !important; margin: 0 !important; border-radius: 999px !important; cursor: pointer; min-height: 32px; width: auto !important; }
-html.v2 body #public-shell .v2-seg button[aria-selected="true"] { background: var(--v2-cyan) !important; color: #04202e !important; }
-html.v2 .v2-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
-  scrollbar-width: none; border-top: 1px solid var(--v2-line); border-bottom: 1px solid var(--v2-line); }
+html.v2 .v2-dx-ic .dwl-icon { width: 60px !important; height: 45px !important; object-fit: contain; }
+html.v2 .v2-dx-tt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.v2 .v2-dx-tt b { font: 700 18px/1.2 var(--font-ui), sans-serif; color: #fff; }
+html.v2 .v2-dx-tt span { font: 500 14px/1.2 var(--font-ui), sans-serif; color: var(--v2-text-2); }
+html.v2 .v2-dx-hl { display: flex; gap: 10px; align-self: start; font: 600 16px/1.2 var(--font-ui), sans-serif; color: var(--v2-text-2); white-space: nowrap; }
+html.v2 .v2-dx-hl b { font-weight: 800; font-size: 20px; }
+html.v2 .v2-dx-story { margin: 10px 0 0; font: 400 14.5px/1.45 var(--font-ui), sans-serif; color: var(--v2-text-2); }
+html.v2 .v2-dx-hh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 6px; }
+html.v2 .v2-dx-lbl { font: 800 13px/1 var(--font-ui), sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; }
+html.v2 .v2-seg { display: inline-flex; border-radius: 9px; border: 1px solid var(--v2-line-2); overflow: hidden; background: rgba(6, 20, 35, .5); }
+html.v2 body #public-shell .v2-seg button { appearance: none; border: 0 !important; border-left: 1px solid var(--v2-line-2) !important; background: none !important; box-shadow: none !important; color: var(--v2-text-2) !important;
+  font: 600 13px/1 var(--font-ui), sans-serif !important; padding: 7px 14px !important; margin: 0 !important; border-radius: 0 !important; cursor: pointer; min-height: 30px; width: auto !important; }
+html.v2 body #public-shell .v2-seg button:first-child { border-left: 0 !important; }
+html.v2 body #public-shell .v2-seg button[aria-selected="true"] { background: rgba(54, 201, 234, .22) !important; color: #fff !important; box-shadow: inset 0 0 0 1px var(--v2-cyan) !important; border-radius: 8px !important; }
+html.v2 .v2-strip { display: grid; grid-auto-flow: column; grid-auto-columns: calc(100% / 6); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
 html.v2 .v2-strip::-webkit-scrollbar { display: none; }
-html.v2 .v2-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; scroll-snap-align: start; min-width: 64px; }
-html.v2 .v2-slot + .v2-slot { border-left: 1px solid var(--v2-line); }
-html.v2 .v2-s-time { font-size: 12.5px; font-weight: 700; color: var(--v2-text-2); white-space: nowrap; }
-html.v2 .v2-s-ic .dwl-icon { width: 44px !important; height: 33px !important; object-fit: contain; }
-html.v2 .v2-s-v { font-size: 19px; font-weight: 750; color: var(--v2-text); white-space: nowrap; display: none; align-items: center; gap: 3px; }
-html.v2 .v2-s-sub { font-size: 12px; font-weight: 700; color: var(--rain, #5ec8ff); white-space: nowrap; display: none; }
+html.v2 .v2-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; scroll-snap-align: start; min-width: 0; }
+html.v2 .v2-s-time { font: 600 12px/1.2 var(--font-ui), sans-serif; color: var(--v2-text-2); white-space: nowrap; }
+html.v2 .v2-s-ic .dwl-icon { width: 38px !important; height: 29px !important; object-fit: contain; }
+html.v2 .v2-s-v { font: 700 17px/1.1 var(--font-ui), sans-serif; color: #fff; white-space: nowrap; display: none; align-items: center; gap: 3px; }
+html.v2 .v2-s-sub { font: 600 11.5px/1.2 var(--font-ui), sans-serif; color: var(--v2-cyan-2); white-space: nowrap; display: none; align-items: center; }
 html.v2 .v2-strip[data-view="t"] .v2-vt, html.v2 .v2-strip[data-view="r"] .v2-vr, html.v2 .v2-strip[data-view="w"] .v2-vw { display: flex; }
-html.v2 .v2-strip[data-view="t"] b.v2-vt { color: var(--c); }
 html.v2 .v2-strip[data-view="w"] .v2-s-sub { color: var(--v2-text-2); }
-html.v2 .v2-strip[data-view="r"] b.v2-vr { color: #7fd3ff; }
-html.v2 .v2-drop { display: inline-block; width: 7px; height: 9px; margin-right: 3px; background: currentColor; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; clip-path: polygon(50% 0, 100% 62%, 100% 100%, 0 100%, 0 62%); }
-html.v2 .v2-arrow { display: inline-block; width: 12px; height: 12px; transform: rotate(calc(var(--d) + 180deg));
-  background: var(--v2-cyan); clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
-html.v2 .v2-dx-key { margin: 6px 0 0; font-size: 12px; color: var(--v2-muted); display: none; }
-html.v2 .v2-dx-in:has(.v2-strip[data-view="r"]) .v2-key-r { display: block; }
-html.v2 .v2-dx-key:not(.v2-key-r) { display: block; }
+html.v2 .v2-strip[data-view="r"] b.v2-vr { color: var(--v2-cyan-2); }
+html.v2 .v2-drop { display: inline-block; width: 7px; height: 9px; margin-right: 3px; background: currentColor; clip-path: polygon(50% 0, 100% 62%, 100% 100%, 0 100%, 0 62%); border-radius: 0 0 50% 50%; }
+html.v2 .v2-arrow { display: inline-block; width: 12px; height: 12px; transform: rotate(calc(var(--d) + 180deg)); background: var(--v2-cyan); clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
+html.v2 .v2-dx-key { margin: 10px 0 0; font-size: 12.5px; color: var(--v2-muted); }
+/* Supporting metrics, phone: Rain, Wind, Sunrise / Humidity, UV index, Sunset */
+html.v2 .v2-dx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "p w sr" "h uv ss"; margin-top: 10px; border-radius: 12px; border: 1px solid var(--v2-line-2); background: rgba(6, 20, 35, .45); overflow: hidden; }
+html.v2 .v2-m { display: flex; gap: 6px; align-items: flex-start; padding: 9px 8px; min-width: 0; border: 0 solid var(--v2-line); }
+html.v2 .v2-m-p { grid-area: p; } html.v2 .v2-m-w { grid-area: w; } html.v2 .v2-m-sr { grid-area: sr; } html.v2 .v2-m-h { grid-area: h; } html.v2 .v2-m-uv { grid-area: uv; } html.v2 .v2-m-ss { grid-area: ss; }
+html.v2 .v2-m-t { grid-area: t; } html.v2 .v2-m-cc { grid-area: cc; }
+html.v2 .v2-m-t, html.v2 .v2-m-cc { display: none; }
+html.v2 .v2-m-w, html.v2 .v2-m-uv { border-left-width: 1px; border-right-width: 1px; }
+html.v2 .v2-m-p, html.v2 .v2-m-w, html.v2 .v2-m-sr { border-bottom-width: 1px; }
+html.v2 .v2-m-ic { flex: 0 0 auto; width: 20px; height: 20px; color: var(--v2-cyan); margin-top: 1px; }
+html.v2 .v2-m-sr .v2-m-ic, html.v2 .v2-m-ss .v2-m-ic, html.v2 .v2-m-uv .v2-m-ic { color: var(--v2-amber); }
+html.v2 .v2-m-ic svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html.v2 .v2-m-x { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+html.v2 .v2-m-l { font: 500 11.5px/1.2 var(--font-ui), sans-serif; color: var(--v2-text-2); }
+html.v2 .v2-m b { font: 700 13.5px/1.25 var(--font-ui), sans-serif; color: #fff; }
+html.v2 .v2-m b small { font: 600 12px/1.2 var(--font-ui), sans-serif; color: #fff; }
+html.v2 .v2-m-x > small { font: 500 12px/1.25 var(--font-ui), sans-serif; color: var(--v2-text-2); }
+html.v2 .v2-long { display: none; }
 
-/* D. Supporting metrics */
-html.v2 .v2-dx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin-top: 12px; border-radius: 12px; border: 1px solid var(--v2-line); overflow: hidden; }
-html.v2 .v2-m { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; min-width: 0; border-bottom: 1px solid var(--v2-line); }
-html.v2 .v2-m:nth-child(odd) { border-right: 1px solid var(--v2-line); }
-html.v2 .v2-m:nth-last-child(-n+2) { border-bottom: 0; }
-html.v2 .v2-m-l { font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--v2-muted); }
-html.v2 .v2-m b { font-size: 16px; font-weight: 700; color: var(--v2-text); }
-html.v2 .v2-m b small { font-size: 12.5px; font-weight: 600; color: var(--v2-text-2); }
-html.v2 .v2-m > small { font-size: 13px; color: var(--v2-text-2); }
-html.v2 .v2-dx-src { margin: 10px 0 0; font-size: 11.5px; color: var(--v2-muted); }
-
-/* ---------- Side column and explore cards ---------- */
+/* ---------- Side cards: what to wear, today's observations ---------- */
 html.v2 .v2-side { display: flex; flex-direction: column; gap: var(--v2-gap); }
 html.v2 .v2-side > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+html.v2 body #public-shell #public-wear .dwl-wear-head > svg { flex: 0 0 auto; }
+html.v2 body #public-shell #public-wear .dwl-wear-body { display: block !important; padding: 0 !important; background: none !important; border: 0 !important; }
+html.v2 body #public-shell #wear-title { display: block; font: 700 19px/1.25 var(--font-ui), sans-serif !important; color: #fff !important; margin: 0 0 4px !important; }
+html.v2 body #public-shell #wear-why { font: 400 14.5px/1.45 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; margin: 0 !important; }
+html.v2 body #public-shell #public-wear.v2-clamp:not(.v2-expanded) .dwl-wear-chips, html.v2 body #public-shell #public-wear.v2-clamp:not(.v2-expanded) .dwl-wear-note { display: none !important; }
+html.v2 body #public-shell #public-wear .dwl-wear-chips { margin-top: 10px !important; }
+html.v2 body #public-shell #public-sofar .dwl-sofar-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 !important; text-align: center; padding: 4px 0 10px !important; border-bottom: 1px solid var(--v2-line); background: none !important; border-radius: 0 !important; }
+html.v2 body #public-shell #public-sofar .dwl-sofar-grid > div { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; display: flex !important; flex-direction: column; gap: 4px; align-items: center; }
+html.v2 body #public-shell #public-sofar .dwl-sofar-grid span { font: 500 13px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; text-transform: none !important; letter-spacing: 0 !important; }
+html.v2 body #public-shell #public-sofar .dwl-sofar-grid strong { font: 700 24px/1.1 var(--font-ui), sans-serif !important; color: #fff !important; }
+html.v2 .v2-obs-meta { margin: 10px 0 0; display: grid; gap: 6px; }
+html.v2 .v2-obs-meta > div { display: grid; grid-template-columns: 90px 1fr; font: 500 14px/1.3 var(--font-ui), sans-serif; }
+html.v2 .v2-obs-meta dt { color: var(--v2-text-2); }
+html.v2 .v2-obs-meta dd { margin: 0; color: #fff; }
 
-/* ---------- Phones: 16px gutters, consistent gaps ---------- */
+/* ---------- Map and radar preview cards ---------- */
+html.v2 .v2-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v2-gap); }
+html.v2 body #public-shell .v2-card { position: relative; display: block !important; overflow: hidden; aspect-ratio: 1.15 / 1; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important;
+  border-radius: 16px !important; border: 1px solid var(--v2-edge) !important; background: #0a2238 !important; box-shadow: 0 0 22px -10px rgba(54, 201, 234, .45) !important; text-decoration: none; color: #fff; }
+html.v2 .v2-card-media, html.v2 body #public-shell .v2-card #radar-map { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; border-radius: 0 !important; border: 0 !important; pointer-events: none; }
+html.v2 .v2-card-media { background: radial-gradient(90% 80% at 30% 40%, #123a5c, #0a2238); }
+html.v2 .v2-card-media svg { width: 100%; height: 100%; display: block; }
+html.v2 .v2-tl-n { font: 600 26px var(--font-ui), sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(6, 20, 35, .75); stroke-width: 6px; }
+html.v2 .v2-tl-t { font: 800 34px var(--font-ui), sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(6, 20, 35, .75); stroke-width: 6px; }
+html.v2 .v2-tl-dot { fill: #fff; stroke: #0a2238; stroke-width: 3px; }
+html.v2 body #public-shell .v2-card .dwl-map-ramp, html.v2 body #public-shell .v2-card .dwl-map-go { display: none !important; }
+html.v2 .v2-card-txt { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 10px; display: flex; flex-direction: column; gap: 2px; background: linear-gradient(180deg, transparent, rgba(6, 20, 35, .82) 45%); pointer-events: none; }
+html.v2 .v2-card-txt b { font: 700 16px/1.2 var(--font-ui), sans-serif; color: #fff; }
+html.v2 .v2-card-txt small { font: 500 12.5px/1.3 var(--font-ui), sans-serif; color: var(--v2-cyan-2); display: flex; align-items: center; gap: 4px; }
+html.v2 .v2-go { display: inline-block; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); margin-left: 2px; }
+html.v2 body #public-shell .v2-radar > :not(#radar-map):not(.v2-card-link) { display: none !important; }
+html.v2 .v2-card-link { position: absolute; inset: 0; z-index: 500; color: #fff; text-decoration: none; }
+html.v2 body #public-shell .v2-card .dwl-radar-loading { display: grid; place-items: center; height: 100%; font-size: 12px; color: var(--v2-muted); }
+html.v2 body #public-shell .v2-credit { margin: 6px 2px 0 !important; font-size: 10.5px !important; color: var(--v2-muted) !important; opacity: .8; }
+html.v2 body #public-shell .v2-card:focus-visible, html.v2 .v2-card-link:focus-visible { outline: 2px solid var(--v2-cyan); outline-offset: 2px; }
+
+/* ---------- Phones / tablets ---------- */
 @media (max-width: 979px) {
   html.v2 body #public-shell { padding-left: var(--v2-pad) !important; padding-right: var(--v2-pad) !important; }
-  html.v2 body #public-shell > section.dwl-panel, html.v2 body #public-shell > .v2-side { margin-top: var(--v2-gap) !important; }
+  html.v2 body #public-shell > section.dwl-panel, html.v2 body #public-shell > .v2-side, html.v2 body #public-shell > .v2-cards { margin-top: var(--v2-gap) !important; }
 }
-@media (max-width: 520px) {
-  html.v2 .v2-dx-in { padding-left: 12px; padding-right: 12px; }
-  html.v2 .v2-dx-over { grid-template-columns: auto 1fr; }
-  html.v2 .v2-dx-hl { grid-column: 1 / -1; }
-  html.v2 .v2-dx-hh { flex-wrap: wrap; }
-  html.v2 .v2-strip { grid-auto-columns: 66px; }
+@media (max-width: 370px) {
+  html.v2 body #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: minmax(0, 1fr) 34px 84px 66px 12px !important; column-gap: 6px !important; }
+  html.v2 .v2-d-day { flex-direction: column; gap: 3px; }
+  html.v2 .v2-m-l { font-size: 10.5px; }
+}
+/* Wider screens: the full table (condition words and the range bar) */
+@media (min-width: 600px) {
+  html.v2 .v2-d-head { display: grid; grid-template-columns: 108px 40px minmax(0, 1fr) 104px 36px minmax(70px, 120px) 40px 14px; column-gap: 10px; padding: 0 4px 6px; border-bottom: 1px solid var(--v2-line);
+    font: 500 12.5px/1 var(--font-ui), sans-serif; color: var(--v2-text-2); }
+  html.v2 .v2-d-head span:nth-child(2) { grid-column: 2 / 4; }
+  html.v2 .v2-d-head span:nth-child(4) { grid-column: 5 / 8; }
+  html.v2 body #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: 108px 40px minmax(0, 1fr) 104px 36px minmax(70px, 120px) 40px 14px !important; grid-template-areas: "day ic cond rain lo bar hi chev"; column-gap: 10px !important; min-height: 44px; }
+  html.v2 .v2-d-cond, html.v2 .v2-d-bar { display: block; }
+  html.v2 .v2-d-hi { grid-area: hi; justify-self: end; } html.v2 .v2-d-lo { grid-area: lo; justify-self: end; }
+  html.v2 .v2-strip .v2-slot + .v2-slot { border-left: 1px solid var(--v2-line); }
+  html.v2 .v2-dx-in { padding-left: 14px; padding-right: 14px; }
+  /* Detail metrics, wide: Precipitation, Wind, Humidity down the left; Temperature, Sunrise / Sunset, UV / Cloud on the right */
+  html.v2 .v2-dx-grid { grid-template-columns: 1.1fr 1fr 1fr; grid-template-areas: "p t t" "w sr ss" "h uv cc"; }
+  html.v2 .v2-m-t, html.v2 .v2-m-cc { display: flex; }
+  html.v2 .v2-m { padding: 12px 14px; gap: 10px; border-width: 0 !important; }
+  html.v2 .v2-m-p, html.v2 .v2-m-w, html.v2 .v2-m-h, html.v2 .v2-m-sr, html.v2 .v2-m-uv { border-right-width: 1px !important; }
+  html.v2 .v2-m-p, html.v2 .v2-m-w, html.v2 .v2-m-t, html.v2 .v2-m-sr, html.v2 .v2-m-ss { border-bottom-width: 1px !important; }
+  html.v2 .v2-m-ic { width: 26px; height: 26px; }
+  html.v2 .v2-m-l { font-size: 13px; } html.v2 .v2-m b { font-size: 16px; }
+  html.v2 .v2-long { display: inline; } html.v2 .v2-short { display: none; }
+  html.v2 body #public-shell .v2-card { aspect-ratio: 1.5 / 1; }
+  html.v2 .v2-card-txt b { font-size: 18px; } html.v2 .v2-card-txt small { font-size: 13px; }
 }
 
-/* ---------- Desktop: centered, 1180px, two columns where it helps ---------- */
+/* ---------- Desktop: centered, two columns as in the mockup ---------- */
 @media (min-width: 980px) {
   html.v2 body #public-shell {
     max-width: 1180px !important; margin: 0 auto !important; padding: 0 24px 40px !important;
-    display: grid !important; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px; row-gap: 20px; align-items: start;
-  }
+    display: grid !important; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); column-gap: 16px; row-gap: 16px; align-items: start; }
   html.v2 body.public-mode #public-shell { display: grid !important; }
   html.v2 body #public-shell > * { grid-column: 1 / -1; min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
   html.v2 body #public-shell > .public-hero { grid-column: 1; align-self: stretch; }
@@ -165,12 +323,78 @@ html.v2 .v2-side > * { margin-top: 0 !important; margin-bottom: 0 !important; }
   html.v2 body #public-shell > .v2-days { grid-column: 1; }
   html.v2 body #public-shell > .v2-side { grid-column: 2; }
   html.v2 body #public-shell > .dwl-locsheet { grid-column: auto; }
-  html.v2 .v2-strip { grid-auto-columns: minmax(72px, 1fr); }
-  html.v2 .v2-dx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  html.v2 .v2-m:nth-child(odd) { border-right: 0; }
-  html.v2 .v2-m:not(:nth-child(3n)) { border-right: 1px solid var(--v2-line); }
-  html.v2 .v2-m:nth-last-child(-n+3) { border-bottom: 0; }
+  html.v2 body #public-shell .dwl-toggle.dwl-nav4 { justify-content: flex-start; margin: 4px 0 0 !important; max-width: none; }
+  html.v2 body #public-shell .dwl-nav4 > * { flex: 0 0 auto; padding: 0 22px !important; }
+  /* Current conditions: temperature on the left, the six readings on the right */
+  html.v2 body #public-shell .public-hero .dwl-now { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-areas: "time tiles" "main tiles" "main row" "note note"; column-gap: 18px; }
+  html.v2 body #public-shell .dwl-now-time { grid-area: time; }
+  html.v2 body #public-shell .dwl-push-note { grid-area: note; }
+  html.v2 body #public-shell .dwl-now-main { grid-area: main; align-self: center; }
+  html.v2 body #public-shell .dwl-now-tiles { grid-area: tiles; margin-top: 0 !important; border-top: 0 !important; border-left: 1px solid var(--v2-line) !important; align-self: end; }
+  html.v2 body #public-shell .dwl-now-row { grid-area: row; border-left: 1px solid var(--v2-line) !important; }
+  html.v2 body #public-shell .dwl-now-tiles > div:first-child, html.v2 body #public-shell .dwl-now-sun > span:first-child { padding-left: 10px !important; }
+  html.v2 body #public-shell .dwl-now-temp { font-size: 92px !important; }
+  html.v2 body #public-shell .dwl-now-icon .dwl-icon { width: 112px !important; height: 84px !important; }
+  html.v2 body #public-shell #public-hourly .public-hour { flex: 0 0 calc(100% / 6) !important; min-width: 0 !important; }
+  html.v2 body #public-shell #public-hourly .public-hour-temp { font-size: 19px !important; }
+  html.v2 .v2-cards { gap: 16px; }
+  html.v2 body #public-shell .v2-card { aspect-ratio: 1.9 / 1; }
+  html.v2 .v2-card-txt { left: auto; top: 0; width: 44%; justify-content: center; padding: 16px; background: linear-gradient(90deg, transparent, rgba(6, 20, 35, .8) 30%); }
+  html.v2 .v2-card-txt b { font-size: 20px; } html.v2 .v2-card-txt small { font-size: 13.5px; }
 }
 
-/* Conditions wrap to two lines rather than being cut off */
-html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-cond { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15 !important; overflow-wrap: normal; }
+/* ---------- Overrides of older site.css placement rules ---------- */
+html.v2 body.public-mode #public-shell section.dwl-panel .dwl-panel-h h2, html.v2 body.public-mode #public-shell section.dwl-panel .dwl-wear-head h2 {
+  font-size: 15px !important; font-weight: 800 !important; letter-spacing: .04em !important; text-transform: uppercase !important; line-height: 1.1 !important; }
+html.v2 body.public-mode #public-shell .dwl-header { flex-direction: column !important; gap: 0 !important; }
+html.v2 body.public-mode #public-shell .dwl-now-temp .dwl-cc-deg { position: static !important; top: auto !important; left: auto !important; font-size: .5em !important; vertical-align: .75em !important; margin-left: 2px; line-height: 1 !important; }
+html.v2 body.public-mode #public-shell #public-current-time { flex-shrink: 0; overflow: visible !important; }
+html.v2 body.public-mode #public-shell .v2-cc-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-rows: auto !important; row-gap: 0 !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day { grid-area: day !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { grid-area: ic !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-cond { grid-area: cond !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { grid-area: rain !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-bar { grid-area: bar !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-chev { grid-area: chev !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi { grid-area: temps !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { grid-area: temps !important; }
+@media (min-width: 600px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi { grid-area: hi !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { grid-area: lo !important; }
+}
+html.v2 body.public-mode #public-shell .dwl-now-hl .v2-l { color: var(--v2-cyan-2); margin-left: .6em; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-areas: "day ic rain temps chev" !important; }
+@media (min-width: 600px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-areas: "day ic cond rain lo bar hi chev" !important; } }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d::before, html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d::after { display: none !important; content: none !important; }
+@media (max-width: 599px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: minmax(0, 1fr) 36px 88px 68px 10px !important; column-gap: 6px !important; padding: 4px 2px !important; }
+  html.v2 .v2-d-day b { font-size: 15px; } html.v2 .v2-d-day span { font-size: 12px; }
+  html.v2 .v2-d-rain { gap: 6px; font-size: 14px; } html.v2 .v2-d-lo, html.v2 .v2-d-hi { font-size: 16px; }
+  html.v2 .v2-d-ic .dwl-icon { width: 34px !important; height: 27px !important; }
+  /* Day detail on a phone */
+  html.v2 .v2-dx-over { gap: 8px; }
+  html.v2 .v2-dx-ic .dwl-icon { width: 48px !important; height: 36px !important; }
+  html.v2 .v2-dx-tt b { font-size: 16px; } html.v2 .v2-dx-tt span { font-size: 13px; }
+  html.v2 .v2-dx-hl { gap: 8px; font-size: 13px; } html.v2 .v2-dx-hl b { font-size: 17px; }
+  html.v2 .v2-dx-lbl { font-size: 12px; white-space: nowrap; }
+  html.v2 body #public-shell .v2-seg button { padding: 6px 10px !important; font-size: 12.5px !important; min-height: 28px; }
+  html.v2 .v2-m { display: grid; grid-template-columns: 15px minmax(0, 1fr); column-gap: 5px; row-gap: 2px; align-items: center; align-content: start; padding: 8px 8px; }
+  html.v2 .v2-m-x { display: contents; }
+  html.v2 .v2-m-ic { width: 15px; height: 15px; margin: 0; }
+  html.v2 .v2-m b, html.v2 .v2-m-x > small { grid-column: 1 / -1; }
+  html.v2 .v2-m b { font-size: 13.5px; } html.v2 .v2-m b small { font-size: 12px; }
+}
+@media (max-width: 599px) { html.v2 .v2-dx-grid > .v2-m-t, html.v2 .v2-dx-grid > .v2-m-cc { display: none !important; } }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { min-height: 46px !important; max-height: none !important; }
+@media (max-width: 599px) { html.v2 .v2-m { padding: 8px 6px 8px 8px; } html.v2 .v2-m b { font-size: 12.5px; letter-spacing: -.01em; } }
+html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d.is-today, html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d { height: auto !important; }
+html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 38px !important; height: 30px !important; margin: 0 !important; }
+@media (max-width: 599px) { html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 34px !important; height: 27px !important; } }
+html.v2 body.public-mode #public-shell > .dwl-header { flex-direction: column !important; align-items: center !important; -webkit-mask-image: none !important; mask-image: none !important; }
+html.v2 body.public-mode #public-shell > .dwl-header .dwl-tagline { border: 0 !important; padding: 0 !important; margin: 8px 0 0 !important; max-width: none !important; width: auto !important; text-align: center !important; white-space: nowrap; }
+html.v2 body.public-mode #public-shell > .dwl-header .dwl-tagline::before, html.v2 body.public-mode #public-shell > .dwl-header .dwl-tagline::after { display: none !important; }
+@media (min-width: 980px) {
+  html.v2 body #public-shell > .v2-h36 { display: flex !important; flex-direction: column; }
+  html.v2 body #public-shell > .v2-h36 #public-hourly { flex: 1; align-items: center; }
+}
