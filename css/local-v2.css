@@ -524,3 +524,78 @@ html.v2 .v2-d-rain { font-size: 15.5px; }
   html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 36px !important; height: 28px !important; }
   html.v2 .v2-d-day b { font-size: 17px; } html.v2 .v2-d-day span { font-size: 13px; }
 }
+
+/* =====================================================================================
+   10-day refinement pass (collapsed rows + expanded day). Presentation only.
+   ===================================================================================== */
+/* Collapsed rows: rain chance supports the amount instead of competing with temperatures. */
+html.v2 .v2-d-rain { grid-template-columns: 40px minmax(0, 1fr); column-gap: 7px; align-items: baseline; }
+html.v2 .v2-d-pop { font-size: 13px; font-weight: 600; color: #C9DDEE; text-align: right; font-variant-numeric: tabular-nums; }
+html.v2 .v2-d-amt { font-size: 14px; font-weight: 500; color: var(--v2-cyan-2); font-variant-numeric: tabular-nums; min-width: 0; }
+html.v2 .v2-d-hi, html.v2 .v2-d-lo { font-variant-numeric: tabular-nums; }
+/* Day / date: day dominant, date a touch smaller and muted. */
+html.v2 .v2-d-day span { font-size: 14px; color: #8FA6BD; }
+@media (max-width: 599px) { html.v2 .v2-d-day span { font-size: 13px; } }
+/* Icons: cloudy and overcast artwork has more transparent padding; scale them to match the others. */
+html.v2 .v2-d-ic .dwl-icon[src*="/overcast.png"], html.v2 .v2-s-ic .dwl-icon[src*="/overcast.png"], html.v2 .v2-dx-ic .dwl-icon[src*="/overcast.png"] { transform: scale(1.18); }
+html.v2 .v2-d-ic .dwl-icon[src*="/cloudy.png"], html.v2 .v2-s-ic .dwl-icon[src*="/cloudy.png"], html.v2 .v2-dx-ic .dwl-icon[src*="/cloudy.png"] { transform: scale(1.08); }
+/* Chevron never clipped. */
+html.v2 .v2-chev { justify-self: end; overflow: visible; }
+/* Verification link */
+html.v2 body #public-shell .v2-days .dwl-score-link { margin-top: 12px !important; font-size: 13px !important; color: #8FA6BD !important; letter-spacing: .01em; }
+html.v2 body #public-shell .v2-days .dwl-score-link b { color: var(--v2-cyan-2) !important; font-weight: 600; }
+
+/* Expanded day: a little more compact, same structure. */
+html.v2 .v2-dx.open .v2-dx-in { padding-top: 8px; padding-bottom: 10px; }
+html.v2 .v2-dx-card { padding: 10px 12px; background: rgba(5, 17, 30, .55); }
+html.v2 .v2-dx-tt span { color: var(--v2-cyan-2); font-weight: 600; letter-spacing: .01em; }
+html.v2 .v2-dx-story { margin-top: 8px; line-height: 1.45; }
+html.v2 .v2-dx-hh { margin: 10px 0 4px; }
+/* Selector: clearer active state */
+html.v2 body #public-shell .v2-seg button[aria-selected="true"] { background: var(--v2-cyan) !important; color: #04223A !important; font-weight: 700 !important; box-shadow: none !important; }
+/* Hourly: fixed columns, tighter icon/temperature spacing, smaller droplet */
+html.v2 .v2-slot { gap: 2px; padding: 5px 0; }
+html.v2 .v2-s-ic { display: grid; place-items: center; height: 30px; }
+html.v2 .v2-s-ic .dwl-icon { width: 38px !important; height: 29px !important; }
+html.v2 .v2-s-v, html.v2 .v2-s-sub { font-variant-numeric: tabular-nums; }
+html.v2 .v2-drop { width: 6px; height: 8px; margin-right: 2px; }
+/* Conditions grid: slightly more distinct from the panel, values dominant */
+html.v2 .v2-dx-grid { margin-top: 8px; background: rgba(3, 12, 22, .6); border-color: rgba(120, 190, 230, .18); }
+html.v2 .v2-m-l { color: #8FA6BD; letter-spacing: .01em; }
+html.v2 .v2-m b { color: #fff; font-variant-numeric: tabular-nums; }
+html.v2 .v2-m-ic { width: 18px; height: 18px; }
+@media (max-width: 599px) { html.v2 .v2-m-ic { width: 15px; height: 15px; } }
+@media (min-width: 600px) { html.v2 .v2-m-ic { width: 24px; height: 24px; } }
+
+/* Model agreement: compact, secondary to the narrative; tap for the reasons. */
+html.v2 .v2-agree { margin: 8px 0 0; font: 500 12.5px/1.35 var(--font-ui), sans-serif; color: #8FA6BD; }
+html.v2 .v2-agree > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 3px 0; }
+html.v2 .v2-agree > summary::-webkit-details-marker { display: none; }
+html.v2 .v2-agree > summary b { font-weight: 700; }
+html.v2 .v2-agree-high > summary b { color: #5EE08A; }
+html.v2 .v2-agree-mod > summary b { color: #F2C45A; }
+html.v2 .v2-agree-low > summary b { color: #FF9A6A; }
+html.v2 .v2-agree > summary i { font-style: normal; font-size: 12px; opacity: .7; }
+html.v2 .v2-agree > p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--v2-text-2); }
+
+/* Current temperature: no colored glow (a leftover from the old gradient-text style); a faint shadow keeps depth. */
+html.v2 body #public-shell .dwl-now-temp { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .35)) !important; text-shadow: none !important; }
+
+/* Narrow phones (iPhone SE class): keep every column readable without collisions. */
+@media (max-width: 370px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: minmax(0, 1fr) 34px 84px 32px 30px 10px !important; column-gap: 4px !important; }
+  html.v2 .v2-d-day b { font-size: 16px; } html.v2 .v2-d-day span { font-size: 12px; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 34px !important; height: 27px !important; }
+  html.v2 .v2-d-rain { grid-template-columns: 34px minmax(0, 1fr); column-gap: 4px; }
+  html.v2 .v2-d-pop { font-size: 12px; } html.v2 .v2-d-amt { font-size: 12.5px; }
+  html.v2 .v2-d-hi { font-size: 16.5px; } html.v2 .v2-d-lo { font-size: 15px; }
+  html.v2 .v2-days .dwl-ai-chip { display: none !important; }
+  html.v2 .v2-dx-over { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  html.v2 .v2-dx-hl { grid-column: 2; }
+  html.v2 .v2-dx-tt b { white-space: nowrap; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: minmax(0, 1fr) 32px 82px 32px 30px 10px !important; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 32px !important; height: 25px !important; }
+  html.v2 .v2-d-day b { font-size: 15.5px; }
+  html.v2 .v2-dx-hh { flex-wrap: wrap; row-gap: 6px; }
+  html.v2 body #public-shell .v2-seg button { padding: 5px 9px !important; font-size: 12px !important; }
+}

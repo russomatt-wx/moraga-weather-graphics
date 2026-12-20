@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}</script>
 <title>Diablo Weather Lab | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Weather Lab"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=27"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=27">
 <meta name="description" content="Diablo Weather Lab — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261219a"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=7">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261219a"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=8">
 
 
 
@@ -500,6 +500,7 @@
  // 10-day rows as one aligned table: day | icon | condition | rain chance + amount | low | range bar | high.
  // Phones drop the condition and the bar (as in the mockup); tapping a row opens its detail.
  function v2Rows(host){const rows=[...host.querySelectorAll('.dwl-day')];if(!rows.length)return;
+  const sl=host.parentElement?.querySelector('.dwl-score-link');if(sl&&!sl.dataset.v2){sl.dataset.v2='1';sl.innerHTML='<span>Forecast verification</span> · <b>View daily report card →</b>';}
   if(!host.previousElementSibling?.classList.contains('v2-d-head'))host.insertAdjacentHTML('beforebegin','<div class="v2-d-head" aria-hidden="true"><span>Day</span><span>Conditions</span><span>Rain</span><span>Low / High</span></div>');
   const num=s=>parseFloat(String(s||'').replace(/[^\d.-]/g,''));
   const his=rows.map(r=>num(r.querySelector('.dwl-day-hi')?.textContent)),los=rows.map(r=>num(r.querySelector('.dwl-day-lo')?.textContent));
@@ -513,7 +514,7 @@
    const a=Number.isFinite(lo)?(lo-mn)/sp*100:0,b=Number.isFinite(hi)?(hi-mn)/sp*100:100;
    const dot=i===0&&Number.isFinite(nowT)&&nowT>=lo-1&&nowT<=hi+1?'<b class="v2-d-now" style="left:'+Math.max(0,Math.min(100,(nowT-mn)/sp*100)).toFixed(1)+'%" title="Now"></b>':'';
    r.innerHTML='<div class="v2-d-day"><b>'+(i===0?'Today':v2Esc(day))+'</b><span>'+v2Esc(date)+'</span></div><div class="v2-d-ic">'+ic+'</div><div class="v2-d-cond">'+v2Esc(cond)+'</div>'
-    +'<div class="v2-d-rain"><span class="v2-d-pop">'+(pop!==null?pop+'%':'')+'</span>'+(amtTxt?'<span class="v2-d-amt dwl-day-amount">'+amtTxt+'</span>':'')+'</div>'
+    +'<div class="v2-d-rain"><span class="v2-d-pop">'+(pop!==null?pop+'%':'')+'</span><span class="v2-d-amt'+(amtTxt?' dwl-day-amount':'')+'">'+amtTxt+'</span></div>'
     +'<div class="v2-d-lo" style="color:'+tempColor(lo)+'">'+fmt(lo)+'</div><div class="v2-d-bar" aria-hidden="true"><i style="left:'+a.toFixed(1)+'%;right:'+(100-b).toFixed(1)+'%;background:linear-gradient(90deg,'+tempColor(lo)+','+tempColor(hi)+')"></i>'+dot+'</div>'
     +'<div class="v2-d-hi" style="color:'+tempColor(hi)+'">'+fmt(hi)+'</div>';
    r.classList.add('v2-d');r.dataset.hi=hi;r.dataset.lo=lo;
@@ -575,6 +576,7 @@
   else if(coords[city]){const s=sunTimes(dt.getFullYear(),dt.getMonth()+1,dt.getDate(),coords[city][0],coords[city][1]);if(s){out.m.rise=ptClock(s.rise);out.m.set=ptClock(s.set);}}
   const prev=i>0?document.querySelectorAll('#public-days .dwl-day')[i-1]:null;out.prevHi=prev?Number(prev.dataset.hi):NaN;out.prevDay=i>1?new Date(d.time[i-1]+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'}):i===1?'today':'';
   out.story=v2Story(out,i);
+  try{out.agree=v2Agree(date);}catch(e){out.agree=null;}
   return out;
  }
  // 1-3 plain sentences from the numbers, most important first: rain, wind, temperature change, sky trend.
@@ -597,6 +599,29 @@
   }
   if(!s.length)s.push('A quiet day, with a high near '+Math.round(o.hi)+'° and a low near '+Math.round(o.lo)+'°.');
   return s.slice(0,3).join(' ');
+ }
+ // Model agreement for one day, from the published multi-model values (no forecast values change).
+ // Temperature: spread of each model's high and low. Rain: how evenly the ensemble members and the
+ // deterministic models split between rain and no rain, and, when all show rain, how far apart the amounts are.
+ // The weakest part sets the level. Not shown when fewer than 3 models cover the day.
+ function v2Agree(date){
+  const F=lastDaily&&lastDaily.feed;if(!F||!F.temperature_models)return null;
+  const vals=k=>Object.values(F.temperature_models).map(m=>{const j=Array.isArray(m.dates)?m.dates.indexOf(date):-1;return j>=0?Number(m[k]?.[j]):NaN;}).filter(Number.isFinite);
+  const hs=vals('high_f'),ls=vals('low_f');if(hs.length<3||ls.length<3)return null;
+  const rng=a=>Math.max(...a)-Math.min(...a),hr=rng(hs),lr=rng(ls),tr=Math.max(hr,lr);
+  const parts=[{lvl:tr<=4?2:tr<=8?1:0,txt:'Highs within '+Math.round(hr)+'° and lows within '+Math.round(lr)+'° across '+hs.length+' models.'}];
+  const g=F.rain_guidance?.[date],p=Number(g?.ensemble_threshold_pct?.['0.01']),n=Number(g?.ensemble_members);
+  if(Number.isFinite(p)&&n>=20){const sp=Math.min(p,100-p);parts.push({lvl:sp<=15?2:sp<=35?1:0,txt:p+'% of '+n+' ensemble members ('+(g.ensemble_models||[]).join(', ')+') show measurable rain.'});}
+  const di=Array.isArray(F.dates)?F.dates.indexOf(date):-1;
+  const det=di<0?[]:Object.entries(F.model_daily_inches||{}).filter(([k])=>!/mean/i.test(k)).map(([,a])=>Number(a?.[di])).filter(Number.isFinite);
+  if(det.length>=3){const wet=det.filter(v=>v>=0.01),dry=det.length-wet.length,sp=Math.min(wet.length,dry)/det.length;
+   let lvl=sp===0?2:sp<=0.25?1:0,txt=wet.length+' of '+det.length+' models show rain';
+   if(!dry&&wet.length>=3){const mean=wet.reduce((a,b)=>a+b,0)/wet.length;
+    if(mean>=0.1){const sd=Math.sqrt(wet.reduce((a,b)=>a+(b-mean)**2,0)/wet.length),cv=sd/mean;if(cv>0.75)lvl=Math.min(lvl,0);else if(cv>0.4)lvl=Math.min(lvl,1);
+     txt+=', with totals from '+Math.min(...wet).toFixed(2)+'″ to '+Math.max(...wet).toFixed(2)+'″';}}
+   parts.push({lvl,txt:txt+'.'});}
+  const lvl=Math.min(...parts.map(x=>x.lvl));
+  return {level:['Low','Moderate','High'][lvl],key:['low','mod','high'][lvl],why:parts.map(x=>x.txt).join(' ')};
  }
  function v2Panel(o){
   const m=o.m,deg=v=>Number.isFinite(v)?Math.round(v)+'°':'—';
@@ -621,7 +646,9 @@
   ].join('');
   return '<div class="v2-dx-in"><div class="v2-dx-card"><div class="v2-dx-over"><div class="v2-dx-ic">'+o.iconHtml+'</div><div class="v2-dx-tt"><b>'+v2Esc(o.title)+'</b><span>'+v2Esc(o.cond)+'</span></div>'
    +'<div class="v2-dx-hl"><span>H: <b style="color:'+tempColor(o.hi)+'">'+deg(o.hi)+'</b></span><span>L: <b style="color:'+tempColor(o.lo)+'">'+deg(o.lo)+'</b></span></div></div>'
-   +'<p class="v2-dx-story">'+v2Esc(o.story)+'</p></div>'
+   +'<p class="v2-dx-story">'+v2Esc(o.story)+'</p>'
+   +(o.agree?'<details class="v2-agree v2-agree-'+o.agree.key+'"><summary>Model agreement: <b>'+o.agree.level+'</b><i aria-hidden="true">ⓘ</i></summary><p>'+v2Esc(o.agree.why)+' Agreement is how closely the forecast models match, not a guarantee.</p></details>':'')
+   +'</div>'
    +(o.slots.length?'<div class="v2-dx-hh"><span class="v2-dx-lbl">Hourly Forecast</span><div class="v2-seg" role="tablist" aria-label="Hourly detail">'
      +[['t','Temp'],['r','Rain'],['w','Wind']].map(([k,n])=>'<button type="button" role="tab" data-v="'+k+'" aria-selected="'+(v2View===k)+'">'+n+'</button>').join('')+'</div></div>'
      +'<div class="v2-strip" data-view="'+v2View+'">'+o.slots.map(slot).join('')+'</div>'
