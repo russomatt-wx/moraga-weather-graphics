@@ -53,6 +53,25 @@
     return 'rgb(' + STOPS[STOPS.length - 1][1].join(',') + ')';
   }
 
+  // The temperature map's palette (TEMP_ST in js/map.js, -20 to 130 °F with extension stops): one shared
+  // mapping so the map, the hourly strip and the 10-day highs and lows all color a temperature the same way.
+  var MAP_STOPS = [[-40, '#FCF1F8'], [-20, '#F5D7E9'], [-10, '#D9B9E5'], [0, '#A99BE8'], [10, '#806FD1'], [20, '#6484DF'],
+    [30, '#477FE0'], [40, '#28B8DB'], [50, '#24C96B'], [55, '#39D65D'], [60, '#F0DC32'], [70, '#F5A52E'], [80, '#ED6332'],
+    [90, '#DF303D'], [100, '#C92D49'], [110, '#BD258D'], [120, '#A922B8'], [130, '#8E1CA5'], [150, '#5A1270']].map(function (a) {
+      return [a[0], [1, 3, 5].map(function (i) { return parseInt(a[1].slice(i, i + 2), 16); })]; });
+  function tempColorMap(t) {
+    if (!Number.isFinite(t)) return '#9fb6c8';
+    var S = MAP_STOPS;
+    if (t <= S[0][0]) return 'rgb(' + S[0][1].join(',') + ')';
+    for (var k = 1; k < S.length; k++) {
+      if (t <= S[k][0]) {
+        var a = S[k - 1], b = S[k], w = (t - a[0]) / (b[0] - a[0]);
+        return 'rgb(' + a[1].map(function (v, i) { return Math.round(v + (b[1][i] - v) * w); }).join(',') + ')';
+      }
+    }
+    return 'rgb(' + S[S.length - 1][1].join(',') + ')';
+  }
+
   // WMO weather code -> transparent illustrated icon (weather-icons/v5/*.png).
   var ICON_LABEL = {
     sun: 'Sunny', mostlySun: 'Mostly sunny', partly: 'Partly cloudy', overcast: 'Cloudy', fog: 'Fog',
@@ -481,7 +500,7 @@
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
-  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
+  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
     publishBlend: publishBlend, blendReady: blendReady, moragaBlend: moragaBlend };
 
   // Section tabs: highlight the tab for the section currently in view.
