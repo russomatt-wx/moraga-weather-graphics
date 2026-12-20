@@ -492,7 +492,6 @@ html.v2 .fi-small { font-size: 12px !important; color: var(--v2-muted) !importan
 html.v2 .fi-link { display: inline-block; margin-top: 4px; font: 600 13.5px/1.3 var(--font-ui), sans-serif; color: var(--v2-cyan-2); text-decoration: none; }
 @media (min-width: 980px) {
   html.v2 body.public-mode #public-shell > .v2-fi { grid-column: 1; margin-top: 0 !important; }
-  html.v2 body.public-mode #public-shell > .v2-side { grid-row: span 2; }
 }
 html.v2 body.public-mode #public-shell > .v2-fi {
   background: linear-gradient(180deg, rgba(15, 42, 67, .94), rgba(9, 30, 50, .94)) !important; border: 1px solid var(--v2-edge) !important; border-radius: var(--v2-r) !important;
@@ -503,3 +502,25 @@ html.v2 .fi-key .fi-mk { position: static; margin: 0; width: 10px; height: 10px;
 html.v2 .fi-key .fi-mk-cor { box-shadow: none; }
 html.v2 body.public-mode #public-shell .v2-fi .dwl-panel-h h2 { font: 800 15px/1.1 var(--font-ui), sans-serif !important; letter-spacing: .04em !important; text-transform: uppercase !important; color: #fff !important; margin: 0 !important; background: none !important; -webkit-text-fill-color: #fff !important; }
 html.v2 body.public-mode #public-shell .v2-fi .dwl-panel-h { display: flex !important; align-items: center; gap: 8px !important; }
+
+/* ---- 10-day: roomier rows (taller, bigger icons and type) ---- */
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { min-height: 60px !important; padding: 9px 4px !important; }
+html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 46px !important; height: 36px !important; }
+html.v2 .v2-d-day b { font-size: 20px; }
+html.v2 .v2-d-day span { font-size: 15px; }
+html.v2 .v2-d-hi { font-size: 19.5px; }
+html.v2 .v2-d-lo { font-size: 17.5px; }
+html.v2 .v2-d-rain { font-size: 15.5px; }
+@media (max-width: 599px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { min-height: 62px !important; padding: 9px 2px !important;
+    grid-template-columns: minmax(0, 1fr) 42px 96px 36px 34px 10px !important; }
+  html.v2 .v2-d-day { flex-direction: column; align-items: flex-start; gap: 4px; }
+  html.v2 .v2-d-rain { grid-template-columns: 44px minmax(0, 1fr); column-gap: 6px; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 42px !important; height: 33px !important; }
+  html.v2 .v2-d-day b { font-size: 19px; } html.v2 .v2-d-day span { font-size: 14px; }
+}
+@media (max-width: 370px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: minmax(0, 1fr) 36px 80px 34px 32px 10px !important; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 36px !important; height: 28px !important; }
+  html.v2 .v2-d-day b { font-size: 17px; } html.v2 .v2-d-day span { font-size: 13px; }
+}
