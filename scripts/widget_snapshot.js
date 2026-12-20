@@ -51,7 +51,7 @@ function readPage() {
       humidity: num(q('#public-humidity')?.textContent),
       dew_point: num(q('#public-dew')?.textContent),
       pressure: num(q('#public-pressure')?.textContent),            // inHg
-      pressure_trend: q('#public-pressure-trend')?.textContent.trim() || null, // only set from real tendency data
+      pressure_trend: null,                                         // set from earlier snapshots below
       rain_today: q('#public-rain')?.textContent.trim() || null,    // observed since midnight
       station: (status.match(/Station\s+([A-Z0-9]+)/) || [])[1] || null,
       observed: (status.match(/observed\s+([0-9:]+\s*[AP]M)/i) || [])[1] || null,
@@ -85,6 +85,23 @@ async function snapshot(page, loc) {
     current: d.current, alerts: d.alerts, hours: d.hours.slice(0, 12), days: d.days.slice(0, 10) };
 }
 
+// Pressure tendency, as on the site (Observation Lab rule): compare with a reading 30 min to 3 h old,
+// ±0.02 inHg. The site keeps that history in the browser; here it is kept in the previous snapshot.
+function addPressureTrend(out, file) {
+  let hist = [];
+  try { hist = JSON.parse(fs.readFileSync(file, 'utf8')).pressure_history || []; } catch (e) {}
+  const now = Date.parse(out.generated_utc), p = out.current.pressure;
+  hist = hist.filter(x => Number.isFinite(x.p) && now - Date.parse(x.t) <= 3 * 3600e3 && now > Date.parse(x.t));
+  if (Number.isFinite(p)) hist.push({ t: out.generated_utc, p });
+  out.pressure_history = hist.slice(-12);
+  const old = hist.find(x => now - Date.parse(x.t) >= 30 * 60e3);
+  out.current.pressure_trend = null;
+  if (old && Number.isFinite(p)) {
+    const d = p - old.p;
+    out.current.pressure_trend = d >= 0.02 ? 'rising' : d <= -0.02 ? 'falling' : 'steady';
+  }
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
@@ -98,6 +115,7 @@ async function snapshot(page, loc) {
       for (let attempt = 1; attempt <= 2 && !out; attempt++) {
         try { out = await snapshot(page, loc); } catch (e) { if (attempt === 2) failed.push(loc.id + ': ' + e.message.split('\n')[0]); }
       }
+      if (out) addPressureTrend(out, path.join(OUT, loc.id + '.json'));
       if (out) { fs.writeFileSync(path.join(OUT, loc.id + '.json'), JSON.stringify(out)); done.push(loc.id); }
     }
     await page.close();
