@@ -1,0 +1,176 @@
+/* Diablo Weather Lab: Local page redesign (preview).
+   Active only when <html> has the "v2" class (?v2=1). Everything is scoped to html.v2, so the live page is unchanged.
+   Spacing follows a 4px scale. Colors: deep navy base, cyan for interaction and selected states. */
+
+html.v2 {
+  --v2-bg: #071726;
+  --v2-s1: #0c2237;            /* primary surfaces */
+  --v2-s2: #102a42;            /* secondary surfaces */
+  --v2-cyan: #36c9ea;
+  --v2-blue: #478fea;
+  --v2-violet: #a68aff;
+  --v2-amber: #f5b13d;
+  --v2-text: #ffffff;
+  --v2-text-2: #c4d4e4;
+  --v2-muted: #8ea6bc;
+  --v2-line: rgba(140, 190, 230, .14);
+  --v2-line-2: rgba(140, 190, 230, .22);
+  --v2-edge: rgba(54, 201, 234, .28);
+  --v2-r: 20px;
+  --v2-r-sm: 14px;
+  --v2-pad: 16px;
+  --v2-gap: 12px;
+}
+
+/* ---------- Surfaces: one restrained treatment instead of glowing outlines everywhere ---------- */
+html.v2 body #public-shell > section.dwl-panel,
+html.v2 body #public-shell .v2-side > section.dwl-panel,
+html.v2 body #public-shell > .public-hero {
+  background: linear-gradient(180deg, rgba(16, 42, 66, .92), rgba(12, 34, 55, .92)) !important;
+  border: 1px solid var(--v2-line-2) !important;
+  border-radius: var(--v2-r) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 28px -18px rgba(0, 0, 0, .7) !important;
+  animation: none !important;
+}
+html.v2 body #public-shell > .public-hero {   /* the anchor of the page: a touch brighter edge */
+  border-color: var(--v2-edge) !important;
+  background: radial-gradient(120% 90% at 85% 0%, rgba(71, 143, 234, .16), transparent 60%), linear-gradient(180deg, #11304b, #0c2237) !important;
+}
+html.v2 body #public-shell .dwl-panel::before, html.v2 body #public-shell .dwl-panel::after { box-shadow: none !important; }
+
+/* Section headings: strong, consistent, uppercase label style */
+html.v2 body #public-shell .dwl-panel-h h2, html.v2 body #public-shell .dwl-panel-h h3 {
+  font-size: 15px !important; font-weight: 800 !important; letter-spacing: .06em !important; text-transform: uppercase; color: var(--v2-text) !important;
+}
+
+/* ---------- Current conditions: metrics as one row with fine separators, not boxes ---------- */
+html.v2 body #public-shell .dwl-now-temp { font-size: clamp(64px, 19vw, 96px) !important; font-weight: 700 !important; letter-spacing: -.03em; line-height: .95 !important; }
+html.v2 body #public-shell .dwl-now-tiles {
+  background: none !important; border: 0 !important; border-top: 1px solid var(--v2-line) !important; border-bottom: 1px solid var(--v2-line) !important;
+  border-radius: 0 !important; box-shadow: none !important; padding: 12px 0 !important; margin-top: 16px !important;
+}
+html.v2 body #public-shell .dwl-now-tiles > div + div { border-left: 1px solid var(--v2-line) !important; }
+html.v2 body #public-shell .dwl-now-tiles svg { width: 22px !important; height: 22px !important; filter: none !important; color: var(--v2-cyan) !important; }
+html.v2 body #public-shell .dwl-now-tiles span { color: var(--v2-muted) !important; font-size: 12px !important; text-transform: uppercase; letter-spacing: .05em; }
+html.v2 body #public-shell .dwl-now-row { border: 0 !important; background: none !important; box-shadow: none !important; }
+
+/* ---------- 10-day: fine separators, rows not cards; the open day is lit and joined to its panel ---------- */
+html.v2 body #public-shell .dwl-panel .dwl-days { gap: 0 !important; }
+html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day {
+  background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--v2-line) !important; border-radius: 0 !important;
+  box-shadow: none !important; cursor: pointer; position: relative; padding-right: 18px !important;
+  transition: background-color .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day:last-of-type { border-bottom: 0 !important; }
+@media (hover: hover) { html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day:hover { background: rgba(54, 201, 234, .05) !important; } }
+html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day:focus-visible { outline: 2px solid var(--v2-cyan); outline-offset: -2px; border-radius: 10px !important; }
+html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day.is-open {
+  background: linear-gradient(180deg, rgba(54, 201, 234, .12), rgba(54, 201, 234, .05)) !important;
+  border-bottom-color: transparent !important; border-radius: 14px 14px 0 0 !important;
+  box-shadow: inset 0 1px 0 rgba(54, 201, 234, .35), inset 1px 0 0 rgba(54, 201, 234, .22), inset -1px 0 0 rgba(54, 201, 234, .22) !important;
+}
+html.v2 .v2-chev { position: absolute; right: 4px; top: 50%; width: 7px; height: 7px; margin-top: -5px;
+  border-right: 2px solid var(--v2-muted); border-bottom: 2px solid var(--v2-muted); transform: rotate(-45deg); transition: transform .22s ease, border-color .18s; }
+html.v2 .dwl-day.is-open .v2-chev { transform: rotate(45deg); border-color: var(--v2-cyan); margin-top: -8px; }
+
+/* Expand / collapse: animates the panel's height from 0 to its content (no fixed heights, no page jump) */
+html.v2 .v2-dx { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s ease, opacity .2s ease; opacity: 0; }
+html.v2 .v2-dx.open { grid-template-rows: 1fr; opacity: 1; }
+html.v2 .v2-dx.no-anim { transition: none; }
+html.v2 .v2-dx > .v2-dx-in { overflow: hidden; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { html.v2 .v2-dx, html.v2 .v2-chev { transition: none; } }
+html.v2 .v2-dx-in {
+  margin: 0 0 8px; padding: 0 14px; border-radius: 0 0 14px 14px;
+  background: linear-gradient(180deg, rgba(54, 201, 234, .05), rgba(7, 23, 38, .35));
+  box-shadow: inset 1px 0 0 rgba(54, 201, 234, .22), inset -1px 0 0 rgba(54, 201, 234, .22), inset 0 -1px 0 rgba(54, 201, 234, .22);
+}
+html.v2 .v2-dx.open .v2-dx-in { padding-top: 14px; padding-bottom: 14px; }
+
+/* A. Overview */
+html.v2 .v2-dx-over { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+html.v2 .v2-dx-ic .dwl-icon { width: 64px !important; height: 48px !important; object-fit: contain; }
+html.v2 .v2-dx-tt { display: flex; flex-direction: column; min-width: 0; }
+html.v2 .v2-dx-tt b { font-size: 19px; font-weight: 750; color: var(--v2-text); line-height: 1.2; }
+html.v2 .v2-dx-tt span { font-size: 14px; color: var(--v2-text-2); }
+html.v2 .v2-dx-hl { display: flex; gap: 12px; font-size: 14px; color: var(--v2-muted); white-space: nowrap; }
+html.v2 .v2-dx-hl b { font-size: 24px; font-weight: 750; margin-left: 2px; }
+html.v2 .v2-dx-story { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--v2-text-2); }
+
+/* B/C. Every 3 hours + segmented control */
+html.v2 .v2-dx-hh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; }
+html.v2 .v2-dx-lbl { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--v2-muted); }
+html.v2 .v2-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(7, 23, 38, .7); border: 1px solid var(--v2-line-2); }
+html.v2 body #public-shell .v2-seg button { appearance: none; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--v2-text-2) !important;
+  font: 700 13px/1 var(--font-ui) !important; padding: 8px 14px !important; margin: 0 !important; border-radius: 999px !important; cursor: pointer; min-height: 32px; width: auto !important; }
+html.v2 body #public-shell .v2-seg button[aria-selected="true"] { background: var(--v2-cyan) !important; color: #04202e !important; }
+html.v2 .v2-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  scrollbar-width: none; border-top: 1px solid var(--v2-line); border-bottom: 1px solid var(--v2-line); }
+html.v2 .v2-strip::-webkit-scrollbar { display: none; }
+html.v2 .v2-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; scroll-snap-align: start; min-width: 64px; }
+html.v2 .v2-slot + .v2-slot { border-left: 1px solid var(--v2-line); }
+html.v2 .v2-s-time { font-size: 12.5px; font-weight: 700; color: var(--v2-text-2); white-space: nowrap; }
+html.v2 .v2-s-ic .dwl-icon { width: 44px !important; height: 33px !important; object-fit: contain; }
+html.v2 .v2-s-v { font-size: 19px; font-weight: 750; color: var(--v2-text); white-space: nowrap; display: none; align-items: center; gap: 3px; }
+html.v2 .v2-s-sub { font-size: 12px; font-weight: 700; color: var(--rain, #5ec8ff); white-space: nowrap; display: none; }
+html.v2 .v2-strip[data-view="t"] .v2-vt, html.v2 .v2-strip[data-view="r"] .v2-vr, html.v2 .v2-strip[data-view="w"] .v2-vw { display: flex; }
+html.v2 .v2-strip[data-view="t"] b.v2-vt { color: var(--c); }
+html.v2 .v2-strip[data-view="w"] .v2-s-sub { color: var(--v2-text-2); }
+html.v2 .v2-strip[data-view="r"] b.v2-vr { color: #7fd3ff; }
+html.v2 .v2-drop { display: inline-block; width: 7px; height: 9px; margin-right: 3px; background: currentColor; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; clip-path: polygon(50% 0, 100% 62%, 100% 100%, 0 100%, 0 62%); }
+html.v2 .v2-arrow { display: inline-block; width: 12px; height: 12px; transform: rotate(calc(var(--d) + 180deg));
+  background: var(--v2-cyan); clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
+html.v2 .v2-dx-key { margin: 6px 0 0; font-size: 12px; color: var(--v2-muted); display: none; }
+html.v2 .v2-dx-in:has(.v2-strip[data-view="r"]) .v2-key-r { display: block; }
+html.v2 .v2-dx-key:not(.v2-key-r) { display: block; }
+
+/* D. Supporting metrics */
+html.v2 .v2-dx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin-top: 12px; border-radius: 12px; border: 1px solid var(--v2-line); overflow: hidden; }
+html.v2 .v2-m { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; min-width: 0; border-bottom: 1px solid var(--v2-line); }
+html.v2 .v2-m:nth-child(odd) { border-right: 1px solid var(--v2-line); }
+html.v2 .v2-m:nth-last-child(-n+2) { border-bottom: 0; }
+html.v2 .v2-m-l { font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--v2-muted); }
+html.v2 .v2-m b { font-size: 16px; font-weight: 700; color: var(--v2-text); }
+html.v2 .v2-m b small { font-size: 12.5px; font-weight: 600; color: var(--v2-text-2); }
+html.v2 .v2-m > small { font-size: 13px; color: var(--v2-text-2); }
+html.v2 .v2-dx-src { margin: 10px 0 0; font-size: 11.5px; color: var(--v2-muted); }
+
+/* ---------- Side column and explore cards ---------- */
+html.v2 .v2-side { display: flex; flex-direction: column; gap: var(--v2-gap); }
+html.v2 .v2-side > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+
+/* ---------- Phones: 16px gutters, consistent gaps ---------- */
+@media (max-width: 979px) {
+  html.v2 body #public-shell { padding-left: var(--v2-pad) !important; padding-right: var(--v2-pad) !important; }
+  html.v2 body #public-shell > section.dwl-panel, html.v2 body #public-shell > .v2-side { margin-top: var(--v2-gap) !important; }
+}
+@media (max-width: 520px) {
+  html.v2 .v2-dx-in { padding-left: 12px; padding-right: 12px; }
+  html.v2 .v2-dx-over { grid-template-columns: auto 1fr; }
+  html.v2 .v2-dx-hl { grid-column: 1 / -1; }
+  html.v2 .v2-dx-hh { flex-wrap: wrap; }
+  html.v2 .v2-strip { grid-auto-columns: 66px; }
+}
+
+/* ---------- Desktop: centered, 1180px, two columns where it helps ---------- */
+@media (min-width: 980px) {
+  html.v2 body #public-shell {
+    max-width: 1180px !important; margin: 0 auto !important; padding: 0 24px 40px !important;
+    display: grid !important; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px; row-gap: 20px; align-items: start;
+  }
+  html.v2 body.public-mode #public-shell { display: grid !important; }
+  html.v2 body #public-shell > * { grid-column: 1 / -1; min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
+  html.v2 body #public-shell > .public-hero { grid-column: 1; align-self: stretch; }
+  html.v2 body #public-shell > .v2-h36 { grid-column: 2; align-self: stretch; }
+  html.v2 body #public-shell > .v2-days { grid-column: 1; }
+  html.v2 body #public-shell > .v2-side { grid-column: 2; }
+  html.v2 body #public-shell > .dwl-locsheet { grid-column: auto; }
+  html.v2 .v2-strip { grid-auto-columns: minmax(72px, 1fr); }
+  html.v2 .v2-dx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.v2 .v2-m:nth-child(odd) { border-right: 0; }
+  html.v2 .v2-m:not(:nth-child(3n)) { border-right: 1px solid var(--v2-line); }
+  html.v2 .v2-m:nth-last-child(-n+3) { border-bottom: 0; }
+}
+
+/* Conditions wrap to two lines rather than being cut off */
+html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-cond { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15 !important; overflow-wrap: normal; }
