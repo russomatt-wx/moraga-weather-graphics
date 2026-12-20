@@ -246,9 +246,10 @@ async function small(w, loc, feed, upd) {
   await header(w, loc, upd, 'small');
   w.addSpacer();
   const row = hstack(w, 0);
-  text(row, deg(c.temp), 42, 'semibold', T.primary, { scale: 0.6 });
+  text(row, deg(c.temp), 40, 'semibold', T.primary, { scale: 0.6 });
+  row.addSpacer(2);
+  image(row, await loadImage(iconPath(c.icon, c.night)), 46, 32);
   row.addSpacer();
-  image(row, await loadImage(iconPath(c.icon, c.night)), 56, 39);
   text(w, c.condition || '', 14, 'semibold', T.primary);
   w.addSpacer(2);
   highLow(w, c, (feed.days || [])[0], 14);
@@ -279,15 +280,14 @@ async function medium(w, loc, feed, upd, now) {
   w.addSpacer(5);
   const strip = hstack(w, 0);
   const hours = upcomingHours(feed, now).slice(0, 5);
-  strip.addSpacer();
   for (const h of hours) {
     const cell = vstack(strip, 1);
+    cell.size = new Size(60, 0);
     cell.centerAlignContent();
     const t = hstack(cell, 0); t.addSpacer(); text(t, hourLabel(h.time), 10, 'medium', T.secondary); t.addSpacer();
     const r = hstack(cell, 2);
     image(r, await loadImage(iconPath(h.icon, h.night)), 20, 15);
     text(r, deg(h.temp), 13, 'bold', tempColor(h.temp));
-    strip.addSpacer();
   }
 }
 
@@ -327,17 +327,17 @@ async function large(w, loc, feed, upd, now) {
   const row = hstack(w, 0);
   const strip = hstack(row, 0);
   for (const h of upcomingHours(feed, now).slice(0, 5)) {
-    strip.addSpacer();
     const cell = vstack(strip, 2);
+    cell.size = new Size(46, 0);
     cell.centerAlignContent();
     const center = (s, f) => { const r = hstack(cell, 0); r.addSpacer(); f(r); r.addSpacer(); };
-    center(null, r => text(r, hourLabel(h.time), 12, 'medium', T.secondary));
+    center(null, r => text(r, hourLabel(h.time), 11, 'medium', T.secondary));
     center(null, r => image(r, images[iconPath(h.icon, h.night)], 30, 21));
     center(null, r => text(r, deg(h.temp), 14, 'bold', tempColor(h.temp)));
     // Same rule as the site's 36-hour strip: a rain chance is shown from 20%.
     center(null, r => text(r, typeof h.pop === 'number' ? Math.round(h.pop) + '%' : ' ', 10, 'semibold', T.rain));
   }
-  strip.addSpacer();
+  row.addSpacer();
   vline(row, 52);
   row.addSpacer(8);
   const rain = vstack(row, 1);
