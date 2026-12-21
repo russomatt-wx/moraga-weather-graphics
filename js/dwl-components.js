@@ -245,7 +245,7 @@
     var now = new Date();
     list.querySelectorAll('.dwl-day').forEach(function (card) {
       card.classList.remove('is-holiday'); var old = card.querySelector('.dwl-holiday'); if (old) old.remove();
-      var label = (card.querySelector('.dwl-day-when span:last-child') || {}).textContent || '';
+      var label = (card.querySelector('.dwl-day-when span:last-child, .v2-d-day span:last-child') || {}).textContent || '';
       var m = label.trim().match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})$/);
       if (!m || MONTHS[m[1].toLowerCase()] === undefined) return;
       var mon = MONTHS[m[1].toLowerCase()], day = +m[2], y = now.getFullYear();

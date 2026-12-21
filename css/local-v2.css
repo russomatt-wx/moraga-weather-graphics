@@ -147,7 +147,7 @@ html.v2 body #public-shell .v2-clamp:not(.v2-expanded) .public-outlook-source { 
 
 /* ---------- 10-day table ---------- */
 html.v2 body #public-shell .v2-days .dwl-days { display: block !important; gap: 0 !important; }
-html.v2 body #public-shell .v2-days .dwl-more, html.v2 body #public-shell .v2-days .dwl-holiday, html.v2 body #public-shell .v2-days .dwl-pill { display: none !important; }
+html.v2 body #public-shell .v2-days .dwl-more, html.v2 body #public-shell .v2-days .dwl-pill { display: none !important; }
 html.v2 body #public-shell .v2-days .dwl-days.is-collapsed > .dwl-day { display: grid !important; }
 html.v2 .v2-d-head { display: none; }
 html.v2 body #public-shell .dwl-days > .dwl-day.v2-d {
@@ -620,4 +620,58 @@ html.v2 .v2-slot small.v2-vw { white-space: nowrap; }
   html.v2 .v2-slot small.v2-vw { white-space: normal; width: min-content; text-align: center; font-size: 10.5px; line-height: 1.15; }
   html.v2 .v2-dx-over { grid-template-columns: auto minmax(0, 1fr) auto !important; }
   html.v2 .v2-dx-over .v2-dx-hl { grid-column: auto !important; grid-row: auto !important; }
+}
+html.v2 .v2-dx-card > .v2-dx-story:first-child { margin-top: 0; }
+
+/* ---------- 10-day: mockup styling (bold chance, drop + amount, dry-day symbol, bigger icons and temps; card border unchanged) ---------- */
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day b { font: 700 19px/1.05 var(--font-ui), sans-serif !important; color: #fff !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day span { font: 500 14.5px/1.1 var(--font-ui), sans-serif !important; color: #8FB0CC !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { display: grid !important; grid-template-columns: 46px 16px minmax(0, 1fr) !important;
+  column-gap: 7px !important; align-items: center !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-pop { justify-self: end; font: 700 17px/1 var(--font-ui), sans-serif !important; color: #fff !important; font-variant-numeric: tabular-nums; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-dry .v2-d-pop { color: #C9DDEE !important; font-weight: 600 !important; }
+html.v2 .v2-d-drop { display: grid; place-items: center; color: #3FD3F5; font-style: normal; }
+html.v2 .v2-d-drop svg { display: block; width: 12px; height: 16px; filter: drop-shadow(0 0 4px rgba(63, 211, 245, .35)); }
+html.v2 .v2-d-dry .v2-d-drop { color: #A9C1D6; }
+html.v2 .v2-d-dry .v2-d-drop svg { width: 18px; height: 18px; filter: none; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-amt { justify-self: start; font: 500 16px/1 var(--font-ui), sans-serif !important; color: #5FD6F7 !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi,
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { font: 800 21px/1 var(--font-ui), sans-serif !important; letter-spacing: -.01em; }
+html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 50px !important; height: 40px !important; }
+@media (max-width: 599px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: minmax(0, 1fr) 42px 110px 34px 34px 10px !important; column-gap: 4px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: none; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day b { font-size: 17px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day span { font-size: 13.5px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { grid-template-columns: 46px 13px minmax(0, 1fr) !important; column-gap: 5px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 16px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-amt { font-size: 14.5px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi,
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { font-size: 19px !important; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 42px !important; height: 34px !important; }
+}
+@media (max-width: 370px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: minmax(0, 1fr) 32px 94px 28px 28px 8px !important; column-gap: 3px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: none; grid-template-columns: 37px 10px minmax(0, 1fr) !important; column-gap: 3px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day b { font-size: 15px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day span { font-size: 12px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 13.5px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-amt { font-size: 12.5px !important; }
+  html.v2 .v2-d-drop svg { width: 9px; height: 13px; } html.v2 .v2-d-dry .v2-d-drop svg { width: 14px; height: 14px; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi,
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { font-size: 16px !important; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 32px !important; height: 26px !important; }
+}
+
+/* Holiday rows: border and glow in the holiday's own colours (--hol1/--hol2 from DWL.markHolidays), with its tag. */
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-holiday {
+  border: 1.5px solid transparent !important; border-radius: 12px !important; margin: 12px 0 6px !important;
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--hol1) 16%, #0c2236), color-mix(in srgb, var(--hol2) 12%, #0c2236)) padding-box,
+    linear-gradient(100deg, var(--hol1), var(--hol2)) border-box !important;
+  box-shadow: 0 0 14px -4px var(--hol1), 0 0 18px -8px var(--hol2) !important; overflow: visible !important; }
+html.v2 body #public-shell .v2-days .dwl-holiday { top: -10px; right: 34px; }
+@media (min-width: 600px) {
+  html.v2 .v2-d-head { grid-template-columns: 108px 46px minmax(0, 1fr) 126px 40px minmax(60px, 110px) 44px 14px !important; }
+  html.v2 body #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: 108px 46px minmax(0, 1fr) 126px 40px minmax(60px, 110px) 44px 14px !important; }
 }
