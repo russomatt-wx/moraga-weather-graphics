@@ -115,7 +115,7 @@ var DATA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-gr
 var OBS='https://moraga-live-observations.russo-matt.workers.dev/observations?city=';
 var q=new URLSearchParams(location.search),locs=window.DWL_LOCATIONS||[];
 var home=(window.DWL_LOC||{})[q.get('loc')]||null;
-var cur=BY[q.get('layer')]||null;if(!cur){try{cur=BY[localStorage.getItem('dwl-map-layer')]}catch(_){}}cur=cur||BY.t;
+var cur=BY[q.get('layer')]||null,WANT=cur&&cur.k;if(!cur){try{cur=BY[localStorage.getItem('dwl-map-layer')]}catch(_){}}cur=cur||BY.t;
 if(home)$('tm-back').href='index.html?city='+encodeURIComponent(home.key)+'#local';
 var DESK=window.matchMedia('(min-width: 900px)');
 
@@ -354,7 +354,7 @@ map.on('moveend zoomend resize',arrows);map.on('zoomstart',function(){arrowCv.st
 // ---------- Header status: analysis valid time and freshness ----------
 var lastOk=0;
 function status(){var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot stale"></span>Map data unavailable';return}
- if(!fcI&&cur.k==='or'&&RAD){var ag=radarAge(),rc=ag<=15?'current':ag<=30?'delayed':'stale';el.innerHTML='<span class="tm-dot '+rc+'" aria-hidden="true"></span>Observed radar '+new Date(RAD.valid_utc).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+(rc==='current'?'':' · '+(rc==='delayed'?'Delayed':'Out of date'));el.title='NOAA MRMS radar mosaic scan, '+Math.round(ag)+' minutes ago';return}
+ if(!fcI&&cur.k==='or'&&RAD){var ag=radarAge(),rc=ag<=15?'current':ag<=30?'delayed':'stale';el.innerHTML='<span class="tm-dot '+rc+'" aria-hidden="true"></span>Observed radar '+new Date(RAD.valid_utc).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+(rc==='current'?'':' · '+(rc==='delayed'?'Delayed':'Out of date, '+(ag<90?Math.round(ag)+' min':Math.round(ag/60*2)/2+' h')+' old'));el.title='NOAA MRMS radar mosaic scan, '+Math.round(ag)+' minutes ago';return}
  if(fcI){var s=fcSteps[fcI];el.innerHTML='<span class="tm-dot fc" aria-hidden="true"></span><span class="long">Forecast · </span>'+fcWhen(s)+' · ECMWF '+runZ();el.title='ECMWF '+runZ()+' run, started '+runTxt()+' PT · forecast valid '+new Date(s.ms).toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+', from the run started '+runTxt();return}
  var v=new Date(D.valid_utc.replace(/Z?$/,'Z')),age=(Date.now()-v)/60000,cls=age<=60?'current':age<=150?'delayed':'stale',word=cls==='current'?'Current':cls==='delayed'?'Delayed':'Out of date';
  el.innerHTML='<span class="tm-dot '+cls+'" aria-hidden="true"></span>NOAA RTMA<span class="long"> valid</span> '+v.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' · '+word;
@@ -648,9 +648,10 @@ function loadRadar(){var q='?t='+Math.floor(Date.now()/120000);return fetch(RAD_
   if(RAD&&m.valid_utc===RAD.valid_utc)return;return new Promise(function(ok,no){var im=new Image();im.crossOrigin='anonymous';im.onload=function(){ok(im)};im.onerror=no;im.src=RAD_BASE+'radar.png'+q}).then(function(im){
    var c=document.createElement('canvas');c.width=m.nx;c.height=m.ny;var g=c.getContext('2d');g.drawImage(im,0,0);var px=g.getImageData(0,0,m.nx,m.ny).data,n=m.nx*m.ny,a=new Float32Array(n),t=new Float32Array(n);
    for(var i=0;i<n;i++){a[i]=px[i*4]/(m.scale||3);t[i]=px[i*4+1]}
-   var mk=function(arr,near){return {a:arr,nx:m.nx,ny:m.ny,step:m.step,scale:1,north:m.north,west:m.west,nearest:!!near}};RAD=m;RADF={or:mk(a),oty:mk(t,true)};attachRadar();if(cur.k==='or'&&!fcI){cache={};paint();legend();status()}buildExplorer()})})
+   var mk=function(arr,near){return {a:arr,nx:m.nx,ny:m.ny,step:m.step,scale:1,north:m.north,west:m.west,nearest:!!near}};RAD=m;RADF={or:mk(a),oty:mk(t,true)};attachRadar();if(WANT==='or'&&cur.k==='t'&&NOW&&NOW.or&&!fcI){WANT=null;setLayer('or')}else if(cur.k==='or'&&!fcI){cache={};paint();legend();status()}buildExplorer()})})
  .catch(function(){})}
-function attachRadar(){if(!NOW)return;if(RADF&&radarAge()<=30){NOW.or=RADF.or;NOW.oty=RADF.oty}else{delete NOW.or;delete NOW.oty}}
+function attachRadar(){if(!NOW)return;if(RADF&&radarAge()<=360){ // keep an older scan (labelled out of date) rather than silently switching layers
+ NOW.or=RADF.or;NOW.oty=RADF.oty}else{delete NOW.or;delete NOW.oty}}
 // Upper air (map-eps/norcal_ua.json, ECMWF main run): loaded only when one of those layers is chosen.
 var UKEYS=['t850','z500','th','r700','w250'],UA=null,uaFail=false,UA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-eps/norcal_ua.json','map-eps/norcal_ua.json'];
 function loadUA(){if(UA)return Promise.resolve(UA);var go=function(i){return fetch(UA_URLS[i]+'?t='+Math.floor(Date.now()/900000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){return i+1<UA_URLS.length?go(i+1):null})};
