@@ -2248,10 +2248,11 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-cond { text-transfor
 body #public-shell .dwl-panel .dwl-days > .dwl-day > .dwl-day-hi { grid-area: hi !important; justify-content: flex-end !important; padding: 0 10px 0 6px !important; }
 body #public-shell .dwl-panel .dwl-days > .dwl-day > .dwl-day-lo { grid-area: lo !important; justify-content: flex-start !important; padding: 0 0 0 10px !important; border-left: 1.5px solid rgba(150, 200, 240, .35) !important; height: 60%; align-self: center !important; }
 body #public-shell .dwl-panel .dwl-days > .dwl-day > .dwl-day-hi, body #public-shell .dwl-panel .dwl-days > .dwl-day > .dwl-day-lo { font-size: clamp(25px, 7vw, 32px) !important; }
-body #public-shell .dwl-panel .dwl-days > .dwl-day.is-holiday { grid-template-columns: 60px 60px minmax(0, 1fr) auto auto !important; padding: 18px 14px 10px !important; border: 1.5px solid #f5a524 !important;
-  background: linear-gradient(180deg, rgba(120, 70, 20, .28), rgba(40, 30, 30, .4)) !important; box-shadow: 0 0 16px -4px rgba(245, 165, 36, .6) !important; }
+body #public-shell .dwl-panel .dwl-days > .dwl-day.is-holiday { grid-template-columns: 60px 60px minmax(0, 1fr) auto auto !important; padding: 18px 14px 10px !important; border: 1.5px solid transparent !important;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--hol1, #f5a524) 16%, #0c2236), color-mix(in srgb, var(--hol2, #f5a524) 12%, #0c2236)) padding-box,
+    linear-gradient(100deg, var(--hol1, #f5a524), var(--hol2, #f5a524)) border-box !important; box-shadow: 0 0 14px -4px var(--hol1, rgba(245, 165, 36, .6)) !important; }
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-holiday { top: -11px !important; left: 14px !important; right: auto !important; border-radius: 999px !important; padding: 2px 11px 2px 8px !important; font-size: 10.5px !important;
-  background: linear-gradient(90deg, #c2410c, #ea7a18) !important; border: 0 !important; box-shadow: 0 0 10px -2px rgba(245, 140, 36, .7) !important; color: #fff !important; }
+  background: linear-gradient(90deg, var(--hol1, #c2410c), var(--hol2, #ea7a18)) !important; border: 0 !important; box-shadow: 0 0 10px -2px var(--hol1, rgba(245, 140, 36, .7)) !important; color: #fff !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
 @media (min-width: 700px) {
   body #public-shell .dwl-panel .dwl-days > .dwl-day, body #public-shell .dwl-panel .dwl-days > .dwl-day.is-holiday { grid-template-columns: 100px 90px minmax(0, 1fr) auto auto !important; padding-left: 24px !important; padding-right: 24px !important; }
   body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-icon .dwl-icon { width: 70px !important; height: 52px !important; }
