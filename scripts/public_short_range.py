@@ -11,6 +11,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import locations  # noqa: E402
+from blend_rules import rain_with_model_timing, weighted_median  # noqa: E402
 LOCATIONS=locations.coords()
 MODELS={"HRRR":("https://api.open-meteo.com/v1/forecast","ncep_hrrr_conus",.40),"RRFS":("https://api.open-meteo.com/v1/forecast","ncep_rrfs_conus",.25),"ECMWF":("https://api.open-meteo.com/v1/forecast","ecmwf_ifs025",.20),"GFS":("https://api.open-meteo.com/v1/forecast","ncep_gfs_global",.15)}
 FIELDS=["temperature_2m","precipitation","precipitation_probability","weather_code","cloud_cover"]
@@ -89,6 +90,27 @@ def collect(name,lat,lon):
                 values.append(95 if thunder>=.4 else 45 if fog>=.5 else None)
             else:values.append(round(sum(v*w for v,w in entries)/sum(w for _,w in entries),3))
         output["hourly"][field]=values
+    # Non-linear fields are not averaged (docs/MODELING.md). Each model's own series, aligned to the output hours:
+    def aligned(field):
+        out={}
+        for model,source in results.items():
+            h=source["hourly"];v=h.get(field) or []
+            col=[]
+            for t in times:
+                i=h["time"].index(t) if t in h["time"] else -1
+                col.append(v[i] if 0<=i<len(v) and isinstance(v[i],(int,float)) else None)
+            out[model]=col
+        return out
+    weights={m:src["weight"] for m,src in results.items()}
+    # Rain: keep the blended total, but take its timing from one real model (HRRR, then RRFS) instead of
+    # the average of all four, which smears separate bursts into hours of light rain.
+    output["precipitation_mean"]=output["hourly"]["precipitation"]  # old averaged series, kept for verification only
+    output["hourly"]["precipitation"],output["precip_timing_model"]=rain_with_model_timing(
+        output["hourly"]["precipitation"],aligned("precipitation"),weights)
+    # Cloud cover: weighted median, so one clear and one overcast model don't make an invented "partly cloudy".
+    cols=aligned("cloud_cover")
+    output["hourly"]["cloud_cover"]=[weighted_median([(cols[m][i],weights[m]) for m in cols if cols[m][i] is not None])
+                                     for i in range(len(times))]
     # Sky condition from blended cloud cover, smoothed over 3 hours so one noisy model hour
     # cannot flip the icon between clear and overcast.
     cc=output["hourly"]["cloud_cover"]
@@ -99,7 +121,7 @@ def collect(name,lat,lon):
     output["hourly"]["cloud_cover"]=smooth
     sky=lambda c:None if c is None else 0 if c<20 else 1 if c<45 else 2 if c<75 else 3
     output["hourly"]["weather_code"]=[w if w is not None else sky(c) for w,c in zip(output["hourly"]["weather_code"],smooth)]
-    output["method"]="Weighted HRRR/RRFS/ECMWF/GFS blend. Sky icon from 3-hour smoothed blended cloud cover (layers weighted by how much sun they block: low 100%, mid 90%, high 25%); rain icon from blended rain chance; thunder/fog only when a weighted majority of models agree."
+    output["method"]="Weighted HRRR/RRFS/ECMWF/GFS blend. Hourly rain: blended total, timed by one model (HRRR, then RRFS; see precip_timing_model). Sky icon from 3-hour smoothed weighted-median cloud cover (layers weighted by how much sun they block: low 100%, mid 90%, high 25%); rain icon from blended rain chance; thunder/fog only when a weighted majority of models agree."
     path=Path(name+"_short_range_24h.json")
     # Don't replace a recent complete blend with one missing the high-resolution models.
     if any(m in failures for m in ("HRRR","RRFS")) and path.exists():

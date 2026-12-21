@@ -43,9 +43,10 @@ Already consistent with the above:
 - 24-hour blend: thunder and fog by weighted majority, not averaged.
 
 To fix:
-1. **24-hour blend (`scripts/public_short_range.py`)**: hourly rain amounts are a weighted mean of
-   HRRR/RRFS/ECMWF/GFS, which smears bursts. Use the weighted median per hour (or HRRR/RRFS timing) and
-   keep the totals honest.
+1. **Done (Dec 2026): 24-hour blend (`scripts/public_short_range.py`, rules in `scripts/blend_rules.py`).**
+   Hourly rain keeps the blended total but takes its timing from one real model: HRRR, then RRFS, then the
+   highest-weight wet model, and only a model carrying at least a quarter of the total can lead. Cloud cover is
+   the weighted median. The old averaged series is kept as `precipitation_mean` for verification.
 2. **10-day rain amounts (`scripts/rainfall_10day.py`)**: the expected amount mixes ensemble means and
    deterministic means. Use the median of all members as the headline amount, with the wetter end beside it.
 3. **Weights**: the 24-hour weights (HRRR .40, RRFS .25, ...) are fixed. Learn them from verification by
