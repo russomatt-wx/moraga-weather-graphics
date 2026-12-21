@@ -2,7 +2,7 @@ name: Observed radar map data
 # Every 10 minutes: take the newest NOAA MRMS radar mosaic scan (all NEXRAD radars merged, every 2 minutes),
 # crop it to California (scripts/mrms_radar.py), and publish map-radar/radar.png + radar.json to the map-radar
 # branch as a single commit that replaces the previous one. map.html shows it as "Observed radar" at Now only,
-# with its scan time, and hides it once the scan is more than 30 minutes old.
+# with its scan time (and the last hour as a loop), labelled out of date once the scan is more than 30 minutes old.
 on:
   workflow_dispatch:
   push:
@@ -41,6 +41,6 @@ jobs:
           git init -q -b map-radar
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add radar.png radar.json
+          git add radar.png radar_loop.png radar.json
           git commit -q -m "Observed radar $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" map-radar:map-radar

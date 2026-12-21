@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
-<link rel="stylesheet" href="css/map.css?v=19">
+<link rel="stylesheet" href="css/map.css?v=20">
 </head>
 <body>
 <div id="map" role="application" aria-label="Weather map of California. Tap anywhere for conditions there."></div>
@@ -32,6 +32,7 @@
  <button type="button" class="tm-dock-grab" id="tm-dock-grab" aria-label="Collapse timeline" aria-expanded="true"></button>
  <div class="tm-time" id="tm-time" hidden>
   <div class="tm-time-top"><span class="tm-tday" id="tm-tday">Now</span><span class="tm-tsub" id="tm-tsub">Current conditions</span></div>
+  <div class="tm-rloop" id="tm-rloop" hidden><button type="button" class="tm-play tm-rl-play" id="tm-rl-play" aria-label="Play the last hour of radar"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button><span class="tm-rl-lab">Last hour</span><input type="range" id="tm-rl-slider" min="0" max="6" step="1" value="6" aria-label="Radar scan time"><span class="tm-rl-when"><b id="tm-rl-time"></b><small id="tm-rl-ago"></small></span></div>
   <div class="tm-time-row"><button type="button" class="tm-play" id="tm-play" aria-label="Play forecast"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
    <div class="tm-track"><input type="range" id="tm-slider" min="0" max="1" step="1" value="0" aria-label="Forecast time"><div class="tm-days" id="tm-days" aria-hidden="true"></div></div></div>
  </div>
@@ -66,5 +67,5 @@
 <script src="js/vendor/leaflet-1.9.4.js"></script>
 <script src="js/vendor/protomaps-leaflet-5.1.0.js?v=navy4"></script>
 <script src="js/locations.js?v=5"></script>
-<script src="js/map.js?v=47"></script>
+<script src="js/map.js?v=48"></script>
 </body></html>
