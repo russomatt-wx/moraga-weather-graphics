@@ -675,3 +675,21 @@ html.v2 body #public-shell .v2-days .dwl-holiday { top: -10px; right: 34px; }
   html.v2 .v2-d-head { grid-template-columns: 108px 46px minmax(0, 1fr) 126px 40px minmax(60px, 110px) 44px 14px !important; }
   html.v2 body #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: 108px 46px minmax(0, 1fr) 126px 40px minmax(60px, 110px) 44px 14px !important; }
 }
+/* 10-day on phones: icon and rain sit further left, away from the high/low (there is room after the day name). */
+@media (max-width: 599px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic,
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(-12px) !important; }
+}
+@media (max-width: 389px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic,
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(-6px) !important; }
+}
+@media (max-width: 370px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic,
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(-2px) !important; }
+}
+@media (min-width: 371px) and (max-width: 389px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day b { font-size: 16px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day span { font-size: 12.5px !important; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 40px !important; height: 32px !important; }
+}
