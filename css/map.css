@@ -395,3 +395,8 @@ html[data-theme="light"] .mx-tog i { background: rgba(11,23,36,.2); }
 .tm-rl-when b { font-size: 13px; font-variant-numeric: tabular-nums; }
 .tm-rl-when small { font-size: 11px; font-weight: 700; color: var(--muted); }
 @media (max-width: 599px) { .tm-rloop { margin-bottom: 5px; padding: 3px 6px; gap: 8px; } .tm-rl-lab { display: none; } }
+
+/* Site tabs (shared header, compact) sit above the title; they replace the back button. */
+#tm-back { display: none !important; }
+.tm-fs { top: 174px; }
+@media (min-width: 900px) { .mx { top: calc(env(safe-area-inset-top, 0px) + 156px); } }
