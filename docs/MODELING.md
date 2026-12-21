@@ -1,0 +1,54 @@
+# Modeling principles
+
+Notes that guide how Diablo Weather Lab combines forecast models. Read before changing any blend.
+
+## 1. Do not average what does not average (Jensen's inequality)
+
+Averaging is only safe for quantities that behave linearly. For non-linear quantities, the average of
+several forecasts is often a value no model predicted, and can be physically impossible.
+(Background: Ryan Maue on NBM's December 2026 Seattle snow miss: blending non-linear terms "can lead to
+poor and unphysical outcomes"; NBM was led astray while HRRR and RRFS had the event.)
+
+| Quantity | Safe to average? | Do instead |
+|---|---|---|
+| Temperature, dew point, pressure | Yes | Weighted mean, then bias-correct locally |
+| Wind | Only as u/v components, or speed per member | Never average direction in degrees; mean speed is the mean of member speeds, not the speed of the mean wind |
+| Chance of rain | Yes, as a probability | Count members over a threshold (0.01", 0.10", 0.25") |
+| Rain amount | No (timing and location shifts smear it into light, widespread rain) | Median and percentiles of members; for a "how much" number use the median, show the wetter end (90th percentile) separately |
+| Hourly rain timing | No | Keep each model's own timing; show agreement, or take the timing from the best-scoring single model |
+| Precipitation type (rain / snow / mix), snow level | Never | Take it from one physically consistent model run (high-resolution models such as HRRR/RRFS first), or vote across members; never from blended temperature |
+| Cloud cover / sky icon | Partly | Blend with care; icons should come from a state some model actually produced |
+| Thunder, fog | No | Weighted majority vote (already done in the 24-hour blend) |
+
+## 2. Prefer local blends, weighted by local verification
+
+National blends (NBM) are tuned for the whole country and can fail in complex terrain. Ours should be:
+
+- **Local**: weights learned from our own stations and NOAA's 2.5 km analysis (RTMA/URMA), per location,
+  variable, season and forecast lead time. The report card and `eps_bias.py` already collect this.
+- **Lead-time aware**: high-resolution models (HRRR, RRFS) lead for the first 18-48 hours; ensembles
+  (ECMWF EPS, GEFS, WeatherNext) take over after that.
+- **Event aware**: when the high-resolution models show a high-impact event (heavy rain, snow, wind),
+  do not let a smooth blend wash it out; surface it, with the disagreement.
+
+NBM may be scored as one candidate, never adopted as the base forecast without beating our own blend locally.
+
+## 3. Where the site stands (December 2026 audit)
+
+Already consistent with the above:
+- Map (`scripts/eps_map.py`): rain amounts are member medians with 90th percentiles; chances of rain are
+  member counts; wind speed is the mean of member speeds; the radar look and rain/snow type come from the
+  single ECMWF main run, not a blend.
+- Observed radar: rain/snow/hail from MRMS's own precipitation flag.
+- 24-hour blend: thunder and fog by weighted majority, not averaged.
+
+To fix:
+1. **24-hour blend (`scripts/public_short_range.py`)**: hourly rain amounts are a weighted mean of
+   HRRR/RRFS/ECMWF/GFS, which smears bursts. Use the weighted median per hour (or HRRR/RRFS timing) and
+   keep the totals honest.
+2. **10-day rain amounts (`scripts/rainfall_10day.py`)**: the expected amount mixes ensemble means and
+   deterministic means. Use the median of all members as the headline amount, with the wetter end beside it.
+3. **Weights**: the 24-hour weights (HRRR .40, RRFS .25, ...) are fixed. Learn them from verification by
+   lead time and location.
+4. **Precipitation type**: no forecast snow logic yet beyond the map's radar look. When added (Mt. Diablo,
+   Sierra), take it from a single model run or member vote, never from a blended temperature.
