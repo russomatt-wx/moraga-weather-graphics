@@ -1,0 +1,57 @@
+name: Keep live feeds on schedule
+# GitHub drops many scheduled runs (the 10-minute radar job has been running every 3-4 hours), but it always
+# honours workflow_dispatch, including one sent with this workflow's own GITHUB_TOKEN. So this job stays running,
+# and at each feed's scheduled minutes it dispatches that feed's workflow, skipping it if a run is already queued
+# or in progress. Near the 6-hour job limit it dispatches itself again, so the chain continues. The hourly
+# schedule below only restarts the chain if it ever stops (the concurrency group keeps it to one keeper).
+#
+# Feeds (same minutes as their own cron lines, which stay as a fallback):
+#   mrms_radar.yml   observed radar     minutes 3,13,23,33,43,53
+#   temp_map.yml     temperature map    minutes 22,52
+#   widget_feed.yml  widget snapshots   minutes 14,44
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 * * * *'
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: keep-fresh
+  cancel-in-progress: false
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Dispatch feeds at their scheduled minutes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          end=$(( $(date +%s) + 340*60 ))
+          last=""
+          busy() {  # a run of this workflow is already queued or running
+            gh run list -R "$REPO" --workflow "$1" -L 5 --json status \
+              -q '[.[]|select(.status!="completed")]|length' 2>/dev/null | grep -qv '^0$'
+          }
+          fire() {
+            if busy "$1"; then echo "$(date -u +%H:%M) $1 already running"; return; fi
+            gh workflow run "$1" -R "$REPO" --ref main && echo "$(date -u +%H:%M) dispatched $1" || echo "$(date -u +%H:%M) dispatch failed: $1"
+          }
+          while [ "$(date +%s)" -lt "$end" ]; do
+            slot=$(date -u +%Y%m%d%H%M); m=$((10#$(date -u +%M)))
+            if [ "$slot" != "$last" ]; then
+              last=$slot
+              [ $((m % 10)) -eq 3 ] && fire mrms_radar.yml
+              { [ "$m" -eq 22 ] || [ "$m" -eq 52 ]; } && fire temp_map.yml
+              { [ "$m" -eq 14 ] || [ "$m" -eq 44 ]; } && fire widget_feed.yml
+            fi
+            sleep 20
+          done
+      - name: Start the next keeper
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run keep_fresh.yml -R "${{ github.repository }}" --ref main
