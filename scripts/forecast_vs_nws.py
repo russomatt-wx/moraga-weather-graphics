@@ -111,6 +111,13 @@ def write_scorecard(by_town, names):
     locs = {l["id"]: l for l in json.loads((ROOT / "locations.json").read_text())["locations"]}
     rows = [dict(r, loc=t) for t, rs in by_town.items() for r in rs]
     dates = sorted({r["date"] for r in rows})
+    # Moraga's own station completes a day at midnight; NOAA's analysis for the other locations lands
+    # hours later. Hold back trailing days that are mostly unscored, so "Latest" and the chart never
+    # describe one location as if it were the whole day (Dec 21: 1 of 57 scored).
+    count = {d: sum(1 for r in rows if r["date"] == d) for d in dates}
+    while len(dates) > 1 and count[dates[-1]] < 0.8 * max(count[d] for d in dates[-8:-1]):
+        dates.pop()
+    rows = [r for r in rows if r["date"] <= dates[-1]] if dates else rows
     if not dates:
         return
     daily = []
@@ -121,6 +128,9 @@ def write_scorecard(by_town, names):
     win = lambda k: [r for r in rows if r["date"] in set(dates[-k:])]
     places = []
     for t, rs in sorted(by_town.items(), key=lambda kv: names.get(kv[0], kv[0])):
+        rs = [r for r in rs if r["date"] <= dates[-1]]
+        if not rs:
+            continue
         recent = [r for r in rs if r["date"] in set(dates[-30:])]
         s = summarize(recent)
         if not s:
