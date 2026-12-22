@@ -13,6 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import dwl_chart_style as dwl
+from blend_rules import pooled_rain  # noqa: E402
 dwl.apply()
 try:
     import requests
@@ -148,7 +149,7 @@ def ensemble_daily(model):
             if len(sample)==len(ix) and all(isinstance(v,(float,int)) and math.isfinite(v) and v>=0 for v in sample):
                 totals.append(sum(sample))
         if len(totals)>=10:
-            out[day]={"mean":sum(totals)/len(totals),
+            out[day]={"mean":sum(totals)/len(totals),"totals":totals,
                       "thresholds":{str(t):sum(v>=t for v in totals)/len(totals) for t in (.01,.10,.25,.50)},
                       "members":len(totals)}
     return out
@@ -210,9 +211,17 @@ for i,day in enumerate(dates):
     share=.25 if i<3 else .60 if i<7 else .80
     if ens_mean is None:share=0
     if det_mean is None:share=1
-    expected=(ens_mean*share if ens_mean is not None else 0)+(det_mean*(1-share) if det_mean is not None else 0)
+    mean_expected=(ens_mean*share if ens_mean is not None else 0)+(det_mean*(1-share) if det_mean is not None else 0)
+    # Headline amount: median of one pooled distribution (docs/MODELING.md). A mean of means is pulled up by a
+    # few very wet members, so it shows rain amounts on days most outcomes are dry or light.
+    pooled=pooled_rain({k:v.get("totals") or [] for k,v in available.items()},deterministic,share)
+    expected=pooled["median"] if pooled else mean_expected
     thresholds={str(t):round(100*sum(v["thresholds"][str(t)] for v in available.values())/len(available)) for t in (.01,.10,.25,.50)} if available else {}
     rain_guidance[day]={"expected_inches":round(expected,3) if available or deterministic else None,
+        "expected_method":"weighted median of pooled ensemble members and deterministic runs" if pooled else "weighted mean",
+        "wet_end_inches":round(pooled["wet_end"],3) if pooled else None,
+        "if_wet_inches":round(pooled["wet_median"],3) if pooled else None,
+        "mean_inches":round(mean_expected,3) if available or deterministic else None,
         "ensemble_share":share if available and deterministic else (1 if available else 0),
         "ensemble_threshold_pct":thresholds,"ensemble_models":list(available),
         "ensemble_members":sum(v["members"] for v in available.values()),

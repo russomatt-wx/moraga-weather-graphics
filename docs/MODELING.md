@@ -47,8 +47,11 @@ To fix:
    Hourly rain keeps the blended total but takes its timing from one real model: HRRR, then RRFS, then the
    highest-weight wet model, and only a model carrying at least a quarter of the total can lead. Cloud cover is
    the weighted median. The old averaged series is kept as `precipitation_mean` for verification.
-2. **10-day rain amounts (`scripts/rainfall_10day.py`)**: the expected amount mixes ensemble means and
-   deterministic means. Use the median of all members as the headline amount, with the wetter end beside it.
+2. **Done (Dec 2026): 10-day rain amounts (`scripts/rainfall_10day.py`, `pooled_rain` in `scripts/blend_rules.py`).**
+   `expected_inches` is now the weighted median of one pooled set: EPS and GEFS members (each family an equal
+   share) plus ECMWF/GFS/ICON/GEM, keeping the lead-time split (deterministic 75% days 1-3, 40% days 4-7,
+   20% after). Also published: `wet_end_inches` (90th percentile), `if_wet_inches` (median of the wet outcomes)
+   and `mean_inches` (the old mean of means, for verification).
 3. **Weights**: the 24-hour weights (HRRR .40, RRFS .25, ...) are fixed. Learn them from verification by
    lead time and location.
 4. **Precipitation type**: no forecast snow logic yet beyond the map's radar look. When added (Mt. Diablo,

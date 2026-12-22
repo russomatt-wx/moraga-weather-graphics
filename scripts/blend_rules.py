@@ -7,23 +7,56 @@ becomes light rain from 3 to 7 AM that no model forecast. Totals average fine, t
                           timeline (HRRR first, then RRFS, then the highest-weight model with rain).
   weighted_median         for cloud cover, so one clear and one overcast model don't make a "partly cloudy"
                           that neither forecast.
+  pooled_rain             10-day daily amounts: median of all ensemble members and deterministic runs,
+                          weighted by family and lead time, instead of a mean of means.
 """
 
 TIMING_ORDER = ("HRRR", "RRFS")   # high-resolution models lead the timing when they have rain
 MIN_RAIN = 0.01                   # inches over the window for a model to count as "has rain"
 
 
-def weighted_median(entries):
-    """Weighted median of [(value, weight), ...]; None when empty."""
+def weighted_quantile(entries, q):
+    """Weighted q-quantile (0..1) of [(value, weight), ...]; None when empty."""
     entries = sorted((v, w) for v, w in entries if w > 0)
     if not entries:
         return None
-    half, acc = sum(w for _, w in entries) / 2, 0.0
+    target, acc = sum(w for _, w in entries) * q, 0.0
     for v, w in entries:
         acc += w
-        if acc >= half - 1e-12:
+        if acc >= target - 1e-12:
             return v
     return entries[-1][0]
+
+
+def weighted_median(entries):
+    """Weighted median of [(value, weight), ...]; None when empty."""
+    return weighted_quantile(entries, 0.5)
+
+
+def pooled_rain(ensembles, deterministic, ensemble_share):
+    """Headline daily rain from one pooled distribution instead of a mean of means.
+
+    ensembles:      {family: [member daily totals]}; each family carries an equal part of ensemble_share,
+                    split evenly over its members, so GEFS's extra members don't outvote EPS.
+    deterministic:  [daily totals from single-run models]; together they carry 1 - ensemble_share.
+    Returns {"median", "wet_end" (90th percentile), "wet_median" (median of the wet outcomes,
+    i.e. "if it rains, about this much")} or None with no inputs.
+    """
+    fams = {k: v for k, v in ensembles.items() if v}
+    if not fams:
+        ensemble_share = 0.0
+    if not deterministic:
+        ensemble_share = 1.0
+    entries = []
+    for vals in fams.values():
+        entries += [(x, ensemble_share / len(fams) / len(vals)) for x in vals]
+    entries += [(x, (1 - ensemble_share) / len(deterministic)) for x in deterministic]
+    entries = [(x, w) for x, w in entries if w > 0]
+    if not entries:
+        return None
+    wet = [(x, w) for x, w in entries if x >= 0.01]
+    return {"median": weighted_median(entries), "wet_end": weighted_quantile(entries, 0.9),
+            "wet_median": weighted_median(wet) if wet else 0.0}
 
 
 def rain_with_model_timing(blended, series, weights):
