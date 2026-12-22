@@ -665,7 +665,7 @@ html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-
 
 /* Holiday rows: border and glow in the holiday's own colours (--hol1/--hol2 from DWL.markHolidays), with its tag. */
 html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-holiday {
-  border: 1.5px solid transparent !important; border-radius: 14px !important; margin: 14px -8px 8px !important; padding: 8px 10.5px 6px !important;
+  border: 1.5px solid transparent !important; border-radius: 14px !important; margin: 14px -8px 8px !important; padding: 8px calc(10px - 1.5px) 6px !important;
   background:
     linear-gradient(100deg, color-mix(in srgb, var(--hol1) 16%, #0c2236), color-mix(in srgb, var(--hol2) 12%, #0c2236)) padding-box,
     linear-gradient(100deg, var(--hol1), var(--hol2)) border-box !important;
@@ -697,3 +697,9 @@ html.v2 body #public-shell .v2-days .dwl-holiday { top: -10px; right: 34px; }
 html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { font-size: 18px !important; font-weight: 700 !important; }
 @media (max-width: 599px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { font-size: 16.5px !important; } }
 @media (max-width: 370px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { font-size: 14px !important; } }
+
+/* Open day: the outline sits 8px outside the columns (like the holiday row), so the day name and low
+   don't touch it; padding grows by the same 8px so every column stays aligned with the closed rows. */
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open { margin-left: -8px !important; margin-right: -8px !important; padding-left: 10px !important; padding-right: 10px !important; }
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open.is-holiday { padding-left: calc(10px - 1.5px) !important; padding-right: calc(10px - 1.5px) !important; }
+html.v2 .v2-dx-in { margin-left: -8px; margin-right: -8px; }

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}</script>
 <title>Diablo Weather Lab | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Weather Lab"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=27"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=27">
 <meta name="description" content="Diablo Weather Lab — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261221a"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=25">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261221a"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=27">
 
 
 
@@ -407,9 +407,12 @@
    // Days the 36-hour data covers (tomorrow): same sky as those cards. Today is handled by applyRestOfToday.
    let skyIcon=null;
    if(i===1&&!wet){const hs=lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly,sk=DWL.daySkyFromHourly(hs,d.time[i]);if(sk){condition=sk.text;skyIcon=sk.code;}}
-   host.insertAdjacentHTML('beforeend',DWL.dayCard(DWL.applyRestOfToday({tag:'div',today:i===0,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
+   let dayObj;host.insertAdjacentHTML('beforeend',DWL.dayCard(dayObj=DWL.applyRestOfToday({tag:'div',today:i===0,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
     pop:Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'',amount:Number.isFinite(total)?(total<0.005&&!wet?'0.00″':total<0.05?'<0.05″':rain(total)):''},forecastFeed?.hourly_conditions,d.time[i],hourly)));
-   if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';}
+   if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';
+    // Today: the rest of the day, like the 36-hour cards (a 100% full-day chance beside a 0.00″ rest-of-day amount contradicted itself).
+    if(i===0&&dayObj&&dayObj.pop!==(Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'')){const pp=parseFloat(dayObj.pop),aa=/^</.test(dayObj.amount||'')?0.005:parseFloat(dayObj.amount);
+     r.dataset.pop=Number.isFinite(pp)?pp:0;r.dataset.amt=Number.isFinite(aa)?aa:0;}}
   }
   if(V2){v2Rows(host);v2Bind(host);}
   else{DWL.markHolidays(host);DWL.collapseDays(host,'local');fitDayConds();}
@@ -513,7 +516,7 @@
    const day=when?.querySelector('strong')?.textContent||'',date=[...(when?.querySelectorAll('span')||[])].find(s=>!s.classList.contains('dwl-pill'))?.textContent||'';
    const ic=r.querySelector('.dwl-day-icon')?.innerHTML||'',cond=r.querySelector('.dwl-day-cond')?.textContent||'';
    const pop=r.dataset.pop===''||r.dataset.pop==null?null:Number(r.dataset.pop),amt=Number(r.dataset.amt);
-   const amtTxt=Number.isFinite(amt)&&amt>=0.025&&pop!==null&&pop>=20?rain(amt):'';
+   const amtTxt=Number.isFinite(amt)&&pop!==null&&pop>=20?(amt>=0.025?rain(amt):'<0.05″'):'';
    const a=Number.isFinite(lo)?(lo-mn)/sp*100:0,b=Number.isFinite(hi)?(hi-mn)/sp*100:100;
    const dot=i===0&&Number.isFinite(nowT)&&nowT>=lo-1&&nowT<=hi+1?'<b class="v2-d-now" style="left:'+Math.max(0,Math.min(100,(nowT-mn)/sp*100)).toFixed(1)+'%" title="Now"></b>':'';
    r.innerHTML='<div class="v2-d-day"><b>'+(i===0?'Today':v2Esc(day))+'</b><span>'+v2Esc(date)+'</span></div><div class="v2-d-ic">'+ic+'</div><div class="v2-d-cond">'+v2Esc(cond)+'</div>'
@@ -554,7 +557,8 @@
      if(Number.isFinite(ch)){ch=Math.round(ch/10)*10;if(pop!==null)ch=Math.min(ch,pop);}
      const amt=win.reduce((a,j)=>a+Math.max(0,Number(H.precipitation?.[j])||0),0)*scale;
      const gusts=win.map(j=>Number(H.wind_gusts_10m?.[j])).filter(Number.isFinite);
-     const cc=Number(H.cloud_cover?.[k]),code=H.weather_code?.[k]===3&&Number.isFinite(cc)&&cc<85?2.5:H.weather_code?.[k];
+     const ccs=win.map(j=>Number(H.cloud_cover?.[j])).filter(Number.isFinite),cc=ccs.length?ccs.reduce((a,b)=>a+b,0)/ccs.length:NaN,raw=H.weather_code?.[k];
+     const code=Number.isFinite(cc)&&(!Number.isFinite(raw)||raw<=3)?DWL.skyFromCover(cc,H.is_day?.[k]===0).code:raw;
      out.slots.push({h,t:clampT(T[k]),pop:ch,amt,ws:Number(H.wind_speed_10m?.[k]),wd:Number(H.wind_direction_10m?.[k]),wg:gusts.length?Math.max(...gusts):NaN,
       icon:DWL.icon(hourIconCode(code,ch),'',H.is_day?.[k]===0)});}
     // Supporting metrics over the day (local time).
@@ -702,7 +706,7 @@
  }
  // Latest station reading and live sky, used to anchor the first hours of the strip to reality.
  let lastObs=null,lastSky=null,lastHourly=null,barsToday=null;
- function applyBarsToday(){if(!barsToday||barsToday.city!==city)return;const a=document.querySelector('#public-days .dwl-day.is-today .dwl-day-amount');if(a)a.textContent=barsToday.text;}
+ function applyBarsToday(){if(!barsToday||barsToday.city!==city)return;const a=document.querySelector('#public-days .dwl-day.is-today .dwl-day-amount');if(a&&!(V2&&barsToday.text==='0.00″'))a.textContent=barsToday.text;}
  // Sky words for 'now' from the hourly series already on screen (published blend), when live sky is unavailable.
  function publishedSky(chosen){
   const h=lastHourly&&lastHourly.city===chosen?lastHourly.hourly:null;if(!h?.time)return '';
