@@ -404,9 +404,10 @@
    const conditionIcon=/rain likely|^rain$/i.test(condition)?61:/chance of rain|slight chance of rain/i.test(condition)?80:mappedCondition!==null?mappedCondition:published?.icon==='🌧️'?61:published?.icon==='🌦️'?80:published?.icon==='☁️'?3:published?.icon==='🌥️'?2:published?.icon==='🌫️'?45:published?.icon==='☀️'?0:published?.icon==='🌤️'?1:published?.icon==='⛅'?2:(wet&&d.weather_code[i]===0?61:d.weather_code[i]);
    const rainLabel=wet?'<span class="public-rain-chance">'+(Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'')+'</span>'+(Number.isFinite(total)&&total>=0.01?'<span class="public-rain-amount"><span aria-hidden="true">💧</span>'+rain(total)+'</span>':''):'';
    if(wet)condition=DWL.timedCondition(condition,timingFor(d.time[i]));
-   // Days the 36-hour data covers (tomorrow): same sky as those cards. Today is handled by applyRestOfToday.
+   // Dry days the hourly forecast covers: sky from those same daytime hours, so the row agrees with its
+   // expanded hourly icons and description (and tomorrow with the 36-hour cards). Today: applyRestOfToday.
    let skyIcon=null;
-   if(i===1&&!wet){const hs=lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly,sk=DWL.daySkyFromHourly(hs,d.time[i]);if(sk){condition=sk.text;skyIcon=sk.code;}}
+   if(i>=1&&!wet){const hs=lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly,sk=DWL.daySkyFromHourly(hs,d.time[i]);if(sk){condition=sk.text;skyIcon=sk.code;}}
    let dayObj;host.insertAdjacentHTML('beforeend',DWL.dayCard(dayObj=DWL.applyRestOfToday({tag:'div',today:i===0,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
     pop:Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'',amount:Number.isFinite(total)?(total<0.005&&!wet?'0.00″':total<0.05?'<0.05″':rain(total)):''},forecastFeed?.hourly_conditions,d.time[i],hourly)));
    if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';
@@ -539,8 +540,10 @@
   const L=lastDaily;if(!L||!L.d)return null;const d=L.d,date=d.time[i];
   const H=(lastHourly&&lastHourly.city===city?lastHourly.hourly:L.hourly)||null;
   const hi=Number(row.dataset.hi),lo=Number(row.dataset.lo);
-  const pop=Number.isFinite(d.precipitation_probability_max?.[i])?Math.min(100,Math.round(d.precipitation_probability_max[i]/10)*10):null;
-  const total=Number.isFinite(d.precipitation_sum?.[i])?Math.max(0,d.precipitation_sum[i]):null;
+  let pop=Number.isFinite(d.precipitation_probability_max?.[i])?Math.min(100,Math.round(d.precipitation_probability_max[i]/10)*10):null;
+  let total=Number.isFinite(d.precipitation_sum?.[i])?Math.max(0,d.precipitation_sum[i]):null;
+  // Today: the rest of the day, as the row shows (rain earlier this morning isn't in the forecast anymore).
+  if(i===0&&row.dataset.pop!==''&&row.dataset.pop!=null){pop=Number(row.dataset.pop);const ra=Number(row.dataset.amt);if(Number.isFinite(ra))total=ra;}
   const cond=row.querySelector('.v2-d-cond')?.textContent||'',iconHtml=row.querySelector('.v2-d-ic')?.innerHTML||'';
   const out={date,hi,lo,pop,total,cond,iconHtml,slots:[],m:{}};
   const dt=new Date(date+'T12:00:00');out.title=dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});out.long=dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
