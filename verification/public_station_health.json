@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-12-21T16:19:25.085075+00:00",
+ "generated_utc": "2026-12-22T01:10:31.285185+00:00",
  "window_days": 7,
  "method": "Hourly means over the last 7 days. Day = 9 AM-4 PM, night = 9 PM-5 AM Pacific. Trusted station = the location's chosen station (test phase). Drop: offset of 6+ F at all hours, 5+ F warmer by day than at night, or under 50% of hours reported.",
  "stations": [
@@ -10,9 +10,9 @@
    "miles": 0.93,
    "delev_ft": 1,
    "reports_pct": 99,
-   "day_vs_trusted": -1.9,
+   "day_vs_trusted": -1.7,
    "night_vs_trusted": -0.7,
-   "day_vs_neighbours": 0.2,
+   "day_vs_neighbours": 0.4,
    "night_vs_neighbours": -6.5,
    "status": "drop",
    "issues": [
@@ -26,7 +26,7 @@
    "miles": 1.89,
    "delev_ft": 136,
    "reports_pct": 99,
-   "day_vs_trusted": -2.3,
+   "day_vs_trusted": -2.1,
    "night_vs_trusted": 4.1,
    "day_vs_neighbours": -0.3,
    "night_vs_neighbours": 0.7,
@@ -40,9 +40,9 @@
    "miles": 2.15,
    "delev_ft": 239,
    "reports_pct": 98,
-   "day_vs_trusted": -2.0,
+   "day_vs_trusted": -1.9,
    "night_vs_trusted": 7.6,
-   "day_vs_neighbours": 0.1,
+   "day_vs_neighbours": -0.1,
    "night_vs_neighbours": 5.9,
    "status": "ok",
    "issues": []
@@ -56,7 +56,7 @@
    "reports_pct": 99,
    "day_vs_trusted": -2.4,
    "night_vs_trusted": 3.0,
-   "day_vs_neighbours": -1.6,
+   "day_vs_neighbours": -1.7,
    "night_vs_neighbours": 1.4,
    "status": "ok",
    "issues": []
@@ -67,15 +67,13 @@
    "town": "lafayette",
    "miles": 1.48,
    "delev_ft": 49,
-   "reports_pct": 72,
+   "reports_pct": 77,
    "day_vs_trusted": -1.0,
    "night_vs_trusted": 0.6,
    "day_vs_neighbours": 0.3,
    "night_vs_neighbours": -1.2,
-   "status": "watch",
-   "issues": [
-    "reports only 72% of hours"
-   ]
+   "status": "ok",
+   "issues": []
   },
   {
    "station": "G7844",
@@ -100,7 +98,7 @@
    "reports_pct": 98,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -3.5,
+   "day_vs_neighbours": -3.3,
    "night_vs_neighbours": 2.8,
    "status": "ok",
    "issues": []
@@ -114,7 +112,7 @@
    "reports_pct": 98,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.2,
+   "day_vs_neighbours": -0.4,
    "night_vs_neighbours": -1.0,
    "status": "ok",
    "issues": []
@@ -144,7 +142,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.3,
+   "day_vs_neighbours": 0.1,
    "night_vs_neighbours": 4.4,
    "status": "ok",
    "issues": []
@@ -158,7 +156,7 @@
    "reports_pct": 78,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.2,
+   "day_vs_neighbours": 0.1,
    "night_vs_neighbours": -3.3,
    "status": "watch",
    "issues": [
@@ -174,7 +172,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.0,
+   "day_vs_neighbours": -0.1,
    "night_vs_neighbours": -1.1,
    "status": "ok",
    "issues": []
@@ -188,10 +186,12 @@
    "reports_pct": 78,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.9,
+   "day_vs_neighbours": -0.5,
    "night_vs_neighbours": -3.7,
-   "status": "ok",
-   "issues": []
+   "status": "watch",
+   "issues": [
+    "runs 3\u00b0 warmer by day than at night vs neighbours (sun on the sensor?)"
+   ]
   },
   {
    "station": "D3835",
@@ -202,7 +202,7 @@
    "reports_pct": 98,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.6,
+   "day_vs_neighbours": 1.4,
    "night_vs_neighbours": 5.1,
    "status": "ok",
    "issues": []
@@ -216,7 +216,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.7,
+   "day_vs_neighbours": -0.8,
    "night_vs_neighbours": -1.4,
    "status": "ok",
    "issues": []
@@ -230,7 +230,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.0,
+   "day_vs_neighbours": -0.2,
    "night_vs_neighbours": 1.8,
    "status": "ok",
    "issues": []
@@ -244,11 +244,11 @@
    "reports_pct": 78,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.3,
+   "day_vs_neighbours": 0.1,
    "night_vs_neighbours": -4.8,
    "status": "watch",
    "issues": [
-    "runs 4\u00b0 warmer by day than at night vs neighbours (sun on the sensor?)"
+    "runs 5\u00b0 warmer by day than at night vs neighbours (sun on the sensor?)"
    ]
   },
   {
@@ -260,7 +260,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.2,
+   "day_vs_neighbours": 0.1,
    "night_vs_neighbours": 2.9,
    "status": "ok",
    "issues": []
@@ -274,7 +274,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.6,
+   "day_vs_neighbours": 1.4,
    "night_vs_neighbours": -2.4,
    "status": "watch",
    "issues": [
@@ -287,15 +287,13 @@
    "town": "northgate",
    "miles": 1.4,
    "delev_ft": -55,
-   "reports_pct": 72,
+   "reports_pct": 77,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.1,
+   "day_vs_neighbours": 0.3,
    "night_vs_neighbours": -0.1,
-   "status": "watch",
-   "issues": [
-    "reports only 72% of hours"
-   ]
+   "status": "ok",
+   "issues": []
   },
   {
    "station": "G8052",
@@ -317,15 +315,13 @@
    "town": "rossmoor",
    "miles": 2.35,
    "delev_ft": -206,
-   "reports_pct": 72,
+   "reports_pct": 77,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.0,
+   "day_vs_neighbours": -0.8,
    "night_vs_neighbours": 1.1,
-   "status": "watch",
-   "issues": [
-    "reports only 72% of hours"
-   ]
+   "status": "ok",
+   "issues": []
   },
   {
    "station": "E1628",
@@ -336,7 +332,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.4,
+   "day_vs_neighbours": 0.3,
    "night_vs_neighbours": -1.2,
    "status": "ok",
    "issues": []
@@ -350,7 +346,7 @@
    "reports_pct": 97,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.6,
+   "day_vs_neighbours": 0.5,
    "night_vs_neighbours": 0.1,
    "status": "ok",
    "issues": []
@@ -361,15 +357,13 @@
    "town": "saranap",
    "miles": 1.11,
    "delev_ft": -38,
-   "reports_pct": 72,
+   "reports_pct": 77,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
    "day_vs_neighbours": 0.8,
    "night_vs_neighbours": -0.3,
-   "status": "watch",
-   "issues": [
-    "reports only 72% of hours"
-   ]
+   "status": "ok",
+   "issues": []
   },
   {
    "station": "G8052",
@@ -394,7 +388,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.3,
+   "day_vs_neighbours": 0.2,
    "night_vs_neighbours": -1.9,
    "status": "ok",
    "issues": []
@@ -408,7 +402,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.4,
+   "day_vs_neighbours": 0.3,
    "night_vs_neighbours": 0.6,
    "status": "ok",
    "issues": []
@@ -419,10 +413,10 @@
    "town": "pleasanthill",
    "miles": 1.48,
    "delev_ft": -142,
-   "reports_pct": 83,
+   "reports_pct": 89,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.9,
+   "day_vs_neighbours": -0.8,
    "night_vs_neighbours": 1.9,
    "status": "ok",
    "issues": []
@@ -436,12 +430,10 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.6,
+   "day_vs_neighbours": 0.4,
    "night_vs_neighbours": -2.5,
-   "status": "watch",
-   "issues": [
-    "runs 3\u00b0 warmer by day than at night vs neighbours (sun on the sensor?)"
-   ]
+   "status": "ok",
+   "issues": []
   },
   {
    "station": "E6555",
@@ -452,7 +444,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.4,
+   "day_vs_neighbours": -0.7,
    "night_vs_neighbours": -2.7,
    "status": "ok",
    "issues": []
@@ -466,7 +458,7 @@
    "reports_pct": 93,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.4,
+   "day_vs_neighbours": 0.3,
    "night_vs_neighbours": 6.7,
    "status": "ok",
    "issues": []
@@ -480,7 +472,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.0,
+   "day_vs_neighbours": 0.4,
    "night_vs_neighbours": -3.9,
    "status": "watch",
    "issues": [
@@ -510,7 +502,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.9,
+   "day_vs_neighbours": 0.8,
    "night_vs_neighbours": 2.2,
    "status": "ok",
    "issues": []
@@ -594,7 +586,7 @@
    "miles": 2.97,
    "delev_ft": 322,
    "reports_pct": 97,
-   "day_vs_trusted": -1.6,
+   "day_vs_trusted": -1.5,
    "night_vs_trusted": 9.9,
    "day_vs_neighbours": null,
    "night_vs_neighbours": null,
@@ -624,7 +616,7 @@
    "miles": 0.94,
    "delev_ft": -11,
    "reports_pct": 99,
-   "day_vs_trusted": 0.2,
+   "day_vs_trusted": -0.0,
    "night_vs_trusted": 3.5,
    "day_vs_neighbours": null,
    "night_vs_neighbours": null,
@@ -640,7 +632,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.1,
+   "day_vs_neighbours": 0.9,
    "night_vs_neighbours": -1.0,
    "status": "ok",
    "issues": []
@@ -654,7 +646,7 @@
    "reports_pct": 97,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.5,
+   "day_vs_neighbours": -0.3,
    "night_vs_neighbours": -1.5,
    "status": "ok",
    "issues": []
@@ -668,7 +660,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.7,
+   "day_vs_neighbours": -0.6,
    "night_vs_neighbours": 2.5,
    "status": "ok",
    "issues": []
@@ -682,7 +674,7 @@
    "reports_pct": 97,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.4,
+   "day_vs_neighbours": 0.1,
    "night_vs_neighbours": 8.5,
    "status": "ok",
    "issues": []
@@ -710,7 +702,7 @@
    "reports_pct": 94,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.0,
+   "day_vs_neighbours": -0.7,
    "night_vs_neighbours": -6.8,
    "status": "drop",
    "issues": [
@@ -823,7 +815,7 @@
    "town": "pleasanton",
    "miles": 0.8,
    "delev_ft": -84,
-   "reports_pct": 86,
+   "reports_pct": 87,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
    "day_vs_neighbours": null,
@@ -898,7 +890,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.6,
+   "day_vs_neighbours": -0.7,
    "night_vs_neighbours": 0.3,
    "status": "ok",
    "issues": []
@@ -912,7 +904,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.3,
+   "day_vs_neighbours": -1.2,
    "night_vs_neighbours": 1.4,
    "status": "ok",
    "issues": []
@@ -954,7 +946,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.3,
+   "day_vs_neighbours": -0.1,
    "night_vs_neighbours": 0.2,
    "status": "ok",
    "issues": []
@@ -968,7 +960,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.6,
+   "day_vs_neighbours": -1.7,
    "night_vs_neighbours": 0.9,
    "status": "ok",
    "issues": []
@@ -982,7 +974,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.2,
+   "day_vs_neighbours": 1.7,
    "night_vs_neighbours": -1.1,
    "status": "ok",
    "issues": []
@@ -996,7 +988,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.2,
+   "day_vs_neighbours": 1.7,
    "night_vs_neighbours": -1.1,
    "status": "ok",
    "issues": []
@@ -1010,7 +1002,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.3,
+   "day_vs_neighbours": -0.1,
    "night_vs_neighbours": 0.2,
    "status": "ok",
    "issues": []
@@ -1024,7 +1016,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.6,
+   "day_vs_neighbours": -1.7,
    "night_vs_neighbours": 0.9,
    "status": "ok",
    "issues": []
@@ -1068,7 +1060,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.0,
+   "day_vs_neighbours": 0.1,
    "night_vs_neighbours": -0.7,
    "status": "ok",
    "issues": []
@@ -1112,7 +1104,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.0,
+   "day_vs_neighbours": 0.1,
    "night_vs_neighbours": -0.7,
    "status": "ok",
    "issues": []
@@ -1300,7 +1292,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.8,
+   "day_vs_neighbours": -0.6,
    "night_vs_neighbours": -1.5,
    "status": "ok",
    "issues": []
@@ -1314,7 +1306,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.7,
+   "day_vs_neighbours": -0.5,
    "night_vs_neighbours": -2.7,
    "status": "ok",
    "issues": []
@@ -1328,7 +1320,7 @@
    "reports_pct": 92,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.5,
+   "day_vs_neighbours": 1.1,
    "night_vs_neighbours": 4.1,
    "status": "ok",
    "issues": []
@@ -1342,7 +1334,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.5,
+   "day_vs_neighbours": -0.4,
    "night_vs_neighbours": 1.2,
    "status": "ok",
    "issues": []
@@ -1356,7 +1348,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.4,
+   "day_vs_neighbours": -0.3,
    "night_vs_neighbours": -0.0,
    "status": "ok",
    "issues": []
@@ -1370,7 +1362,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.9,
+   "day_vs_neighbours": 0.7,
    "night_vs_neighbours": -1.2,
    "status": "ok",
    "issues": []
@@ -1384,7 +1376,7 @@
    "reports_pct": 92,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.3,
+   "day_vs_neighbours": -0.0,
    "night_vs_neighbours": 3.0,
    "status": "ok",
    "issues": []
@@ -1398,7 +1390,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.9,
+   "day_vs_neighbours": -1.6,
    "night_vs_neighbours": -2.6,
    "status": "ok",
    "issues": []
@@ -1412,7 +1404,7 @@
    "reports_pct": 98,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.5,
+   "day_vs_neighbours": 1.6,
    "night_vs_neighbours": -0.4,
    "status": "ok",
    "issues": []
@@ -1423,10 +1415,10 @@
    "town": "elcerrito",
    "miles": 1.17,
    "delev_ft": 141,
-   "reports_pct": 98,
+   "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.8,
+   "day_vs_neighbours": 0.7,
    "night_vs_neighbours": -0.4,
    "status": "ok",
    "issues": []
@@ -1440,7 +1432,7 @@
    "reports_pct": 92,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 3.1,
+   "day_vs_neighbours": 3.2,
    "night_vs_neighbours": 0.9,
    "status": "ok",
    "issues": []
@@ -1523,10 +1515,10 @@
    "town": "innersunset",
    "miles": 1.09,
    "delev_ft": 138,
-   "reports_pct": 92,
+   "reports_pct": 93,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.5,
+   "day_vs_neighbours": 1.3,
    "night_vs_neighbours": -0.0,
    "status": "ok",
    "issues": []
@@ -1540,7 +1532,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.9,
+   "day_vs_neighbours": -2.7,
    "night_vs_neighbours": -1.2,
    "status": "ok",
    "issues": []
@@ -1568,7 +1560,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -0.1,
+   "day_vs_neighbours": -0.0,
    "night_vs_neighbours": -0.5,
    "status": "ok",
    "issues": []
@@ -1582,7 +1574,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.2,
+   "day_vs_neighbours": -1.7,
    "night_vs_neighbours": 1.3,
    "status": "ok",
    "issues": []
@@ -1593,15 +1585,13 @@
    "town": "richmond",
    "miles": 2.29,
    "delev_ft": 302,
-   "reports_pct": 92,
+   "reports_pct": 93,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 2.4,
+   "day_vs_neighbours": 1.7,
    "night_vs_neighbours": -0.8,
-   "status": "watch",
-   "issues": [
-    "runs 3\u00b0 warmer by day than at night vs neighbours (sun on the sensor?)"
-   ]
+   "status": "ok",
+   "issues": []
   },
   {
    "station": "FTPC1",
@@ -1612,7 +1602,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.2,
+   "day_vs_neighbours": -1.8,
    "night_vs_neighbours": 1.1,
    "status": "ok",
    "issues": []
@@ -1626,7 +1616,7 @@
    "reports_pct": 79,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.3,
+   "day_vs_neighbours": 1.0,
    "night_vs_neighbours": -0.6,
    "status": "ok",
    "issues": []
@@ -1640,7 +1630,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.9,
+   "day_vs_neighbours": 0.8,
    "night_vs_neighbours": -0.5,
    "status": "ok",
    "issues": []
@@ -1654,7 +1644,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.7,
+   "day_vs_neighbours": -2.2,
    "night_vs_neighbours": 1.1,
    "status": "ok",
    "issues": []
@@ -1668,7 +1658,7 @@
    "reports_pct": 79,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.8,
+   "day_vs_neighbours": 0.6,
    "night_vs_neighbours": -0.3,
    "status": "ok",
    "issues": []
@@ -1682,7 +1672,7 @@
    "reports_pct": 90,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.9,
+   "day_vs_neighbours": 1.6,
    "night_vs_neighbours": -0.8,
    "status": "ok",
    "issues": []
@@ -1696,7 +1686,7 @@
    "reports_pct": 90,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.9,
+   "day_vs_neighbours": 1.6,
    "night_vs_neighbours": -0.8,
    "status": "ok",
    "issues": []
@@ -1710,7 +1700,7 @@
    "reports_pct": 79,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.8,
+   "day_vs_neighbours": 0.6,
    "night_vs_neighbours": -0.3,
    "status": "ok",
    "issues": []
@@ -1724,7 +1714,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.7,
+   "day_vs_neighbours": -2.2,
    "night_vs_neighbours": 1.1,
    "status": "ok",
    "issues": []
@@ -1738,7 +1728,7 @@
    "reports_pct": 79,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.8,
+   "day_vs_neighbours": 0.6,
    "night_vs_neighbours": -0.3,
    "status": "ok",
    "issues": []
@@ -1752,7 +1742,7 @@
    "reports_pct": 90,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.9,
+   "day_vs_neighbours": 1.6,
    "night_vs_neighbours": -0.8,
    "status": "ok",
    "issues": []
@@ -1766,7 +1756,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.7,
+   "day_vs_neighbours": -2.2,
    "night_vs_neighbours": 1.1,
    "status": "ok",
    "issues": []
@@ -1777,10 +1767,10 @@
    "town": "haight",
    "miles": 0.5,
    "delev_ft": 246,
-   "reports_pct": 92,
+   "reports_pct": 93,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.5,
+   "day_vs_neighbours": 1.3,
    "night_vs_neighbours": -0.0,
    "status": "ok",
    "issues": []
@@ -1808,7 +1798,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.9,
+   "day_vs_neighbours": -2.7,
    "night_vs_neighbours": -1.2,
    "status": "ok",
    "issues": []
@@ -1822,7 +1812,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.1,
+   "day_vs_neighbours": -2.0,
    "night_vs_neighbours": 0.3,
    "status": "ok",
    "issues": []
@@ -1836,7 +1826,7 @@
    "reports_pct": 98,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 3.2,
+   "day_vs_neighbours": 3.1,
    "night_vs_neighbours": 1.1,
    "status": "ok",
    "issues": []
@@ -1850,7 +1840,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.2,
+   "day_vs_neighbours": -1.1,
    "night_vs_neighbours": -1.4,
    "status": "ok",
    "issues": []
@@ -1892,7 +1882,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.0,
+   "day_vs_neighbours": 1.1,
    "night_vs_neighbours": -1.6,
    "status": "ok",
    "issues": []
@@ -1906,7 +1896,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.0,
+   "day_vs_neighbours": 1.1,
    "night_vs_neighbours": -0.7,
    "status": "ok",
    "issues": []
@@ -1920,7 +1910,7 @@
    "reports_pct": 90,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.0,
+   "day_vs_neighbours": -0.0,
    "night_vs_neighbours": 0.1,
    "status": "ok",
    "issues": []
@@ -1934,7 +1924,7 @@
    "reports_pct": 79,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.0,
+   "day_vs_neighbours": -1.1,
    "night_vs_neighbours": 0.6,
    "status": "ok",
    "issues": []
@@ -1948,7 +1938,7 @@
    "reports_pct": 90,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.0,
+   "day_vs_neighbours": -0.0,
    "night_vs_neighbours": 0.1,
    "status": "ok",
    "issues": []
@@ -1962,7 +1952,7 @@
    "reports_pct": 79,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.0,
+   "day_vs_neighbours": -1.1,
    "night_vs_neighbours": 0.6,
    "status": "ok",
    "issues": []
@@ -1976,7 +1966,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.0,
+   "day_vs_neighbours": 1.1,
    "night_vs_neighbours": -0.7,
    "status": "ok",
    "issues": []
@@ -1990,7 +1980,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 1.8,
+   "day_vs_neighbours": 1.4,
    "night_vs_neighbours": -2.1,
    "status": "watch",
    "issues": [
@@ -2006,7 +1996,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 0.9,
+   "day_vs_neighbours": 1.0,
    "night_vs_neighbours": 1.4,
    "status": "ok",
    "issues": []
@@ -2020,7 +2010,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.7,
+   "day_vs_neighbours": -2.5,
    "night_vs_neighbours": 0.7,
    "status": "ok",
    "issues": []
@@ -2034,7 +2024,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -1.2,
+   "day_vs_neighbours": -1.1,
    "night_vs_neighbours": -1.4,
    "status": "ok",
    "issues": []
@@ -2048,7 +2038,7 @@
    "reports_pct": 99,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": -2.1,
+   "day_vs_neighbours": -2.0,
    "night_vs_neighbours": 0.3,
    "status": "ok",
    "issues": []
@@ -2062,7 +2052,7 @@
    "reports_pct": 98,
    "day_vs_trusted": null,
    "night_vs_trusted": null,
-   "day_vs_neighbours": 3.2,
+   "day_vs_neighbours": 3.1,
    "night_vs_neighbours": 1.1,
    "status": "ok",
    "issues": []
@@ -2117,7 +2107,7 @@
    "town": "sausalito",
    "miles": 0.17,
    "delev_ft": 178,
-   "reports_pct": 95,
+   "reports_pct": 96,
    "day_vs_trusted": -0.9,
    "night_vs_trusted": 1.3,
    "day_vs_neighbours": null,
@@ -2132,7 +2122,7 @@
    "miles": 0.82,
    "delev_ft": -3,
    "reports_pct": 90,
-   "day_vs_trusted": 2.1,
+   "day_vs_trusted": 1.9,
    "night_vs_trusted": 3.9,
    "day_vs_neighbours": null,
    "night_vs_neighbours": null,
@@ -2146,7 +2136,7 @@
    "miles": 1.92,
    "delev_ft": 92,
    "reports_pct": 99,
-   "day_vs_trusted": -0.1,
+   "day_vs_trusted": -0.2,
    "night_vs_trusted": 3.6,
    "day_vs_neighbours": null,
    "night_vs_neighbours": null,
