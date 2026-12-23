@@ -646,7 +646,7 @@
   const p=document.createElement('div');p.className='v2-dx';p.setAttribute('role','region');p.setAttribute('aria-label',o.long+' details');p.innerHTML=v2Panel(o);
   row.after(p);row.classList.add('is-open');row.setAttribute('aria-expanded','true');v2Open=o.date;
   // Start the hourly strip at 9 AM (or at the current hour today), as the day's first hours are usually overnight.
-  const st=p.querySelector('.v2-strip');if(st){const first=[...st.children].findIndex(s=>/^(9|10|11) AM$|PM$/.test(s.querySelector('.v2-s-time')?.textContent||''));if(first>0)st.scrollLeft=st.children[first].offsetLeft-st.offsetLeft;}
+  const st=p.querySelector('.v2-strip');if(st){const first=[...st.children].findIndex(s=>/^(7|8|9|10|11) AM$|PM$/.test(s.querySelector('.v2-s-time')?.textContent||''));if(first>0)st.scrollLeft=st.children[first].offsetLeft-st.offsetLeft;}
   if(instant)p.classList.add('open','no-anim');else requestAnimationFrame(()=>requestAnimationFrame(()=>p.classList.add('open')));
  }
  function v2Bind(host){
