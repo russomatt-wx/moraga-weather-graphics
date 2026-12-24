@@ -2536,11 +2536,12 @@ body.public-mode #regional { display: none; }
 #public-shell .dwl-now-time .dwl-push-btn { white-space: nowrap; width: auto !important; min-width: 0 !important; }
 @media (max-width: 400px) { #public-shell .dwl-now-time { letter-spacing: .035em; } #public-shell .dwl-now-time .dwl-push-btn { letter-spacing: .04em; padding: 3px 8px 3px 7px !important; } }
 
-/* Saved screen older than 10 minutes: current values dimmed until the live reading arrives */
-#public-shell .public-obs-card.is-updating .dwl-now-temp,
-#public-shell .public-obs-card.is-updating .dwl-now-cond,
-#public-shell .public-obs-card.is-updating .dwl-now-icon,
-#public-shell .public-obs-card.is-updating .dwl-now-tiles { opacity: .45; transition: opacity .3s; }
+/* Waiting for the live reading: a soft bar where the temperature goes, never an old number */
+#public-shell .public-obs-card.is-updating .dwl-now-temp { display: block; width: 1.5em; border-radius: 14px; background: rgba(143, 176, 204, .16) !important; animation: dwl-wait 1.1s ease-in-out infinite alternate; }
+#public-shell .public-obs-card.is-updating #public-current-time { visibility: hidden; }
+#public-shell .public-obs-card.is-updating .dwl-now-tiles, #public-shell .public-obs-card.is-updating .dwl-now-cond { opacity: .6; }
+@keyframes dwl-wait { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { #public-shell .public-obs-card.is-updating .dwl-now-temp { animation: none; } }
 
 /* 10-day: smaller weekday */
 body #public-shell .dwl-panel .dwl-days > .dwl-day > .dwl-day-when strong { font-size: clamp(14px, 4vw, 16px) !important; }

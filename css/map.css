@@ -110,7 +110,8 @@ html[data-theme="light"] .badge.adj { color: #7a3fc9; }
 .tm-pin.me { background: #3ddc84; box-shadow: 0 0 0 7px rgba(61, 220, 132, .25); }
 .tm-pin.drop { background: #fff; border-color: #0b1724; box-shadow: 0 0 0 5px rgba(255, 255, 255, .3); }
 .leaflet-container { font-family: Inter, system-ui, sans-serif; background: var(--bg); }
-.tm-labels { filter: drop-shadow(0 0 1px var(--glow)) drop-shadow(0 0 2px var(--glow)); }
+/* Desktop only: on phones a filter over the whole tile layer needs a very large extra image on every pan and zoom */
+@media (min-width: 900px) { .tm-labels { filter: drop-shadow(0 0 1px var(--glow)) drop-shadow(0 0 2px var(--glow)); } }
 .tm-field { transition: opacity .25s ease; }
 .tm-arrows { pointer-events: none; transition: opacity .2s; }
 .tm-status { position: absolute; z-index: 1000; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 12px 18px; border-radius: 12px; font-size: 14px; text-align: center; }

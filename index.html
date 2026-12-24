@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}</script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom');var t=localStorage.getItem('dwl-theme');if(t==='black'||t==='light'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]')&&document.querySelector('meta[name=theme-color]').setAttribute('content',t==='black'?'#000000':'#eef3f8');}}catch(e){}
+// Ask for the home location's live reading before the rest of the page loads (used once by fetchObs).
+try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id&&o0.key===(localStorage.getItem('wx-favorite-city')||'Moraga')&&!/[?&]city=/.test(location.search)&&location.hash!=='#lab'){window.__obs0={id:o0.id,at:Date.now(),p:fetch('https://moraga-live-observations.russo-matt.workers.dev/observations?city='+encodeURIComponent(o0.id),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(9000):undefined})};window.__obs0.p.catch(function(){});}}catch(e){}</script>
 <title>Diablo Weather Lab | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Weather Lab"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=27"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=27"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=27">
 <meta name="description" content="Diablo Weather Lab — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261221a"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=28">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261224a"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=28">
 
 
 
@@ -140,7 +142,12 @@
  }
  const el=id=>document.getElementById(id);
  const updatedAt=ms=>Number.isFinite(ms)?'Updated '+new Date(ms).toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric'})+' at '+new Date(ms).toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'})+' PT':'';
- const setHL=(h,l)=>{const n=el('public-high-low');if(!n)return;if(document.documentElement.classList.contains('v2')){const c=v=>tempColor(parseFloat(v));n.innerHTML='<span>H: <b style="color:'+c(h)+'">'+h+'</b></span><span class="v2-l">L: <b style="color:'+c(l)+'">'+l+'</b></span>';}else n.textContent='H: '+h+'\u2002L: '+l;};
+ // Reopening: today's saved high and low stay put until the full forecast is in (interim guidance differs by a few degrees).
+ // After that, a changed value waits 1.5 s: the station adjustment and the NWS blend land moments apart, and only the final one shows.
+ let hlHold=false,hlTimer=null;
+ const setHL=(h,l,now)=>{const n=el('public-high-low');if(!n||hlHold)return;clearTimeout(hlTimer);
+  if(!now&&/\d/.test(String(h))&&/\d/.test(n.textContent)){hlTimer=setTimeout(()=>setHL(h,l,true),1500);return;}
+  if(document.documentElement.classList.contains('v2')){const c=v=>tempColor(parseFloat(v));n.innerHTML='<span>H: <b style="color:'+c(h)+'">'+h+'</b></span><span class="v2-l">L: <b style="color:'+c(l)+'">'+l+'</b></span>';}else n.textContent='H: '+h+'\u2002L: '+l;};
  // Long single-block outlooks read better as 2-3 paragraphs: break at sentence ends near even lengths,
  // preferring sentences that open a new time period ("Sunday ...", "Tonight ...", "A stronger system ...").
  function paragraphs(text){
@@ -156,7 +163,7 @@
   return parts.map((x,i)=>x+(cuts.includes(i)?'\n\n':' ')).join('').trim();
  }
  const set=(id,value)=>{const node=el(id);if(!node)return;
-  if(id==='public-current-temp'&&/\d/.test(String(value)))document.querySelector('#public-shell .public-obs-card.is-updating')?.classList.remove('is-updating');
+  if(id==='public-current-temp')document.querySelector('#public-shell .public-obs-card.is-updating')?.classList.remove('is-updating');
   if(id==='public-discussion')value=paragraphs(value);
   if(id==='public-discussion'&&document.documentElement.classList.contains('v2')){const ps=String(value).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean),e=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
    node.innerHTML=ps.map((x,i)=>'<span class="v2-op'+(i?' v2-op-more':'')+'">'+e(x)+'</span>').join('');node.closest('section')?.classList.toggle('v2-has-more',ps.length>1);return;}
@@ -1010,9 +1017,10 @@
  // phone's last reading if it is under 30 minutes old, rather than to model values.
  async function fetchObs(c){const id=obsId(c);let err=null;
   for(let k=0;k<2;k++){
-   try{const r=await fetch(OBS_API+encodeURIComponent(id),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(9000):undefined});
+   const early=k===0&&window.__obs0;window.__obs0=null;
+   try{const r=await(early&&early.id===id&&Date.now()-early.at<10000?early.p:fetch(OBS_API+encodeURIComponent(id),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(9000):undefined}));
     if(!r.ok)throw Error('No verified local station available');const ob=await r.json();
-    if(Number.isFinite(ob.temperature_f)){const e={at:Date.now(),ob};obsMem[id]=e;try{localStorage.setItem('dwl-obs-'+id,JSON.stringify(e))}catch(_){}}
+    if(Number.isFinite(ob.temperature_f)){const e={at:Date.now(),ob};obsMem[id]=e;try{localStorage.setItem('dwl-obs-'+id,JSON.stringify(e));if(c===favoriteCity)localStorage.setItem('dwl-obs-last',JSON.stringify({key:c,id}))}catch(_){}}
     return ob;
    }catch(e){err=e;if(k===0)await new Promise(z=>setTimeout(z,1200));}
   }
@@ -1355,6 +1363,7 @@ function nwsWeatherOutlook(afd,d,h){
     if(forecastTodayAllowed()){
     set('public-today-high',fmt(daily.temperature_2m_max[0]));
     set('public-today-low',fmt(daily.temperature_2m_min[0]));}
+    if(!prefill)hlHold=false;
     {const t=todayHL(daily);setHL(fmt(t.hi),fmt(t.lo));}
     if(forecastTodayAllowed())set('public-today-rain',todayRain(daily.precipitation_sum[0],feed,daily.time[0]));
     if(!prefill){set('public-current-temp','—°');set('public-current-condition','Live observation unavailable');set('public-summary','Published forecast available; live observations temporarily unavailable.');}
@@ -1411,13 +1420,25 @@ function nwsWeatherOutlook(afd,d,h){
    SNAP_IDS.forEach(id=>{o[id]=el(id)?.innerHTML||'';o[id+':class']=el(id)?.className||''});
    localStorage.setItem(snapKey(shownCity),JSON.stringify(o));}catch(e){}
  }
+ // Current conditions are never shown from an old reading: past 5 minutes the card shows 'Updating…' with
+ // blank values until the live reading (or, if no station answers, the model fallback) arrives.
+ const OBS_SHOW=5*60000;
+ function markUpdating(){
+  const card=document.querySelector('#public-shell .public-obs-card');if(!card)return;
+  ['public-humidity','public-dew','public-pressure','public-wind','public-rain'].forEach(id=>set(id,'—'));set('public-gust','');
+  set('public-current-condition','Updating…');set('public-current-time','');
+  const hi=el('public-hero-icon');if(hi)hi.innerHTML='';if(el('public-live'))el('public-live').hidden=true;
+  const t=el('public-current-temp');if(t)t.textContent='\u00a0';
+  card.classList.add('is-updating');
+ }
  let snapTimer=null;const queueSnap=()=>{clearTimeout(snapTimer);snapTimer=setTimeout(saveSnap,1500)};
  function restoreSnap(c){
   try{const o=JSON.parse(localStorage.getItem(snapKey(c))||'null');if(!o||Date.now()-o.at>3*3600000)return false;
    const card=document.querySelector('#public-shell .public-obs-card');if(!card||!o.card)return false;
    card.innerHTML=o.card;if(o.cardStyle)card.setAttribute('style',o.cardStyle);if(o.shell)el('public-shell')?.setAttribute('style',o.shell);
    SNAP_IDS.forEach(id=>{if(o[id]&&el(id)){el(id).innerHTML=o[id];if(o[id+':class'])el(id).className=o[id+':class'];}});
-   if(Date.now()-o.at>10*60000&&!obsCached(c)){card.classList.add('is-updating');const cc=el('public-current-condition');if(cc)cc.textContent='Updating…';}
+   card.classList.remove('is-updating');if(!obsCached(c,OBS_SHOW))markUpdating();
+   const pday=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});hlHold=pday(o.at)===pday(Date.now())&&(el('public-high-low')?.textContent.match(/\d+/g)||[]).length>=2;
    shownCity=c;return true;}catch(e){return false}
  }
  document.addEventListener('DOMContentLoaded',()=>{
@@ -1433,17 +1454,18 @@ function nwsWeatherOutlook(afd,d,h){
   // Same location as on screen (5-minute refresh, or a saved snapshot just restored): keep the values
   // showing and update them in place instead of blanking to '—' first.
   const sameCity=chosen===shownCity;shownCity=chosen;
-  if(!sameCity){['public-humidity','public-dew','public-pressure','public-wind'].forEach(id=>set(id,'—'));set('public-current-temp','—°');set('public-current-condition','Loading forecast…');setHL('—','—');set('public-rain','—');el('public-sofar').hidden=true;}
+  if(!sameCity){hlHold=false;['public-humidity','public-dew','public-pressure','public-wind'].forEach(id=>set(id,'—'));set('public-current-temp','—°');set('public-current-condition','Loading forecast…');setHL('—','—');set('public-rain','—');el('public-sofar').hidden=true;}
   set('public-discussion',sameCity&&el('public-discussion').textContent.length>80?el('public-discussion').textContent:'Loading the local outlook…');if(!sameCity){set('public-outlook-source','');set('public-outlook-headline','');}el('public-alerts').replaceChildren();updateAlerts(chosen,request);set('public-station-status','Checking nearby public weather observations…');set('public-summary','Retrieving the latest forecast.');
   if(!sameCity){el('public-days').replaceChildren();el('public-hourly').replaceChildren();}
   if(!sameCity){const hi=el('public-hero-icon');if(hi)hi.innerHTML='';}
-  {const pre=obsCached(chosen);if(pre)updateStation(chosen,request,NaN,false,pre);}
+  {const pre=obsCached(chosen,OBS_SHOW);if(pre)updateStation(chosen,request,NaN,false,pre);}
   const [lat,lon]=coords[chosen];
   renderPublished(chosen,request,lat,lon,true);
   // Station reading right away, independent of the forecast. The airport sky is only a fallback: it waits
   // for the station (whose sky already blends airports, fog and sunlight) so it never flashes first.
   refreshNwsBlend(chosen);
-  const stationDone=updateStation(chosen,request,NaN,false);
+  let stationSettled=false;
+  const stationDone=updateStation(chosen,request,NaN,false).catch(()=>{}).then(()=>{stationSettled=true;});
   stationDone.catch(()=>{}).then(()=>{if(request===revision)updateSky(chosen,request);});
   const url='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&timezone=America%2FLos_Angeles&temperature_unit=fahrenheit&precipitation_unit=inch&forecast_days=10&current=temperature_2m%2Cweather_code%2Cis_day%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Cwind_speed_10m%2Cwind_gusts_10m&wind_speed_unit=mph&hourly=temperature_2m%2Cprecipitation_probability%2Cprecipitation%2Cweather_code%2Cis_day%2Cwind_gusts_10m%2Cwind_speed_10m%2Cwind_direction_10m%2Ccloud_cover%2Ccloud_cover_low%2Ccloud_cover_mid%2Ccloud_cover_high%2Crelative_humidity_2m%2Cuv_index&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_sum%2Cprecipitation_probability_max%2Csunrise%2Csunset%2Cuv_index_max';
   try{
@@ -1503,25 +1525,32 @@ function nwsWeatherOutlook(afd,d,h){
    // Never present a current value above today's forecast high as a trusted station reading.
    // A station reading from the last 45 minutes stays on screen: the model's 'current' values never
    // overwrite it (on resume the forecast often arrives before the station's refresh does).
-   const stationFresh=!!(lastObs&&lastObs.city===chosen&&Date.now()-lastObs.at<45*60000);
-   const mset=(id,v)=>{if(!stationFresh)set(id,v);};
    const modeledNow=data.current?.temperature_2m;
    const todayHigh=d.temperature_2m_max[0],todayLow=d.temperature_2m_min[0];
    const modeledConflict=Number.isFinite(modeledNow)&&Number.isFinite(todayHigh)&&modeledNow>todayHigh+3;
+   const freshNow=()=>!!(lastObs&&lastObs.city===chosen&&Date.now()-lastObs.at<45*60000);
+   const paintModel=()=>{
+   const stationFresh=freshNow();
+   const mset=(id,v)=>{if(!stationFresh)set(id,v);};
    mset('public-current-temp',modeledConflict?'—':fmt(modeledNow));
    if(!stationFresh)updatePublicCurrentAccent(modeledConflict?NaN:modeledNow);
    const obsSky=lastSky&&lastSky.observed&&lastSky.city===chosen&&Date.now()-lastSky.at<90*60000?lastSky:null;
    mset('public-current-condition',obsSky?skyWords(obsSky):modeledConflict?'Awaiting verified observation':description(data.current?.weather_code??d.weather_code[0],data.current?.is_day===0));if(!stationFresh)el('public-hero-icon').innerHTML=obsSky?DWL.icon((/mostly cloudy/i.test(obsSky.text||'')?2.5:obsSky.code),'',obsSky.isDay===0):iconMarkup(data.current?.weather_code??d.weather_code[0],data.current?.is_day===0);
-   {const t=todayHL(d);setHL(fmt(t.hi),fmt(t.lo));}
-   if(forecastTodayAllowed()){set('public-today-high',fmt(d.temperature_2m_max[0]));set('public-today-low',fmt(d.temperature_2m_min[0]));}
-   set('public-current-time',new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Los_Angeles'}).toUpperCase()+' \u2022 '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT');
-   if(forecastTodayAllowed())set('public-today-rain',todayRain(d.precipitation_sum[0],publicForecastFeed,d.time[0]));
+   mset('public-current-time',new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Los_Angeles'}).toUpperCase()+' \u2022 '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT');
    const mc=data.current||{};
    mset('public-humidity',Number.isFinite(mc.relative_humidity_2m)?Math.round(mc.relative_humidity_2m)+'%':'—');
    mset('public-dew',Number.isFinite(mc.dew_point_2m)?fmt(mc.dew_point_2m):'—');
    mset('public-pressure',Number.isFinite(mc.pressure_msl)?(mc.pressure_msl*0.029529983).toFixed(2):'—');
    mset('public-wind',Number.isFinite(mc.wind_speed_10m)?(mc.wind_speed_10m<1?'Calm':Math.round(mc.wind_speed_10m)+' mph'):'—');
    mset('public-gust',Number.isFinite(mc.wind_gusts_10m)&&mc.wind_gusts_10m>=10&&mc.wind_gusts_10m>=(mc.wind_speed_10m||0)+4?'G'+Math.round(mc.wind_gusts_10m):'');
+   };
+   // Give the station up to 5 seconds before showing modeled 'current' values, so they never flash first.
+   if(stationSettled||freshNow())paintModel();
+   else Promise.race([stationDone,new Promise(z=>setTimeout(z,5000))]).then(()=>{if(request===revision)paintModel();});
+   hlHold=false;
+   {const t=todayHL(d);setHL(fmt(t.hi),fmt(t.lo));}
+   if(forecastTodayAllowed()){set('public-today-high',fmt(d.temperature_2m_max[0]));set('public-today-low',fmt(d.temperature_2m_min[0]));}
+   if(forecastTodayAllowed())set('public-today-rain',todayRain(d.precipitation_sum[0],publicForecastFeed,d.time[0]));
    const chance=d.precipitation_probability_max[0];
    const wet=Number.isFinite(chance)&&chance>=40;
    // (Summary sentence removed: it repeated the whole-day ensemble chance and contradicted today's card.)
@@ -1570,9 +1599,9 @@ function nwsWeatherOutlook(afd,d,h){
  // Alerts can be short-lived (e.g. flood advisories): re-check them every 5 minutes.
  setInterval(()=>{if(body.classList.contains('public-mode'))updateAlerts(city,revision)},5*60*1000);
  // Phones pause timers while the app is in the background: re-check alerts the moment it is reopened,
- // and refresh everything if it has been away for 10+ minutes.
+ // and refresh everything if it has been away for 5+ minutes.
  let hiddenAt=0;
- const resume=()=>{if(!body.classList.contains('public-mode'))return;if(hiddenAt&&Date.now()-hiddenAt>=10*60*1000)refresh();else updateAlerts(city,revision);hiddenAt=0;};
+ const resume=()=>{if(!body.classList.contains('public-mode'))return;if(hiddenAt&&Date.now()-hiddenAt>=OBS_SHOW){if(!obsCached(city,OBS_SHOW))markUpdating();refresh();}else updateAlerts(city,revision);hiddenAt=0;};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else resume();});
  window.addEventListener('pageshow',e=>{if(e.persisted)resume();});
  })();

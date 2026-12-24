@@ -124,9 +124,12 @@ var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoo
  .setView(home?[home.lat,home.lon]:(window.innerWidth<600?[36.6,-119.3]:[37.25,-119.3]),home?10:(window.innerWidth<600?5.5:6.5));
 [['field',320],['iso',326],['roads',330],['arrows',340],['labels',450]].forEach(function(p){map.createPane(p[0]);map.getPane(p[0]).style.zIndex=p[1];map.getPane(p[0]).style.pointerEvents='none'});
 var PM='basemap/california.pmtiles',theme;
+// Phones have a hard per-page memory limit (iOS reloads the page past it), so on small screens the map keeps
+// fewer off-screen tiles, draws the color field a little smaller and pre-draws less.
+var LEAN=!DESK.matches,KEEP=LEAN?1:2;
 var TDPR=Math.min(window.devicePixelRatio||1,2); // 3x tiles triple basemap memory on iPhones for no visible gain
 try{theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':THEME==='black'?'black':'dark',lang:'en'})}catch(_){theme=protomapsL.leafletLayer({url:PM,flavor:LIGHT?'light':'dark',lang:'en'})}
-protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
+protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,keepBuffer:KEEP,paintRules:theme.paintRules,labelRules:[],backgroundColor:theme.backgroundColor,maxZoom:13}).addTo(map);
 // Borders and highways sit above the color field, drawn with our own styles so they read clearly on any color.
 var zi=function(st){return function(z){for(var i=1;i<st.length;i++)if(z<=st[i][0]){var a=st[i-1],b=st[i],t=(z-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,t))}return st[st.length-1][1]}};
 var INK=LIGHT?{hw:'rgba(40,52,66,.62)',cas:'rgba(255,255,255,.6)',maj:'rgba(40,52,66,.3)',mn:'rgba(40,52,66,.16)',st:'#3a4d63',stc:'rgba(255,255,255,.85)',co:'rgba(25,35,50,.28)'}
@@ -143,7 +146,7 @@ var lineRules=[
  {dataLayer:'roads',symbolizer:new protomapsL.LineSymbolizer({color:INK.hw,width:hwW}),filter:isHw},
  {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.stc,width:function(z){return stW(z)+2.6}}),filter:isState},
  {dataLayer:'boundaries',symbolizer:new protomapsL.LineSymbolizer({color:INK.st,width:stW}),filter:isState}];
-protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,paintRules:lineRules,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
+protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,keepBuffer:KEEP,paintRules:lineRules,labelRules:[],pane:'roads',maxZoom:13}).addTo(map);
 // Route badges: blue interstate, white US route, green state route.
 // Route shields drawn in the shape of the real signs: Interstate (red/white/blue), US route (black and white),
 // California state route (green spade).
@@ -170,7 +173,7 @@ var OURS=new Set(),normName=function(n){return String(n||'').toLowerCase().repla
 var labelRules=theme.labelRules.map(function(r){if(r.dataLayer!=='places')return r;var f0=r.filter;
  return Object.assign({},r,{filter:function(z,f){if(f0&&!f0(z,f))return false;var p=f.props||{};if(townsOff)return false;if(map.getZoom()<8&&p.kind!=='region'&&p.kind!=='country')return false;return true}})});
 labelRules.push(shieldRule);
-var labelLayer=protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
+var labelLayer=protomapsL.leafletLayer({url:PM,devicePixelRatio:TDPR,keepBuffer:KEEP,paintRules:[],labelRules:labelRules,pane:'labels',maxZoom:13,className:'tm-labels'}).addTo(map);
 var scaleCtl=L.control.scale({position:'bottomleft',imperial:true,metric:false,maxWidth:100}).addTo(map);
 function placeScale(){var c=map.getContainer().querySelector('.leaflet-bottom.leaflet-left');if(!c)return;if(DESK.matches){c.style.bottom='';return}
  var d=$('tm-dock').getBoundingClientRect(),mi=$('mi'),top=d.top;if(!mi.hidden){var r=mi.getBoundingClientRect();top=Math.min(top,r.top)}c.style.bottom=Math.max(0,window.innerHeight-top+4)+'px'}
@@ -245,7 +248,7 @@ function applyCorrections(){if(!D)return;var nx=D.nx,ny=D.ny,step=D.step,M=D.mis
    var dla=(D.north-y*step)-st.lat,dlo=((D.west+x*step)-st.lon)*cl,w=Math.exp(-(dla*dla+dlo*dlo)/(2*S*S))*wa;
    // Influence stays at similar elevations: a valley station doesn't reach the ridge above it, or vice versa.
    if(Z&&zr!=null){var dz=Z[q]-zr;w*=Math.exp(-dz*dz/(2*120*120))}if(w<.01)continue;num[q]+=w*r;den[q]+=w;}});
- corrN=n;corrV++;var t=new Int16Array(nx*ny),fl=D.fl?new Int16Array(nx*ny):null;
+ corrN=n;corrV++;dropField();var t=new Int16Array(nx*ny),fl=D.fl?new Int16Array(nx*ny):null;
  for(var i=0;i<nx*ny;i++){var c=den[i]>0?num[i]/(den[i]+.12):0,v=D.t[i];t[i]=v===M?M:Math.round(v+c);if(fl){var u=D.fl[i];fl[i]=u===M?M:Math.round(u+c)}}
  NOW.t=field(t,nx,ny,step);delete NOW.an;if(fl)NOW.fl=field(fl,nx,ny,step);fcCache={};if(fcI)F=stepFields(fcI);}
 
@@ -275,9 +278,11 @@ function fieldRows(l,f,B,z,p,r0,r1){var W=z.W,H=z.H,yN=z.yN,yS=z.yS;
    // Model-domain edge (open ocean, Oregon, Nevada, Mexico): fade over the last half degree instead of a hard cut.
    if(B.own)a=Math.round(a*Math.min(1,(lat-B.s)/.5,(B.n-lat)/.5,(lon-B.w)/.5,(B.e-lon)/.5));
    var col=l.colAt?l.colAt(v,lat,lon):l.col(v),k=(r*W+c)*4;p[k]=col[0];p[k+1]=col[1];p[k+2]=col[2];p[k+3]=a;}}}
-function fullW(B){return B.own?1900:1700}
+function fullW(B){return LEAN&&cur.k!=='or'?1400:B.own?1900:1700}
+var LOW_MAX=LEAN?12:32,HI_MAX=LEAN?1:2,scrubbed=!LEAN; // forecast steps are pre-drawn on phones only once the timeline is used
+function dropField(){cache={};LRU=[]}
 function fieldKey(l,i){return D.valid_utc+':'+i+':'+l.k+(l.k==='or'&&RAD?':'+radT():'')+(l.k==='t'||l.k==='fl'||l.k==='an'||i?':'+corrV:'')+(l.k==='an'?':'+(NORM?1:0):'')}
-function lowIm(l,f,B,key){var im=cache[key];if(!im){var z=fieldSize(B,Math.round(fullW(B)/2.6));im=new ImageData(z.W,z.H);fieldRows(l,f,B,z,im.data,0,z.H);cache[key]=im;LRU.push(key);while(LRU.length>32)delete cache[LRU.shift()]}return im}
+function lowIm(l,f,B,key){var im=cache[key];if(!im){var z=fieldSize(B,Math.round((B.own?1900:1700)/2.6));im=new ImageData(z.W,z.H);fieldRows(l,f,B,z,im.data,0,z.H);cache[key]=im;LRU.push(key);while(LRU.length>LOW_MAX)delete cache[LRU.shift()]}return im}
 function paint(){if(cur.k==='an')ensureAn();var l=cur,f=F[l.k];if(!f){if(fieldLayer)fieldLayer.setOpacity(0);return}
  var key=fieldKey(l,fcI),B=fieldBox(f);prefetch();
  if(fadeNext){fadeNext=false;ghost()}
@@ -297,17 +302,17 @@ function hiRes(key,l,f,B){if(hiJob&&hiJob.key===key)return;if(hiJob){clearTimeou
  job.t=setTimeout(function step(){if(hiJob!==job)return;if(!im)im=new ImageData(z.W,z.H);var t0=performance.now();
   while(r<z.H&&performance.now()-t0<10){var r1=Math.min(z.H,r+8);fieldRows(l,f,B,z,im.data,r,r1);r=r1}
   if(r<z.H){job.f=requestAnimationFrame(step);return}
-  hiJob=null;HI[key]=im;HIL.push(key);while(HIL.length>(cur.k==='or'?RFR.length+1:2))delete HI[HIL.shift()];if(shownKey===key){showIm(im,B);shownHi=true}},220)}
+  hiJob=null;HI[key]=im;HIL.push(key);while(HIL.length>(cur.k==='or'?RFR.length+1:HI_MAX))delete HI[HIL.shift()];if(shownKey===key){showIm(im,B);shownHi=true}},220)}
 // In idle time, pre-draw the other forecast steps of the chosen layer (nearest first), so scrubbing mostly just
 // shows images that are already drawn. Stops as soon as the layer or step changes; one step per idle slot.
-var preT=null,preGen=0;function prefetch(){clearTimeout(preT);var g=++preGen;preT=setTimeout(function(){if(!E||!D||g!==preGen)return;var l=cur,c=fcI,order=[],j=0;
- for(var d=1;d<fcSteps.length;d++)[c+d,c-d].forEach(function(i){if(i>=0&&i<fcSteps.length)order.push(i)});
+var preT=null,preGen=0;function prefetch(){clearTimeout(preT);var g=++preGen;if(!scrubbed)return;preT=setTimeout(function(){if(!E||!D||g!==preGen)return;var l=cur,c=fcI,order=[],j=0;
+ for(var d=1;d<(LEAN?6:fcSteps.length);d++)[c+d,c-d].forEach(function(i){if(i>=0&&i<fcSteps.length)order.push(i)});
  var idle=window.requestIdleCallback?function(cb){return requestIdleCallback(cb,{timeout:250})}:function(cb){return setTimeout(cb,40)};
  (function next(){if(g!==preGen||cur!==l)return;while(j<order.length){var i=order[j++],f=stepFields(i)[l.k];if(!f)continue;var k=fieldKey(l,i);if(cache[k]||HI[k])continue;lowIm(l,f,fieldBox(f),k);break}if(j<order.length)idle(next)})()},600)}
 // Layer switches cross-fade: a snapshot of the old field fades out ON TOP of the new one, so the basemap never shows through.
 function ghost(){if(!fieldLayer||!fieldCv.width||+fieldLayer.options.opacity===0)return;var g=document.createElement('canvas');g.width=fieldCv.width;g.height=fieldCv.height;g.getContext('2d').drawImage(fieldCv,0,0);
  var gl=new FieldLayer(g,fieldLayer.getBounds(),{pane:'field',className:'tm-field-ghost'}).addTo(map);
- requestAnimationFrame(function(){requestAnimationFrame(function(){gl.setOpacity(0)})});setTimeout(function(){map.removeLayer(gl)},330)}
+ requestAnimationFrame(function(){requestAnimationFrame(function(){gl.setOpacity(0)})});setTimeout(function(){map.removeLayer(gl);g.width=g.height=0},330)}
 // Isotherms: marching squares on the grid itself, so the lines agree exactly with the colors.
 // Contour lines are an option: off by default on phones (a clean map first), on by default on desktop.
 var isoOn=DESK.matches;try{var _io=localStorage.getItem('dwl-map-iso');if(_io!==null)isoOn=_io==='1'}catch(_){}
@@ -342,8 +347,10 @@ map.on('zoomend',isoZoom);
 
 // ---------- Wind arrows ----------
 var arrowCv=document.createElement('canvas');arrowCv.className='tm-arrows';map.getPane('arrows').appendChild(arrowCv);
-function arrows(){var g=arrowCv.getContext('2d'),sz=map.getSize(),dpr=window.devicePixelRatio||1;arrowCv.width=sz.x*dpr;arrowCv.height=sz.y*dpr;arrowCv.style.width=sz.x+'px';arrowCv.style.height=sz.y+'px';
- L.DomUtil.setPosition(arrowCv,map.containerPointToLayerPoint([0,0]));g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,sz.x,sz.y);if(!cur.arrows||!F.ws||!F.wd)return;
+function arrows(){var g=arrowCv.getContext('2d'),sz=map.getSize(),dpr=Math.min(window.devicePixelRatio||1,2),on=cur.arrows&&F.ws&&F.wd;
+ if(!on){if(arrowCv.width)arrowCv.width=arrowCv.height=0;return}
+ var aw=Math.round(sz.x*dpr),ah=Math.round(sz.y*dpr);if(arrowCv.width!==aw||arrowCv.height!==ah){arrowCv.width=aw;arrowCv.height=ah}arrowCv.style.width=sz.x+'px';arrowCv.style.height=sz.y+'px';
+ L.DomUtil.setPosition(arrowCv,map.containerPointToLayerPoint([0,0]));g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,sz.x,sz.y);
  var sp=46;for(var y=sp/2;y<sz.y;y+=sp)for(var x=sp/2+((y/sp|0)%2)*sp/2;x<sz.x;x+=sp){var ll=map.containerPointToLatLng([x,y]),w=val(F.ws,ll.lat,ll.lng),d=val(F.wd,ll.lat,ll.lng);
   if(!isFinite(w)||!isFinite(d)||w<1)continue;var len=Math.min(26,9+w*.9),ang=(d+180)*Math.PI/180;
   g.save();g.translate(x,y);g.rotate(ang);g.lineCap='round';g.lineJoin='round';
@@ -658,7 +665,7 @@ function loadRadar(){var q='?t='+Math.floor(Date.now()/120000);return fetch(RAD_
    var ts=m.frames||[];if(ts.length>1)radImg(RAD_BASE+'radar_loop.png'+q).then(function(li){if(RAD!==m)return;
     var fs=radFrames(li,m,ts.length);RFR=fs.map(function(f,i){return {t:ts[i],or:f.or,oty:f.oty}});RI=RFR.length-1;loopUI()}).catch(function(){})})})
  .catch(function(){})}
-function radarShown(){attachRadar();if(WANT==='or'&&cur.k==='t'&&NOW&&NOW.or&&!fcI){WANT=null;setLayer('or')}else if(cur.k==='or'&&!fcI){cache={};paint();legend();status()}buildExplorer();loopUI()}
+function radarShown(){attachRadar();if(WANT==='or'&&cur.k==='t'&&NOW&&NOW.or&&!fcI){WANT=null;setLayer('or')}else if(cur.k==='or'&&!fcI){dropField();paint();legend();status()}buildExplorer();loopUI()}
 function attachRadar(){if(!NOW)return;var f=RFR[RI]||RADF;if(f&&radarAge()<=360){ // keep an older scan (labelled out of date) rather than silently switching layers
  NOW.or=f.or;NOW.oty=f.oty}else{delete NOW.or;delete NOW.oty}}
 // ---------- Radar loop: the last hour of scans, shown at Now on the radar layer ----------
@@ -803,7 +810,7 @@ function timeline(){var box=$('tm-time');if(fcSteps.length<2){if(!box.hidden){bo
  sl.setAttribute('aria-valuetext',fcI?'Forecast '+fcWhen(fcSteps[fcI],true):'Now, current analysis');
  document.querySelectorAll('.mx-item[data-k="vis"]').forEach(function(b){b.disabled=!!fcI;b.title=fcI?'Fog: current analysis only, no forecast':''});}
 // Forecast-only layers (rain, upper air) have nothing at "Now", so the timeline stops at the first forecast step.
-function setStep(i){i=Math.max((cur.ua||cur.fcOnly)&&fcSteps.length>1?1:0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]&&cur.k!=='d24'&&cur.k!=='an'){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
+function setStep(i){i=Math.max((cur.ua||cur.fcOnly)&&fcSteps.length>1?1:0,Math.min(fcSteps.length-1,i|0));if(i===fcI&&F===stepFields(i))return;scrubbed=true;fcI=i;F=stepFields(i);if(fcI&&cur.k==='or'&&F.rr)cur=BY.rr;if(fcI&&!F[cur.k]&&cur.k!=='d24'&&cur.k!=='an'){cur=BY.t;try{localStorage.setItem('dwl-map-layer','t')}catch(_){}document.querySelectorAll('.mx-item').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k==='t'))})}
  timeline();status();paint();isoSoon();legend();layout();arrows();extremes();
  if(lastInspect&&!$('mi').hidden){var li=lastInspect;if(li.stn)inspectStn(li.stn);else inspectPoint(li.lat,li.lon,li.title)}}
 // One step per screen refresh at most: fast drags skip straight to where the finger is.
@@ -883,16 +890,17 @@ var me=null;$('tm-locate').onclick=function(){var btn=this;if(!navigator.geoloca
 function loadGrid(i){i=i||0;return fetch(DATA_URLS[i]+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){if(i+1<DATA_URLS.length)return loadGrid(i+1);throw 0});}
 // Readings arrive one by one for ~20 s after opening. Apply them in batches (after a 1.2 s lull, or at least every
 // 8 s) rather than one at a time, so the colors don't keep shifting while someone is scrubbing the timeline.
-var tRepaint=null,firstPend=0;function liveChanged(){if(!firstPend)firstPend=Date.now();clearTimeout(tRepaint);tRepaint=setTimeout(function(){firstPend=0;if(!D)return;applyCorrections();if(cur.k==='t'||cur.k==='fl'||cur.k==='an'){ensureAn();paint();isolines()}layout();extremes()},Date.now()-firstPend>8000?0:1200);}
-function refreshGrid(first){return loadGrid().then(function(d){lastOk=Date.now();if(D&&d.valid_utc===D.valid_utc)return;buildFields(d);attachRadar();cache={};applyCorrections();if(E)prepareEps();
+var busyMap=false;map.on('movestart zoomstart',function(){busyMap=true});map.on('moveend zoomend',function(){busyMap=false});
+var tRepaint=null,firstPend=0;function liveChanged(){if(!firstPend)firstPend=Date.now();clearTimeout(tRepaint);tRepaint=setTimeout(function(){if(busyMap){liveChanged();return}firstPend=0;if(!D)return;applyCorrections();if(cur.k==='t'||cur.k==='fl'||cur.k==='an'){ensureAn();paint();isolines()}layout();extremes()},Date.now()-firstPend>8000&&!busyMap?0:1200);}
+function refreshGrid(first){return loadGrid().then(function(d){lastOk=Date.now();if(D&&d.valid_utc===D.valid_utc)return;buildFields(d);attachRadar();dropField();applyCorrections();if(E)prepareEps();
   if(!NOW[cur.k])cur=BY.t;buildExplorer();setLayer(cur.k);status();var s=$('tm-status');if(s)s.remove();
   })
  .catch(function(){if(first){$('tm-status').textContent='Weather map data is unavailable right now. Please try again shortly.'}status();});}
 locs.forEach(function(l){try{var e=JSON.parse(localStorage.getItem('dwl-obs-'+l.id)||'null');if(e&&e.ob&&isFinite(e.ob.temperature_f)&&Date.now()-e.at<3*3600000)live[l.id]=e.ob}catch(_){}});
 function fetchObs(){var queue=locs.slice().sort(function(a,b){var c=map.getCenter();return (Math.abs(a.lat-c.lat)+Math.abs(a.lon-c.lng))-(Math.abs(b.lat-c.lat)+Math.abs(b.lon-c.lng))});
- var next=function(){if(document.hidden)return;var l=queue.shift();if(!l)return;
-  fetch(OBS+encodeURIComponent(l.id),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){if(o&&isFinite(o.temperature_f)){live[l.id]=o;try{localStorage.setItem('dwl-obs-'+l.id,JSON.stringify({at:Date.now(),ob:o}))}catch(_){}}})
-  .catch(function(){}).then(function(){liveChanged();next();});};
+ var next=function(){if(document.hidden)return;var l=queue.shift(),chg=false;if(!l)return;
+  fetch(OBS+encodeURIComponent(l.id),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){if(o&&isFinite(o.temperature_f)){var w=live[l.id];chg=!w||w.temperature_f!==o.temperature_f||w.observed_utc!==o.observed_utc;live[l.id]=o;try{localStorage.setItem('dwl-obs-'+l.id,JSON.stringify({at:Date.now(),ob:o}))}catch(_){}}})
+  .catch(function(){}).then(function(){if(chg)liveChanged();next();});};
  for(var k=0;k<6;k++)next();}
 loadStations().then(liveChanged);
 // Phones open on all of California, fitted into the space between the header and the timeline.
