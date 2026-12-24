@@ -4,7 +4,8 @@
 // - wuObservation(): current readings from a hand-picked Weather Underground station.
 // - skyFor(): the current sky, in order of preference:
 //     1. rain / drizzle / fog / thunder reported by The Weather Company's current conditions
-//     2. daytime: the station's measured sunlight (30-minute average) vs. the clear-sky amount
+//     2. daytime: GOES-18 satellite cloud cover (satSky), checked against the station's sunlight and the airports;
+//        without a recent scan, the station's measured sunlight (30-minute average) vs. the clear-sky amount
 //     3. The Weather Company's sky phrase
 //   (the site falls back to the nearest airport report when this returns nothing)
 
@@ -178,6 +179,30 @@ function twcCode(icon) {
 }
 const sentence = (s) => String(s || '').toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/\bt-storms?\b/gi, 'thunderstorms');
 
+// Cloud cover over the town from the GOES-18 satellite (scripts/goes_sky.py, every ~10 minutes), or null when old.
+const SAT_URL = 'https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-radar/sky.json';
+async function satellite(city, log) {
+  try {
+    const d = await getJson(SAT_URL, 120, log, 'satellite');
+    const age = Date.now() - Date.parse(d?.valid_utc || ''), s = d?.sky?.[city];
+    if (!s || !Number.isFinite(s.cover) || !(age <= 45 * 60000)) return null;
+    return { cover: s.cover, cod: num(s.cod), at: d.valid_utc };
+  } catch (_) { log.push('satellite: error'); return null; }
+}
+
+// Daytime sky words from the satellite. cover: percent cloudy; cod: how thick the cloud is (optical depth);
+// ratio: the station's sunlight against a clear sky, or null. Thin high haze is not called cloudy.
+export function satSky(cover, cod, ratio) {
+  const sun = Number.isFinite(ratio), thick = Number.isFinite(cod) ? cod : sun && ratio >= 0.8 ? 1 : 5;
+  if (cover < 8) return { text: 'Sunny', code: 0 };
+  if (cover < 25) return { text: 'Mostly sunny', code: 1 };
+  if (cover < 55) return { text: 'Partly cloudy', code: 2 };
+  if (thick < 2 && (!sun || ratio >= 0.85)) return cover < 85 || sun ? { text: 'Mostly sunny', code: 1 } : { text: 'Partly cloudy', code: 2 };
+  if (thick < 2) return { text: 'Partly cloudy', code: 2 };
+  if (cover >= 90 && (thick >= 8 || (sun && ratio < 0.4))) return { text: 'Cloudy', code: 3 };
+  return { text: 'Mostly cloudy', code: 2 };
+}
+
 export async function skyFor(city, env, solarNow, log) {
   const coords = TOWN_COORDS[city];
   if (!coords) return null;
@@ -197,6 +222,8 @@ export async function skyFor(city, env, solarNow, log) {
   }
   if (twc && twc.code >= 45) return { ...twc, source: 'twc' };
   // Daytime with the sun high enough for a meaningful reading.
+  const sat = await satellite(city, log);
+  const satInfo = sat ? { satellite_cloud_pct: sat.cover, satellite_cloud_depth: sat.cod, satellite_utc: sat.at } : {};
   const station = SOLAR_STATIONS[city] || WU_STATIONS[city];
   if (SOLAR_STATIONS[city]) solarNow = null; // own station has no sensor
   // solarNow: one reading or an array of recent readings (W/m²).
@@ -210,17 +237,21 @@ export async function skyFor(city, env, solarNow, log) {
       // A shaded sensor reads 'cloudy' under a clear sky: if The Weather Company sees few clouds, trust it.
       if (twc && ratio < 0.4 && Number.isFinite(twc.cloud_cover_pct) && twc.cloud_cover_pct <= 25) return { ...twc, source: 'twc', clear_sky_ratio: Math.round(ratio * 100) / 100 };
       let s = solarSky(ratio);
+      let from = 'station_sunlight';
       // Sunlight jumping between bright and dim within 30 minutes means broken clouds, not a clear sky.
       const swing = samples.length >= 3 ? (Math.max(...samples) - Math.min(...samples)) / clear : 0;
       if (swing > 0.35 && s.code < 2) s = { text: 'Partly cloudy', code: 2 };
       // A thin cloud deck lets most sunlight through, so the sensor alone reads it as partly cloudy or sunny.
       // When the nearby airports measure a broken/overcast deck, trust them unless the sun is at full strength.
-      if (ratio < 0.95) {
+      if (sat || ratio < 0.95) {
         const deck = await airportSky(city, true, null, log, true);
         const cov = deck ? Math.max(deck.cover || 0, deck.near || 0) : 0;
         // Rain reported at an airport within 15 miles and the light is dim (real cloud, not haze): it's raining
         // here too, even when the radar can't see it (low cloud bases sit under the beam).
         if (deck && deck.wetNear && ratio < 0.6) { s = { ...deck.wetNear }; }
+        // The satellite sees the whole sky over the town. Only when it shows little cloud while an airport measures a
+        // broken deck does the reading below stand (low cloud can be patchy between them).
+        else if (sat && !(sat.cover < 25 && cov >= 3)) { s = satSky(sat.cover, sat.cod, ratio); from = 'satellite'; }
         // The opposite case: a dim sensor while the airports see clear sky or a few clouds. With a low sun
         // (mornings, winter) the hills and trees shade the sensor, so the airports' sky is the better read.
         else if (deck && ratio < 0.45 && Math.max(deck.cover || 0, deck.near || 0) <= 1) {
@@ -231,14 +262,20 @@ export async function skyFor(city, env, solarNow, log) {
           s.thin_deck = true;
         }
       }
-      return { ...s, is_day: true, source: 'station_sunlight', clear_sky_ratio: Math.round(ratio * 100) / 100, samples: samples.length };
+      return { ...s, is_day: true, source: from, ...satInfo, clear_sky_ratio: Math.round(ratio * 100) / 100, samples: samples.length };
     }
   }
   if (twc) return { ...twc, source: 'twc' };
   // After dark (or with no sunlight sensor): what the nearest airports actually report beats a model guess.
   const model = await modelSky(coords, log);
   const seen = await airportSky(city, elev > 0, model, log);
-  return seen || model;
+  const best = seen || model;
+  // No sunlight reading, sun up: airports see only below ~12,000 ft, so the satellite decides unless there is rain,
+  // fog, or an airport deck it doesn't see. Near and after sunset its cloud mask is unreliable and is not used.
+  if (sat && elev >= 10 && (!best || best.code < 45) && !(sat.cover < 25 && seen && seen.code >= 3)) {
+    return { ...satSky(sat.cover, sat.cod, null), is_day: true, source: 'satellite', ...satInfo, near_vis_m: seen?.near_vis_m ?? null };
+  }
+  return best;
 }
 
 // Nearest NWS airport reports (ASOS/AWOS ceilometers, free, public domain). Cached 10 minutes.
