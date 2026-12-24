@@ -2742,11 +2742,12 @@ if(document.getElementById('temperature-guidance-image'))window.dwlTempGuidance(
  if(btn)btn.hidden=true;
 })();
 </script><script>
-// Estimate test (opt-in: open the site once with ?estimate=1; ?estimate=0 turns it off).
+// Estimate test card: no longer shown on the Local page (see estimate.html).
 // Shows NOAA's bias-corrected current-conditions estimate next to the station reading.
 (function(){
- try{const q=new URLSearchParams(location.search).get('estimate');if(q==='1')localStorage.setItem('dwl-estimate-test','1');if(q==='0')localStorage.removeItem('dwl-estimate-test');}catch(e){}
- let on=false;try{on=localStorage.getItem('dwl-estimate-test')==='1'}catch(e){}
+ // Removed from the Local page (Dec 2026); results live on estimate.html. Clear any old opt-in.
+ try{localStorage.removeItem('dwl-estimate-test');}catch(e){}
+ const on=false;
  const FI=false; // Forecast Intelligence panel: off on the Local page
  if(!on&&!FI)return;
  const KEY=Object.fromEntries(DWL_LOCATIONS.map(l=>[l.key,l.id]));
