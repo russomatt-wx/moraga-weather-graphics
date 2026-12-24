@@ -453,10 +453,15 @@ function locLabel(lc){if(townLoc(lc))return lc.area;var n=lc.short||lc.neighborh
 // all=true: every place in the dataset, whatever the zoom (the comparison set for warmest / coldest).
 // Our own towns (the site's locations) are placed and named right after the metro centers from Bay Area zoom in,
 // ahead of the data file's neighborhoods and the station readings.
+// Every other California city and town (basemap/ca_places.json, from the base map itself, largest first): bigger ones
+// from regional zoom, smaller ones as you zoom in. They are always named; one whose name doesn't fit is left out.
+var PLACES=[];fetch('basemap/ca_places.json?v=1').then(function(r){return r.ok?r.json():[]}).then(function(a){PLACES=a;if(D){layout();extremes()}}).catch(function(){});
+function placeMin(z){return z<7.5?Infinity:z<8.5?100000:z<9.25?40000:z<10?20000:z<10.75?5000:0}
 function modelSet(z,all){var out=[],seen=new Set(),cs=D.cities||[],ours=z>=9||all;
  var isOurs=function(c){return locs.some(function(lc){return Math.abs(c.lat-lc.lat)<.02&&Math.abs(c.lon-lc.lon)<.025})};
  cs.forEach(function(c){var t=tierOf(c),own=ours&&t>1&&isOurs(c);if(!all&&!own&&z<TIERZ[t])return;out.push({name:c.name,key:c.name,lat:c.lat,lon:c.lon,r:own?150+rank(c.name)%50:t*100+rank(c.name),c:c})});
  if(ours)locs.forEach(function(lc){if(cs.some(function(c){return Math.abs(c.lat-lc.lat)<.02&&Math.abs(c.lon-lc.lon)<.025}))return;out.push({name:locLabel(lc),key:locName(lc),lat:lc.lat,lon:lc.lon,r:townLoc(lc)?150:180,loc:lc})});
+ var pm=placeMin(z);for(var i=0;i<PLACES.length&&PLACES[i][3]>=pm;i++){var q=PLACES[i];out.push({name:q[0],key:q[0],lat:q[1],lon:q[2],r:q[3]>=60000?160+i/PLACES.length:300+i/PLACES.length*90,town:true})}
  out.sort(function(a,b){return a.r-b.r});return out.filter(function(m){var k=normName(m.name);if(seen.has(k))return false;seen.add(k);return true})}
 function mval(m){return m.c?cityVal(m.c):val(F[cur.k],m.lat,m.lon)}
 // Station observations: a separate, optional layer with its own symbol (a tagged square pinned to the station).
@@ -489,19 +494,22 @@ function layout(){if(!D)return;placeScale();placeFs();var z=map.getZoom(),b=map.
  // The screen edges and the floating panels (header, extremes, timeline dock) count as occupied, so no marker or
  // name ends up cut off or hidden underneath them.
  var o=map.containerPointToLayerPoint([0,0]),ms=map.getSize(),V=[o.x+2,o.y+2,o.x+ms.x-2,o.y+ms.y-2];
- ['.tm-top','#tm-dock','#tm-fs'].concat(DESK.matches?['#mx']:[]).forEach(function(sel){var e=document.querySelector(sel);if(!e||e.hidden||e.style.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.width&&r.height)boxes.push([o.x+r.left,o.y+r.top,o.x+r.right,o.y+r.bottom])});
+ ['.tm-top','#tm-dock','#tm-fs','.leaflet-control-scale'].concat(DESK.matches?['#mx']:[]).forEach(function(sel){var e=document.querySelector(sel);if(!e||e.hidden||e.style.visibility==='hidden')return;var r=e.getBoundingClientRect();if(r.width&&r.height)boxes.push([o.x+r.left,o.y+r.top,o.x+r.right,o.y+r.bottom])});
  var sz=SZ(z),lh=Math.round(sz.f*1.25),S=spacing(z),noMk=l.k==='rr'||l.k==='or';
  var skip=function(v){return !isFinite(v)||noMk||(l.k==='vis'&&v>=7)||((l.k==='rp'||l.k==='ra')&&v<.01)||(l.k==='pp'&&v<10)};
  var circ=function(p,cw){var h=cw/2,q=[p.x-h-1,p.y-h-1,p.x+h+1,p.y+h+1];q.c=1;return q};
  // Returns where the name went (r, l, b, t), '' when the bubble is placed without a name, or null if it doesn't fit.
- var PV=[],place=function(lat,lon,v,name,gap){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),h=cw/2,C=circ(p,cw);if(hit(C,gap))return null;PV.push([p.x,p.y,v]);
+ var PV=[],soon=[],place=function(lat,lon,v,name,gap,must){var p=map.latLngToLayerPoint([lat,lon]),cw=circleW(l,v),h=cw/2,C=circ(p,cw);if(hit(C,gap))return null;PV.push([p.x,p.y,v]);
   if(name){var nw=nameW(name,sz.f)-4,cand={r:[p.x+h,p.y-lh/2,p.x+h+nw,p.y+lh/2],l:[p.x-h-nw,p.y-lh/2,p.x-h,p.y+lh/2],b:[p.x-nw/2,p.y+h,p.x+nw/2,p.y+h+lh],t:[p.x-nw/2,p.y-h-lh,p.x+nw/2,p.y-h]};
-   for(var k in cand)if(!hit(cand[k])){boxes.push(C,cand[k]);return k}}
+   // First choice: a side that also leaves room for the big cities still to come (San Francisco's name used to cover Oakland).
+   // If none does, at least leave room for the metro centers.
+   for(var pass=0;pass<3;pass++)for(var k in cand)if(!hit(cand[k])&&(pass>1||!soon.some(function(q){var a=cand[k];return (!pass||q.big)&&a[0]<q[2]+6&&a[2]>q[0]-6&&a[1]<q[3]+6&&a[3]>q[1]-6&&(q[0]!==C[0]||q[1]!==C[1])}))){boxes.push(C,cand[k]);return k}if(must){PV.pop();return null}}
   boxes.push(C);return ''};
  var named=function(t){return t<=1||(t===2&&z>=8.5)||(t===3&&z>=9.5)||z>=10.5};
- var model=function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(skip(v))return;var t=Math.floor(m.r/100),pos=place(m.lat,m.lon,v,named(t)?m.name:null,6);if(pos===null)return;
+ var model=function(m){if(!b.contains([m.lat,m.lon]))return;var v=mval(m);if(skip(v))return;var t=Math.floor(m.r/100),pos=place(m.lat,m.lon,v,m.town||named(t)?m.name:null,m.town?9:6,m.town);if(pos===null)return;
   bubble(m.lat,m.lon,v,false,m.key,function(){inspectPoint(m.lat,m.lon,m.key)},pos?m.name:null,pos||'r',t).addTo(cityLayer)};
- var set=modelSet(z),i=0,stop=z<10?set.length:set.filter(function(m){return m.r<400}).length;
+ var set=modelSet(z),i=0;soon=set.filter(function(m){return m.r<161&&b.contains([m.lat,m.lon])}).map(function(m){var q=circ(map.latLngToLayerPoint([m.lat,m.lon]),sz.c);q.big=METRO.indexOf(m.name)>=0;return q});
+ var stop=z<10?set.length:set.filter(function(m){return m.r<400}).length;
  for(;i<stop;i++)model(set[i]);
  if(obsLayerOn()&&z>=7.5)obsStations().forEach(function(e){var st=e.s;if(!b.contains([st.lat,st.lon]))return;var v=l.live(e.o);if(!isFinite(v))return;
   var sp=map.latLngToLayerPoint([st.lat,st.lon]),C=circ(sp,circleW(l,v));if(hit(C,4))return;boxes.push(C);PV.push([sp.x,sp.y,v]);stnMarker(e,v).addTo(bubbles)});

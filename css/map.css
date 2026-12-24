@@ -401,3 +401,7 @@ html[data-theme="light"] .mx-tog i { background: rgba(11,23,36,.2); }
 #tm-back { display: none !important; }
 .tm-fs { top: 174px; }
 @media (min-width: 900px) { .mx { top: calc(env(safe-area-inset-top, 0px) + 156px); } }
+
+/* Installed app: iOS can report a page height that is short by the status bar, leaving an empty strip under the map.
+   100vh is the full screen there. */
+@media (display-mode: standalone) { html, body { height: 100vh; } #map { bottom: auto; height: 100vh; } }
