@@ -224,17 +224,19 @@
   }
   var STRONG = 78; // findings at or above this are rewritten at once; others wait QUIET_MIN after the last rewrite
   function signature(a) { return a.findings.slice(0, 4).map(function (f) { return f.key + ':' + f.cls; }).sort().join('|'); }
-  function compose(a, started) {
-    var has = {}, seed = Math.floor(a.now / 1440); a.findings.forEach(function (f) { has[f.key] = f; });
+  // written: when the prose was composed. only: the findings it covers, to refresh its figures without changing the story.
+  function compose(a, started, written, only) {
+    var has = {}, used = [], seed = Math.floor(written / 1440); a.findings.forEach(function (f) { has[f.key] = f; });
     var strong = a.findings.filter(function (f) { return f.priority >= STRONG; }).length, room = strong >= 3 ? 5 : strong ? 4 : 3, text = [];
-    a.findings.forEach(function (f) {
+    var list = only ? only.map(function (k) { return a.findings.filter(function (f) { return f.key + ':' + f.cls === k; })[0]; }) : a.findings; if (only) room = only.length;
+    list.forEach(function (f) {
       if (text.length >= room) return;
       if (f.key === 'moist' && f.cls === 'recovering' && text.length >= 2) return;
-      var began = started[f.key + ':' + f.cls], s = sentence(f, a, seed, has, began && a.now - began >= 90 ? began : null);
-      if (s) text.push(s);
+      var began = started[f.key + ':' + f.cls], s = sentence(f, a, seed, has, began && written - began >= 90 ? began : null);
+      if (s) { text.push(s); used.push(f.key + ':' + f.cls); }
     });
     if (!text.length) text.push('Conditions are steady: no meaningful change in temperature, moisture, pressure or wind over the past three hours.');
-    return text.join(' ');
+    return { text: text.join(' '), used: used };
   }
 
   // previous: the record returned last time (or null). Returns a new record; `rewritten` says whether the prose changed.
@@ -251,14 +253,18 @@
     a.findings.forEach(function (f) { var k = f.key + ':' + f.cls; here[k] = 1; seen[k] = now; started[k] = started[k] || now; });
     var age = live ? now - live.written : Infinity;
     var changed = age >= MAX_AGE_MIN || (fresh && fresh.priority >= STRONG && age >= 10) ||
-      (age >= QUIET_MIN && ((fresh && fresh.priority >= 54) || (live.lead && !here[live.lead]) || phaseAt(live.written) !== a.phase));
+      (age >= QUIET_MIN && ((fresh && fresh.priority >= 54) || (live.lead && !here[live.lead]) || !live.used.every(function (k) { return here[k]; }) || phaseAt(live.written) !== a.phase));
     var NAMES = { rain: 'Rain', pressure: 'Pressure', shift: 'Wind shift', wind: 'Wind', temp: 'Temperature', moist: 'Moisture', sun: 'Sunlight', recent: 'Temperature', yesterday: null };
     var rec = { version: 1, status: 'ok', checked: now, through: a.through, started: started, seen: seen, evidence: a.evidence, phase: a.phase, rewritten: !!changed, external: [] };
     if (changed) {
-      rec.written = now; rec.signature = sig; rec.lead = a.findings[0] ? a.findings[0].key + ':' + a.findings[0].cls : null; rec.text = compose(a, started);
+      rec.written = now; rec.signature = sig; rec.lead = a.findings[0] ? a.findings[0].key + ':' + a.findings[0].cls : null; var c = compose(a, started, now); rec.text = c.text; rec.used = c.used; rec.figures = now;
       rec.change = fresh && live && fresh.priority >= 54 && NAMES[fresh.key] ? NAMES[fresh.key] : null;
       rec.basis = { temp: a.trends.temp[3], dew: a.trends.dew[3], press: a.trends.press[3], through: a.through };
-    } else { rec.written = live.written; rec.signature = live.signature; rec.lead = live.lead; rec.text = live.text; rec.change = live.change; rec.basis = live.basis; }
+    } else {
+      rec.written = live.written; rec.signature = live.signature; rec.lead = live.lead; rec.used = live.used; rec.text = live.text; rec.figures = live.figures;
+      // Same story, newer numbers: the amounts quoted keep pace with the figures shown beside them.
+      if (live.used.length && live.used.every(function (k) { return here[k]; })) { rec.text = compose(a, started, live.written, live.used).text; rec.figures = now; }
+      rec.change = live.change; rec.basis = live.basis; }
     context.forEach(function (c) { try { (c.read(now) || []).forEach(function (x) { rec.external.push({ source: c.label, text: x.text, valid_utc: x.valid_utc }); }); } catch (e) { /* an outside source never blocks the station analysis */ } });
     return rec;
   }

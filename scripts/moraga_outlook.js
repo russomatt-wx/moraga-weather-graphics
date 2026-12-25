@@ -12,7 +12,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'moraga_outlook.json'), TZ = 'America/Los_Angeles';
-const MIN_HOURS = 1.5, MAX_HOURS = 12;
+const MIN_HOURS = 1.5, MAX_HOURS = 12, RULES = 2; // raise RULES when the rule-based wording changes, so the live text is rewritten
 const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch (e) { return null; } };
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const mean = (a) => { const b = a.filter(fin); return b.length ? b.reduce((x, y) => x + y, 0) / b.length : null; };
@@ -66,6 +66,7 @@ const size = (r) => (!(r >= 0.05) ? 0 : r < 0.25 ? 1 : r < 1 ? 2 : 3);
 // Why the discussion needs rewriting, or null. Small run-to-run wobble returns null.
 function reason(d, prev, now) {
   if (!prev?.digest) return 'first discussion';
+  if (prev.writer === 'rules' && prev.rules !== RULES) return 'wording corrected';
   const age = (now - Date.parse(prev.written_utc)) / 36e5, p = prev.digest;
   if (age >= MAX_HOURS) return 'scheduled refresh';
   if (age < MIN_HOURS) return null;
@@ -98,6 +99,7 @@ function problems(e, d) {
   for (const m of all.matchAll(/\b(half|quarter|one|two|three|four|five|six|seven|eight)\b(?:\s+(?:an|a|of an|to \w+))?\s+inch/gi)) if (!near(word[m[1].toLowerCase()])) bad.push(`${m[0]} is not in the guidance`);
   for (const m of all.matchAll(/(\d+)(?:\s*(?:to|–|-)\s*(\d+))?\s*mph/gi)) for (const v of [m[1], m[2]]) if (v && !(d.wind_peak && Math.abs(d.wind_peak.mph - v) <= 5)) bad.push(`${v} mph is not in the guidance`);
   for (const m of all.matchAll(/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g)) if (!d.days.some((x) => x.day === m[0])) bad.push(`${m[0]} is outside the period`);
+  if (/\b(than|about|near|nearly|roughly) 1 inches\b/.test(all)) bad.push('write "an inch", not "1 inches"');
   if (/\b(ECMWF|GFS|HRRR|NAM|EPS|GEFS|ICON|GEM)\b/.test(all)) bad.push('model names belong in the source note');
   if (/historic|catastroph|monster|unprecedented|life-threatening/i.test(all)) bad.push('wording is stronger than the data supports');
   return bad;
@@ -132,6 +134,7 @@ async function claude(d, prev, why, ref) {
         body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-opus-5-6', max_tokens: 4000, system: STYLE, messages: ask }) });
       if (!r.ok) { console.warn('Claude API HTTP', r.status); return null; }
       const reply = (await r.json()).content.filter((c) => c.type === 'text').map((c) => c.text).join(''), e = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)), bad = problems(e, d);
+      for (const m of (e.headline || '').matchAll(/\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g)) if (!(e.text || '').includes(m[0])) bad.push(`the headline says ${m[0]} but the text does not mention it`);
       if (!bad.length) return { headline: e.headline.trim(), text: e.text.trim() };
       console.warn('Draft rejected:', bad.join('; '));
       ask.push({ role: 'assistant', content: reply }, { role: 'user', content: 'Correct these problems and return the JSON again: ' + bad.join('; ') });
@@ -144,7 +147,12 @@ async function claude(d, prev, why, ref) {
 function rules(d) {
   const now = d.now_local, ref = (x) => (x.date === now.slice(0, 10) ? (x.hour >= 17 ? 'tonight' : 'this ' + x.part) : x.part === 'before dawn' ? `early ${x.day}` : x.part === 'night' ? `${x.day} night` : `${x.day} ${x.part}`);
   const inches = (v) => (v < 0.15 ? 'about a tenth of an inch' : v < 0.35 ? 'about a quarter inch' : v < 0.65 ? 'about half an inch' : `about ${(Math.round(v * 4) / 4)} inch${Math.round(v * 4) / 4 > 1 ? 'es' : ''}`);
-  const storms = d.storms.map((s) => ({ ...s, total: s.rain })), on = storms.find((s) => s.start <= now || hoursFrom(now, s.start) <= 3), later = storms.filter((s) => s !== on), next = later[0], S = [];
+  const storms = d.storms.map((s) => ({ ...s, total: s.rain })), on = storms.find((s) => s.start <= now || hoursFrom(now, s.start) <= 3), later = storms.filter((s) => s !== on).reduce((a, s) => { // rounds less than a day apart are one unsettled spell
+    const p = a[a.length - 1];
+    if (p && hoursFrom(p.end, s.start) <= 24) a[a.length - 1] = { ...p, end: s.end, to: s.to, total: p.total + s.total, hours: hoursFrom(p.start, s.end) + 1 }; else a.push(s);
+    return a;
+  }, []), next = later[0], S = [];
+  const more = (v) => { const h = Math.floor(v * 2) / 2; return h <= 1 ? 'an inch' : h === 1.5 ? 'an inch and a half' : `${h} inches`; };
   const dry = d.days.filter((x) => !(x.rain >= 0.05)), hi = d.days.filter((x) => fin(x.high));
   let head;
   if (!storms.length) {
@@ -161,9 +169,9 @@ function rules(d) {
       if (far) S.push(far.hours >= 48 ? `A longer unsettled period follows from ${ref(far.from)}, with rain at times into ${far.to.day} and ${inches(far.total)} in total.` : `Another round is likely ${ref(far.from)}.`);
     }
     const wide = d.days.slice(1, 7).filter((x) => x.model_high - x.model_low >= 1.5).sort((a, b) => b.model_high - b.model_low - a.model_high + a.model_low)[0];
-    if (wide) S.push(`${wide.day} carries the widest range of outcomes, from ${wide.model_low < 0.3 ? 'little rain' : inches(wide.model_low)} to more than ${Math.floor(wide.model_high)} inches, depending on where the heaviest band sets up.`);
+    if (wide) S.push(`${wide.day} carries the widest range of outcomes, from ${wide.model_low < 0.3 ? 'little rain' : inches(wide.model_low)} to more than ${more(wide.model_high)}, depending on where the heaviest band sets up.`);
     if (d.wind_peak && d.wind_peak.mph >= 20) S.push(`Winds are strongest ${ref(d.wind_peak)}, near ${d.wind_peak.mph} mph sustained in open areas.`);
-    const big = later.find((s) => s.total >= 2), end = later[later.length - 1];
+    const big = later.slice(0, 2).find((s) => s.total >= 2 && s.hours >= 48), end = later[later.length - 1];
     head = big ? `An extended wet pattern develops ${big.from.day}` : on && next ? `A brief break precedes ${next.from.day}’s Pacific system` : next ? `Next Pacific system reaches the East Bay ${next.from.day}` : on && dry.length >= 3 ? `Showers give way to drier weather by ${dry.find((x) => x.date > on.end.slice(0, 10))?.day || 'the weekend'}` : `Unsettled weather continues into ${(end || on).to.day}`;
     if (S.length < 2) S.push('Drier weather follows, with no other organized system in the guidance through ' + d.days[d.days.length - 1].day + '.');
   }
@@ -184,7 +192,7 @@ async function main(argv) {
   if (bad.length) { if (manual) throw Error(bad.join('; ')); console.log('::warning::Outlook failed its checks, keeping the last one: ' + bad.join('; ')); return; }
   if (writer === 'rules' && prev?.text === e.text) { console.log('Outlook unchanged: same wording'); return; }
   const history = [...(prev?.written_utc ? [{ written_utc: prev.written_utc, headline: prev.headline, reason: prev.reason }] : []), ...(prev?.history || [])].slice(0, 8);
-  fs.writeFileSync(OUT, JSON.stringify({ schema_version: 1, location: 'Moraga', written_utc: now.toISOString(), headline: e.headline, text: e.text, writer, reason: why, nws_discussion_utc: ref.issued, nws_alerts: ref.alerts, history, digest: d }, null, 1) + '\n');
+  fs.writeFileSync(OUT, JSON.stringify({ schema_version: 1, location: 'Moraga', written_utc: now.toISOString(), headline: e.headline, text: e.text, writer, ...(writer === 'rules' ? { rules: RULES } : {}), reason: why, nws_discussion_utc: ref.issued, nws_alerts: ref.alerts, history, digest: d }, null, 1) + '\n');
   console.log('Outlook written by', writer + ':', e.headline, '(' + why + ')');
 }
 if (require.main === module) main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });

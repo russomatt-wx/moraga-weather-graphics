@@ -97,7 +97,9 @@
     var ext = function (k, f, extra) { var a = rows.map(function (r) { return r[k]; }).concat(extra || []).filter(ok); return a.length ? f.apply(null, a) : null; };
     var fromL = L && L.daily_date === today, t = { d: today, partial: true, hi: fromL && ok(L.daily_high_f) ? L.daily_high_f : ext('temp', Math.max, [base && base.hi]), lo: fromL && ok(L.daily_low_f) ? L.daily_low_f : ext('temp', Math.min, [base && base.lo]) };
     var tot = S.day && S.day.latest ? clean('total', S.day.latest.total) : null; t.rain = ok(tot) ? tot : L && L.daily_precipitation_date === today && ok(L.daily_precipitation_in) ? L.daily_precipitation_in : L && L.daily_precipitation_date === undefined && ok(L.daily_precipitation_in) ? L.daily_precipitation_in : base ? base.rain : null;
-    t.gust = ext('gust', Math.max, [base && base.gust]); t.solar = S.day ? ext('solar', Math.max) : null; t.uv = S.day ? ext('uv', Math.max) : null; t.full = !!S.day;
+    // The newest reading can be ahead of the five-minute history, so it counts toward today's peaks too.
+    var now = function (k) { return [S.day && S.day.latest, L && { observed_utc: L.observed_utc, gust: L.wind_gust_mph, solar: L.solar_radiation_wm2 }].map(function (x) { var at = x && Math.floor(Date.parse(x.observed_utc) / 6e4); return x && at <= nowMin() + 5 && dayKey(at) === today ? clean(k, x[k]) : null; }); };
+    t.gust = ext('gust', Math.max, [base && base.gust].concat(now('gust'))); t.solar = S.day ? ext('solar', Math.max, now('solar')) : null; t.uv = S.day ? ext('uv', Math.max, now('uv')) : null; t.full = !!S.day;
     t.src = (fromL && ok(L.daily_high_f)) || S.day ? 'live' : 'archive'; S._days = list.concat([t]); S._daysFor = S.rows; return S._days;
   }
   function span(from, to) { return days().filter(function (d) { return d.d >= from && d.d <= to; }); }
@@ -133,7 +135,7 @@
     var upto = ago(b.through || b.checked), wind = b.evidence.filter(function (e) { return !/, 3 h$/.test(e.label); }), three = b.evidence.filter(function (e) { return /, 3 h$/.test(e.label); });
     var line = function (e) { return '<div><dt>' + e.label.replace(/, 3 h$/, '').replace('Temp', 'Temperature') + '</dt><dd>' + e.value + '</dd></div>'; };
     return '<article class="card brief"><div class="hd">' + icon(IC.pulse) + '<h2>Atmospheric Intelligence</h2></div><p class="sub">Moraga | Current Conditions' + (b.change ? '<span class="chg">' + b.change + ' change</span>' : '') + '</p><div class="cols"><div><p class="prose">' + esc(b.text) + '</p>' +
-      '<p class="cap foot">' + (b.written ? 'Written ' + ago(b.written) + ' from station observations.' : 'From station observations.') + (S.analysisLate ? ' Newer history has not arrived yet.' : '') + '</p></div>' +
+      '<p class="cap foot">' + (b.written ? 'Written ' + ago(b.written) + (b.figures - b.written >= 10 ? ', figures updated ' + ago(b.figures) + ',' : '') + ' from station observations.' : 'From station observations.') + (S.analysisLate ? ' Newer history has not arrived yet.' : '') + '</p></div>' +
       (b.evidence.length ? '<section class="ev"><h3>Change over three hours, to ' + upto + '</h3><dl>' + three.concat(wind).map(line).join('') + '</dl></section>' : '') + '</div>' +
       (log.length ? '<details class="more"><summary>Earlier discussions<span>' + log.length + '</span></summary><ol class="log">' + log.map(function (x) { return '<li><time>' + (dayKey(x.written) === dayKey(nowMin()) ? '' : C.fmt(x.written, { weekday: 'long' }) + ', ') + C.time(x.written) + '</time>' + esc(x.text) + '</li>'; }).join('') + '</ol></details>' : '') + '</article>';
   }
