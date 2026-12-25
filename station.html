@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Station | Diablo Weather Lab</title>
+<meta name="description" content="Live and historical observations from KCAMORAG71, the Diablo Weather Lab station in Moraga, California.">
+<meta name="theme-color" content="#0a1422"><link rel="manifest" href="./app.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=24"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=24">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&display=swap">
+<link rel="stylesheet" href="css/station.css?v=1"></head>
+<body>
+<div class="wrap">
+<header class="top">
+ <a class="brand" href="#overview" aria-label="Diablo Weather Lab, station overview"><span id="mark"></span><span><b>Diablo Weather Lab</b><span>MORAGA WX</span></span></a>
+ <nav class="primary" id="primary" aria-label="Main sections"></nav>
+ <button class="ib" id="refresh" aria-label="Refresh observations"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4l1.7-2M20 20v-5h-5"/></svg></button>
+ <button class="ib" id="settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</header>
+<div class="meta"><span><b>My Station</b> KCAMORAG71</span><span>Moraga, California</span><span>650 ft</span><span class="upd" id="updated" aria-live="polite"><i class="dot"></i>Loading</span></div>
+</div>
+<nav class="tabs" aria-label="Station sections"><div class="wrap" id="tabs"></div></nav>
+<main class="wrap"><p class="preview" id="preview" hidden></p>
+<section class="view" id="v-overview" aria-label="Overview"></section><section class="view" id="v-graphs" aria-label="Graphs" hidden></section>
+<section class="view" id="v-records" aria-label="Records" hidden></section><section class="view" id="v-climate" aria-label="Climate" hidden></section><section class="view" id="v-about" aria-label="About" hidden></section>
+<noscript>This page needs JavaScript to show the station’s readings.</noscript></main>
+<dialog id="dlg-more" aria-label="More"></dialog><dialog id="dlg-set" aria-label="Settings"></dialog>
+<script src="js/station-intel.js?v=1"></script><script src="js/station-charts.js?v=1"></script><script src="js/station.js?v=1"></script>
+</body></html>

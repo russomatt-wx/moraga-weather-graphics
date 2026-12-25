@@ -1,0 +1,272 @@
+/* Diablo Weather Lab: Atmospheric Intelligence.
+ *
+ * Turns the station's own observations into a short discussion. Rules only: no AI service, no API calls, no cost,
+ * and the same observations always give the same words. Runs in the browser and in Node (tests).
+ *
+ *   StationIntel.analyze(rows, now)              what the instruments show: trends and findings
+ *   StationIntel.step(rows, now, previous)       the discussion, rewritten only when something meaningful changed
+ *   StationIntel.replay(rows, from, to, every)   the day's discussions, rebuilt from the archive
+ *
+ * rows: [{t (epoch minutes), temp, dew, rh, wind, gust, dir, press, rate, rain, solar}], oldest first; null = missing.
+ * A trend is reported only when its window is at least 70% covered. A finding that lacks data is left out.
+ *
+ * External sources (METARs, NWS discussions, marine layer, models) go through StationIntel.context: register
+ * {id, label, read(now) -> [{text, valid_utc}]}. Their text is returned in `external`, never mixed into the station prose.
+ */
+(function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.StationIntel = make(); })(this, function () {
+  'use strict';
+  var LAT = 37.82, LON = -122.12, TZ = 'America/Los_Angeles';
+  var STALE_MIN = 45, MAX_AGE_MIN = 180, QUIET_MIN = 60, LINGER_MIN = 120;
+  var LIMITS = { temp: [-30, 130], dew: [-60, 100], rh: [0, 100], wind: [0, 150], gust: [0, 200], dir: [0, 360], press: [27, 32], rate: [0, 20], solar: [0, 1600], uv: [0, 16] };
+  var ok = function (v) { return typeof v === 'number' && isFinite(v); };
+  var good = function (k, v) { return ok(v) && (!LIMITS[k] || (v >= LIMITS[k][0] && v <= LIMITS[k][1])); };
+  var avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; };
+  var fmtParts = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
+  function hour(t) { var p = fmtParts.format(new Date(t * 60000)).split(':'); return +p[0] + p[1] / 60; }
+  function clock(t) { return new Date(t * 60000).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }); }
+  function about(t) { var h = Math.round(hour(t)) % 24; return h === 0 ? 'midnight' : h === 12 ? 'noon' : (h % 12) + (h < 12 ? ' AM' : ' PM'); }
+  var dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+  function dayKey(t) { return dayFmt.format(new Date(t * 60000)); }
+  function sunElevation(t) {
+    var d = new Date(t * 60000), day = (d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5, g = 2 * Math.PI / 365 * (day - 1 + (d.getUTCHours() - 12) / 24);
+    var dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    var ha = ((d.getUTCHours() * 60 + d.getUTCMinutes() + eq + 4 * LON) / 4 - 180) * Math.PI / 180, la = LAT * Math.PI / 180;
+    return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) * 180 / Math.PI;
+  }
+  function clearSky(t) { var c = Math.sin(sunElevation(t) * Math.PI / 180); return c > 0 ? 1098 * c * Math.exp(-0.059 / c) : 0; }
+  function phaseAt(t) {
+    var e = sunElevation(t), rising = sunElevation(t + 10) > e, h = hour(t);
+    if (e > 0) return rising || h < 12 ? 'morning' : e < 5 ? 'evening' : 'afternoon';
+    return h >= 15 && h < 22 ? 'evening' : h >= 4 && h < 12 && e > -8 ? 'morning' : 'overnight';
+  }
+  var SECTORS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+  var sector = function (deg) { return SECTORS[Math.round(deg / 45) % 8]; };
+
+  /* ---- windows ---- */
+  function slice(rows, a, b) { return rows.filter(function (r) { return r.t > a && r.t <= b; }); }
+  function vals(rows, k) { return rows.map(function (r) { return r[k]; }).filter(function (v) { return good(k, v); }); }
+  function endpoint(rows, t, k) { var v = vals(slice(rows, t - 25, t + (15)), k); return v.length >= 2 ? avg(v) : null; }
+  // Change over the last `hours`, or null when the window is not covered well enough to call it a trend.
+  function change(rows, now, k, hours) {
+    var from = now - hours * 60, seen = {}, need = Math.max(3, Math.floor(hours * 2 * 0.7));
+    slice(rows, from, now).forEach(function (r) { if (good(k, r[k])) seen[Math.floor((r.t - from) / 30)] = 1; });
+    if (Object.keys(seen).length < Math.min(need, hours * 2)) return null;
+    var a = endpoint(rows, from, k), b = endpoint(rows, now, k);
+    return a === null || b === null ? null : b - a;
+  }
+  function windVector(rows) {
+    var x = 0, y = 0, s = 0, n = 0;
+    rows.forEach(function (r) { if (good('wind', r.wind)) { n++; if (good('dir', r.dir) && r.wind > 0) { x += r.wind * Math.sin(r.dir * Math.PI / 180); y += r.wind * Math.cos(r.dir * Math.PI / 180); s += r.wind; } } });
+    if (n < 3 || s === 0) return null;
+    return { dir: (Math.atan2(x, y) * 180 / Math.PI + 360) % 360, steady: Math.hypot(x, y) / s, speed: s / n };
+  }
+
+  function analyze(all, now, daily) {
+    var rows = slice(all, now - 26 * 60, now), last = null;
+    for (var i = rows.length - 1; i >= 0 && !last; i--) if (good('temp', rows[i].temp)) last = rows[i];
+    var out = { now: now, through: last ? last.t : null, phase: phaseAt(now), findings: [], evidence: [], trends: {} };
+    if (!last || now - last.t > STALE_MIN) { out.status = 'stale'; return out; }
+    out.status = 'ok';
+    var D = {}; ['temp', 'dew', 'rh', 'press', 'wind'].forEach(function (k) { D[k] = {}; [1, 3, 6, 24].forEach(function (h) { D[k][h] = change(rows, now, k, h); }); });
+    out.trends = D;
+    var cur = {}; ['temp', 'dew', 'rh', 'press', 'solar'].forEach(function (k) { cur[k] = endpoint(rows, now, k); });
+    var hour1 = slice(rows, now - 60, now), w1 = vals(hour1, 'wind'), g1 = vals(hour1, 'gust'), wind1 = w1.length >= 3 ? avg(w1) : null, gust1 = g1.length >= 3 ? Math.max.apply(null, g1) : null;
+    var ph = out.phase, night = ph === 'overnight' || ph === 'evening', calm = wind1 !== null && wind1 < 2, dark = sunElevation(now - 90) < 0;
+    var add = function (key, cls, priority, inferred, data) { out.findings.push({ key: key, cls: cls, priority: priority, inferred: !!inferred, data: data || {} }); };
+
+    /* Rain. One bucket tip can be dew or drizzle drip, so rain needs 0.02 in within three hours. */
+    var rainWin = function (a, b) { return slice(rows, now - a, now - b).filter(function (r) { return good('rate', r.rate); }); };
+    var amount = function (rs) { return rs.reduce(function (s, r) { return s + (ok(r.rain) ? r.rain : r.rate / 6); }, 0); };
+    var r1 = rainWin(60, 0), r3 = rainWin(180, 0), r6 = rainWin(360, 0), wetNow = r1.length >= 3 && r1.some(function (r) { return r.rate > 0; });
+    if (r3.length >= 9 && amount(r3) >= 0.02) {
+      if (wetNow) {
+        var before = rainWin(360, 90), peak = Math.max.apply(null, r1.map(function (r) { return r.rate; }));
+        var older = slice(r3, now - 180, now - 60), op = older.length ? Math.max.apply(null, older.map(function (r) { return r.rate; })) : 0;
+        var first = r6.filter(function (r) { return r.rate > 0; })[0];
+        if (before.length >= 6 && amount(before) < 0.01) add('rain', 'onset', 100, 0, { since: first.t, total: amount(r3) });
+        else add('rain', peak > op * 1.5 && peak >= 0.1 ? 'heavier' : peak < op * 0.5 ? 'easing' : 'steady', 92, 0, { total: amount(rainWin(1440, 0)), peak: peak });
+      } else {
+        var wet = r3.filter(function (r) { return r.rate > 0; });
+        add('rain', 'ended', 88, 0, { at: wet[wet.length - 1].t, total: amount(rainWin(1440, 0)) });
+      }
+    }
+    /* Pressure. The atmosphere's daily tide moves pressure about 0.03 in from late morning to late afternoon. */
+    var p3 = D.press[3], p24 = D.press[24], h = hour(now);
+    if (p3 !== null) {
+      var tidal = p3 < 0 ? h >= 11 && h <= 17 : h >= 6 && h <= 11, fast = Math.abs(p3) >= (tidal ? 0.085 : 0.06), move = Math.abs(p3) >= 0.025, tide = tidal && p3 < 0 && p3 > -0.05;
+      if (move) add('pressure', (p3 < 0 ? 'fall' : 'rise') + (fast ? '-fast' : ''), fast ? 80 : tide ? 30 : 56, 0, { d: p3, d24: p24, tide: tide });
+      else if (p24 !== null && Math.abs(p24) >= 0.15) add('pressure', p24 < 0 ? 'lower' : 'higher', 50, 0, { d: p3, d24: p24 });
+    }
+    /* Wind. A shift counts only when both periods had a real, steady wind. */
+    var v1 = windVector(slice(rows, now - 90, now)), v0 = windVector(slice(rows, now - 360, now - 150)), shifted = false;
+    if (v1 && v0 && v1.speed >= 2.5 && v0.speed >= 2.5 && v1.steady >= 0.6 && v0.steady >= 0.6) {
+      var turn = ((v1.dir - v0.dir + 540) % 360) - 180;
+      if (Math.abs(turn) >= 60) { shifted = true; add('shift', sector(v1.dir), 78, 0, { from: sector(v0.dir), to: sector(v1.dir), veer: turn > 0 }); }
+    }
+    var earlier = vals(slice(rows, now - 240, now - 60), 'wind'), w0 = earlier.length >= 9 ? avg(earlier) : null;
+    if (wind1 !== null && w0 !== null) {
+      if (wind1 - w0 >= 3 && wind1 >= 5) add('wind', 'rising', 66, 0, { gust: gust1, from: v1 && v1.steady > 0.5 ? sector(v1.dir) : null });
+      else if (gust1 >= 20) add('wind', 'gusty', 70, 0, { gust: gust1 });
+      else if (w0 - wind1 >= 2 && w0 >= 3.5) add('wind', calm ? 'calmed' : 'easing', 44, 0, {});
+    }
+    /* Temperature, moisture and what they say together. */
+    var t1 = D.temp[1], t3 = D.temp[3], d3 = D.dew[3], h3 = D.rh[3], spread = cur.temp !== null && cur.dew !== null ? cur.temp - cur.dew : null;
+    var raining = out.findings.some(function (f) { return f.key === 'rain' && f.cls !== 'ended'; });
+    if (t3 !== null) {
+      if (t1 !== null && t1 <= -5 && !(ph === 'evening')) add('temp', 'drop', 84, 0, { d: t1 });
+      else if (raining) { /* rain sentence covers it */ }
+      else if (!night && t3 >= 4) {
+        if (d3 !== null && h3 !== null && Math.abs(d3) <= 2.5 && h3 <= -8) add('temp', 'mixing', 60, 1, { d: t3 });
+        else if (d3 !== null && d3 <= -3) add('temp', 'mixing-dry', 64, 1, { d: t3, dew: d3 });
+        else if (d3 !== null && d3 >= 3) add('temp', 'warm-moist', 60, 1, { d: t3, dew: d3 });
+        else add('temp', 'warming', 52, 0, { d: t3 });
+      }
+      else if (ph === 'morning' && t3 < 4 && sunElevation(now) > 8) add('temp', 'slow-warm', 50, 0, { d: t3, humid: cur.rh !== null && cur.rh >= 90 });
+      else if (ph === 'morning') add('temp', t3 <= -1.5 ? 'dawn-cool' : 'dawn-level', 46, 0, { d: t3 });
+      else if (ph === 'afternoon' || !dark) add('temp', t3 >= 1.5 ? 'warming' : t3 <= -2 ? 'past-peak' : 'plateau', 46, 0, { d: t3 });
+      else if (night) {
+        var rateH = t3 / 3;
+        if (t3 >= 2) add('temp', 'night-warm', 74, 1, { d: t3, calm: calm });
+        else if (rateH <= -2.2) add('temp', calm ? 'radiating' : 'cooling', 58, calm, { d: t3 });
+        else if (rateH <= -0.7) add('temp', 'slow-cool', 48, 0, { d: t3, windy: wind1 !== null && wind1 >= 4 });
+        else add('temp', 'holding', 54, 1, { d: t3, calm: calm, damp: spread !== null && spread <= 3 });
+      }
+    }
+    if (spread !== null && cur.rh !== null && !raining) {
+      if (spread <= 2.5 && cur.rh >= 95) add('moist', 'saturated', 52, 1, { calm: calm });
+      else if (d3 !== null && d3 >= 4 && !(t3 !== null && t3 >= 3 && !night)) add('moist', 'moistening', 62, 0, { d: d3 });
+      else if (d3 !== null && d3 <= -4 && !out.findings.some(function (f) { return f.cls === 'mixing-dry'; })) add('moist', 'drying', 64, 0, { d: d3 });
+      else if (night && spread <= 6 && h3 !== null && h3 >= 4) add('moist', 'recovering', 40, 0, { spread: spread });
+    }
+    /* Sunlight against a clear sky. */
+    var sol = vals(hour1, 'solar'), el = sunElevation(now - 30);
+    if (sol.length >= 3 && el >= 18) {
+      var ratio = avg(hour1.filter(function (r) { return good('solar', r.solar); }).map(function (r) { return r.solar / clearSky(r.t); }));
+      add('sun', ratio >= 0.8 ? 'clear' : ratio >= 0.45 ? 'filtered' : 'dim', 42, 1, { ratio: ratio });
+    }
+    /* Against this time yesterday. */
+    var y = D.temp[24], yd = D.dew[24];
+    if (y !== null && Math.abs(y) >= 5) add('yesterday', y > 0 ? 'warmer' : 'cooler', Math.abs(y) >= 10 ? 57 : 45, 0, { d: y, dew: yd });
+    /* Against the station's recent days. Counts back over complete, consecutive days only. */
+    var today = dayKey(now), past = (daily || []).filter(function (d) { return d.d < today; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    if (ph === 'morning' && sunElevation(now) > 3 || ph === 'evening') {
+      var side = ph === 'morning' ? 'low' : 'high', mine = vals(rows.filter(function (r) { return dayKey(r.t) === today; }), 'temp');
+      var mark = mine.length >= 24 ? Math[side === 'low' ? 'min' : 'max'].apply(null, mine) : null, days = 0;
+      while (mark !== null && days < past.length && ok(past[days][side === 'low' ? 'lo' : 'hi']) && (side === 'low' ? past[days].lo > mark + 0.6 : past[days].hi < mark - 0.6)) days++;
+      if (days >= 7) add('recent', side, 55, 0, { v: mark, days: days });
+    }
+    out.findings.sort(function (a, b) { return b.priority - a.priority; });
+
+    var ev = function (label, v, unit, digits) { if (v !== null) out.evidence.push({ label: label, value: (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(digits) + unit }); };
+    ev('Temp, 3 h', t3, '°F', 1); ev('Dew point, 3 h', d3, '°F', 1); ev('Pressure, 3 h', p3 === null ? null : Math.round(p3 * 100) / 100, ' inHg', 2);
+    if (wind1 !== null) out.evidence.push({ label: 'Mean wind, 1 h', value: wind1.toFixed(1) + ' mph' });
+    return out;
+  }
+
+  /* ---- prose ---- */
+  function deg(v) { var n = Math.round(Math.abs(v)); return n + (n === 1 ? ' degree' : ' degrees'); }
+  function inch(v) { return v.toFixed(2) + (v > 1 ? ' inches' : ' inch'); }
+  function pick(list, seed) { return list[seed % list.length]; }
+  function sentence(f, a, seed, has, going) {
+    var d = f.data, k = f.key + ':' + f.cls, since = going ? ' since about ' + about(going) : '';
+    var dayword = { morning: 'this morning', afternoon: 'this afternoon', evening: 'this evening', overnight: 'overnight' }[a.phase];
+    switch (k) {
+      case 'rain:onset': return 'Rain reached the station around ' + clock(d.since) + ' after a dry stretch, with ' + inch(d.total) + ' in the gauge so far.';
+      case 'rain:heavier': return 'Rain is intensifying, with rates in the past hour peaking near ' + d.peak.toFixed(2) + ' inches per hour and ' + inch(d.total) + ' over the past day.';
+      case 'rain:easing': return 'Rain is easing from its earlier rates; the past day’s total stands at ' + inch(d.total) + '.';
+      case 'rain:steady': return 'Rain continues at a fairly even rate, bringing the past day’s total to ' + inch(d.total) + '.';
+      case 'rain:ended': return 'The last measurable rain fell around ' + clock(d.at) + ', leaving ' + inch(d.total) + ' over the past day.';
+      case 'pressure:fall-fast': return 'Pressure is falling quickly, down ' + Math.abs(d.d).toFixed(2) + ' inHg in three hours, more than the normal daily cycle accounts for' + (has.shift ? '; with the wind shift, that points to a changing pattern worth monitoring.' : '. The next few hours of wind and dew point will show whether a broader change is under way.');
+      case 'pressure:rise-fast': return 'Pressure is climbing quickly, up ' + d.d.toFixed(2) + ' inHg in three hours' + (has.shift ? ', and together with the wind shift that suggests a change of air mass.' : ', a stronger rise than the daily cycle explains.');
+      case 'pressure:fall': return d.tide ? 'The barometer is easing, though a dip of this size is mostly the usual afternoon pressure tide.'
+        : 'Pressure ' + (going ? 'has kept slipping' + since : 'is slipping') + (d.d24 !== null && d.d24 <= -0.15 ? ' and now sits ' + Math.abs(d.d24).toFixed(2) + ' inHg below this time yesterday.' : ', a modest fall that is worth watching if the wind begins to respond.');
+      case 'pressure:rise': return 'Pressure ' + (going ? 'has been building gradually' + since : 'is building gradually') + (d.d24 !== null && d.d24 <= -0.15 ? ', recovering part of the past day’s fall.' : d.d24 !== null && d.d24 >= 0.15 ? ' and stands ' + d.d24.toFixed(2) + ' inHg above this time yesterday.' : '.');
+      case 'pressure:lower': return pick(['The barometer has levelled off for now, but it remains ' + Math.abs(d.d24).toFixed(2) + ' inHg below this time yesterday; a renewed fall would be the thing to watch.',
+        'Pressure is ' + Math.abs(d.d24).toFixed(2) + ' inHg lower than a day ago, although the fall has paused over the past three hours.'], seed);
+      case 'pressure:higher': return 'Pressure has settled ' + d.d24.toFixed(2) + ' inHg higher than a day ago.';
+      case 'shift:' + f.cls: return 'The wind has ' + (d.veer ? 'veered' : 'backed') + ' from the ' + d.from + ' into the ' + d.to + (has.pressure ? '.' : ', with no matching pressure signal so far, so a local terrain or marine-air effect is as likely as a larger change.');
+      case 'wind:rising': return 'Winds are picking up' + (d.from ? ' from the ' + d.from : '') + (d.gust ? ', with gusts to ' + Math.round(d.gust) + ' mph in the past hour.' : '.');
+      case 'wind:gusty': return 'Gusts have reached ' + Math.round(d.gust) + ' mph within the past hour, strong for this sheltered site.';
+      case 'wind:calmed': return a.phase === 'evening' || a.phase === 'overnight' ? 'The breeze has died away, which is typical as the surface layer cools and decouples from the flow above.' : 'The breeze has died away to near calm.';
+      case 'wind:easing': return 'Winds are easing back from their earlier pace.';
+      case 'temp:drop': return 'Temperature has dropped ' + deg(d.d) + ' within the hour, an abrupt change for this part of the day.';
+      case 'temp:mixing': return pick(['Temperatures have climbed ' + deg(d.d) + ' in three hours while the dew point has barely moved, so the falling humidity reflects daytime mixing rather than drier air arriving.',
+        'Daytime heating is well under way: the air has warmed ' + deg(d.d) + ' in three hours against a steady dew point, the signature of a growing mixed layer over the valley.'], seed);
+      case 'temp:mixing-dry': return 'The air has warmed ' + deg(d.d) + ' in three hours as the dew point has fallen ' + deg(d.dew) + ', which suggests deeper mixing is drawing drier air down to the surface.';
+      case 'temp:warm-moist': return 'Temperature and dew point are rising together, up ' + deg(d.d) + ' and ' + deg(d.dew) + ' in three hours; surface moisture is evaporating or moister air is moving in.';
+      case 'temp:warming': return 'Temperatures have gained ' + deg(d.d) + ' over the past three hours' + (a.phase === 'morning' ? ' as the morning recovery takes hold.' : ' and are still edging upward.');
+      case 'temp:slow-warm': return (d.d < 1.5 ? 'The morning recovery has barely begun' : 'The morning recovery is slow, with only ' + deg(d.d) + ' of warming in three hours') + (d.humid ? '; humid air near the ground is consistent with a shallow inversion that has yet to mix out.' : '.');
+      case 'temp:dawn-cool': return 'Cooling has carried through to daybreak, with another ' + deg(d.d) + ' lost in the past three hours.';
+      case 'temp:dawn-level': return 'Temperatures have levelled off near daybreak, with the overnight cooling largely spent.';
+      case 'temp:past-peak': return 'The day’s heating has peaked, and temperatures have slipped back ' + deg(d.d) + ' over three hours.';
+      case 'temp:plateau': return 'Temperatures have flattened out ' + dayword + ', with heating and mixing close to balance.';
+      case 'temp:night-warm': return 'Temperatures have risen ' + deg(d.d) + ' in three hours after dark, which radiational cooling cannot explain; cloud cover, mixing from aloft or milder air moving in would each fit.';
+      case 'temp:radiating': return 'Temperatures are falling quickly under a nearly calm wind, down ' + deg(d.d) + ' in three hours, a pattern consistent with radiational cooling and a strengthening surface inversion.';
+      case 'temp:cooling': return 'Evening cooling is brisk at ' + deg(d.d) + ' in three hours, with enough breeze to keep the lowest layer stirred.';
+      case 'temp:slow-cool': return 'Cooling is gradual, about ' + deg(d.d) + ' in three hours' + (d.windy ? ', with the breeze limiting how much colder air can pool at the surface.' : '.');
+      case 'temp:holding': if (d.damp) return 'Cooling has nearly stopped with the air close to its dew point, where condensation releases heat and slows any further fall.'; return pick(['Temperatures have barely moved in three hours' + (d.calm ? ' despite a nearly calm wind' : '') + ', which suggests cloud or a moist layer overhead is limiting radiational cooling.',
+        'The usual ' + (a.phase === 'evening' ? 'evening' : 'overnight') + ' cooling has stalled' + (d.calm ? ' even with near-calm air' : '') + ', consistent with cloud cover holding heat near the surface.'], seed);
+      case 'moist:saturated': return 'The air at the station is close to saturation' + (d.calm ? ', and with little wind, dew or patchy valley fog is possible.' : '.');
+      case 'moist:moistening': return 'Dew point is up ' + deg(d.d) + ' in three hours, so the rise in humidity reflects added moisture, not just a change in temperature.';
+      case 'moist:drying': return 'Dew point is down ' + deg(d.d) + ' in three hours, an actual drying of the air rather than an effect of temperature.';
+      case 'moist:recovering': return 'Humidity is recovering, with temperature and dew point now within ' + deg(d.spread) + ' of each other.';
+      case 'sun:clear': return 'Measured sunlight is close to its clear-sky potential.';
+      case 'sun:filtered': return 'Sunlight is running at about ' + Math.round(d.ratio * 10) * 10 + '% of its clear-sky potential, consistent with broken or thin cloud.';
+      case 'sun:dim': return 'Sunlight is only about ' + Math.max(10, Math.round(d.ratio * 10) * 10) + '% of its clear-sky potential, which is holding back heating.';
+      case 'recent:low': return 'This morning’s low of ' + Math.round(d.v) + ' was the coldest at the station in more than ' + (d.days >= 21 ? Math.floor(d.days / 7) + ' weeks.' : d.days + ' days.');
+      case 'recent:high': return 'Today’s high of ' + Math.round(d.v) + ' was the warmest at the station in more than ' + (d.days >= 21 ? Math.floor(d.days / 7) + ' weeks.' : d.days + ' days.');
+      case 'yesterday:warmer': case 'yesterday:cooler':
+        var same = ok(d.dew) && Math.abs(d.dew) >= 5 && (d.dew > 0) === (d.d > 0);
+        return 'It is ' + deg(d.d) + ' ' + f.cls + ' than this time yesterday' + (same ? ', and the dew point is ' + (d.dew > 0 ? 'higher' : 'lower') + ' by ' + deg(d.dew) + ', consistent with a different air mass.' : '.');
+    }
+    return null;
+  }
+  var STRONG = 78; // findings at or above this are rewritten at once; others wait QUIET_MIN after the last rewrite
+  function signature(a) { return a.findings.slice(0, 4).map(function (f) { return f.key + ':' + f.cls; }).sort().join('|'); }
+  function compose(a, started) {
+    var has = {}, seed = Math.floor(a.now / 1440); a.findings.forEach(function (f) { has[f.key] = f; });
+    var strong = a.findings.filter(function (f) { return f.priority >= STRONG; }).length, room = strong >= 3 ? 5 : strong ? 4 : 3, text = [];
+    a.findings.forEach(function (f) {
+      if (text.length >= room) return;
+      if (f.key === 'moist' && f.cls === 'recovering' && text.length >= 2) return;
+      var began = started[f.key + ':' + f.cls], s = sentence(f, a, seed, has, began && a.now - began >= 90 ? began : null);
+      if (s) text.push(s);
+    });
+    if (!text.length) text.push('Conditions are steady: no meaningful change in temperature, moisture, pressure or wind over the past three hours.');
+    return text.join(' ');
+  }
+
+  // previous: the record returned last time (or null). Returns a new record; `rewritten` says whether the prose changed.
+  function step(rows, now, previous, daily) {
+    var a = analyze(rows, now, daily), prev = previous && previous.version === 1 ? previous : null;
+    if (a.status !== 'ok') {
+      return { version: 1, status: 'stale', checked: now, through: a.through, written: prev ? prev.written : null, signature: null, started: {}, seen: {}, rewritten: false, evidence: [],
+        text: a.through ? 'The last usable observation is from ' + clock(a.through) + '. Analysis resumes when the station reports again.' : 'No recent station observations are available to analyze.', change: null, external: [] };
+    }
+    // A finding that flickers around its threshold is the same development: it stays known for two hours.
+    var sig = signature(a), started = {}, seen = {}, live = prev && prev.status === 'ok' && now - prev.checked < 120 ? prev : null, here = {};
+    if (live) Object.keys(live.seen).forEach(function (k) { if (now - live.seen[k] <= LINGER_MIN) { seen[k] = live.seen[k]; started[k] = live.started[k]; } });
+    var fresh = a.findings.filter(function (f) { return !seen[f.key + ':' + f.cls]; })[0] || null;
+    a.findings.forEach(function (f) { var k = f.key + ':' + f.cls; here[k] = 1; seen[k] = now; started[k] = started[k] || now; });
+    var age = live ? now - live.written : Infinity;
+    var changed = age >= MAX_AGE_MIN || (fresh && fresh.priority >= STRONG && age >= 10) ||
+      (age >= QUIET_MIN && ((fresh && fresh.priority >= 54) || (live.lead && !here[live.lead]) || phaseAt(live.written) !== a.phase));
+    var NAMES = { rain: 'Rain', pressure: 'Pressure', shift: 'Wind shift', wind: 'Wind', temp: 'Temperature', moist: 'Moisture', sun: 'Sunlight', recent: 'Temperature', yesterday: null };
+    var rec = { version: 1, status: 'ok', checked: now, through: a.through, started: started, seen: seen, evidence: a.evidence, phase: a.phase, rewritten: !!changed, external: [] };
+    if (changed) {
+      rec.written = now; rec.signature = sig; rec.lead = a.findings[0] ? a.findings[0].key + ':' + a.findings[0].cls : null; rec.text = compose(a, started);
+      rec.change = fresh && live && fresh.priority >= 54 && NAMES[fresh.key] ? NAMES[fresh.key] : null;
+      rec.basis = { temp: a.trends.temp[3], dew: a.trends.dew[3], press: a.trends.press[3], through: a.through };
+    } else { rec.written = live.written; rec.signature = live.signature; rec.lead = live.lead; rec.text = live.text; rec.change = live.change; rec.basis = live.basis; }
+    context.forEach(function (c) { try { (c.read(now) || []).forEach(function (x) { rec.external.push({ source: c.label, text: x.text, valid_utc: x.valid_utc }); }); } catch (e) { /* an outside source never blocks the station analysis */ } });
+    return rec;
+  }
+  function replay(rows, from, to, every, daily) {
+    var log = [], prev = null;
+    for (var t = from; t <= to; t += every || 10) { prev = step(rows, t, prev, daily); if (prev.rewritten && prev.status === 'ok') log.push(prev); }
+    return { log: log, last: prev };
+  }
+  var context = [];
+  return { analyze: analyze, step: step, replay: replay, change: change, sunElevation: sunElevation, clearSky: clearSky, phaseAt: phaseAt, context: context, STALE_MIN: STALE_MIN };
+});
