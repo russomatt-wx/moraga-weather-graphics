@@ -703,3 +703,7 @@ html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { fo
 html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open { margin-left: -8px !important; margin-right: -8px !important; padding-left: 10px !important; padding-right: 10px !important; }
 html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open.is-holiday { padding-left: calc(10px - 1.5px) !important; padding-right: calc(10px - 1.5px) !important; }
 html.v2 .v2-dx-in { margin-left: -8px; margin-right: -8px; }
+
+/* Alerts line: a longer message wraps inside the pill instead of being cut off at the edge */
+html.v2 body.public-mode #public-shell .dwl-now-alerts .dwl-alert-status { white-space: normal !important; overflow: visible !important; border-radius: 20px !important; }
+html.v2 body.public-mode #public-shell .dwl-now-alerts .dwl-alert-status::before { flex: none; }
