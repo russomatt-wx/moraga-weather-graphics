@@ -1306,6 +1306,8 @@ button.dwl-size-btn .s { font-size: 12px !important; } button.dwl-size-btn .l { 
 .pad-alert-row .dwl-alert-title { white-space: normal !important; }
 .pad-alert-row .dwl-alert-when { white-space: normal !important; }
 .pad-alert-row summary { min-width: 0; }
+/* Phones: the timing gets its own line, so it cannot run over the alert's name. */
+@media (max-width: 600px) { .pad-alert-row .dwl-alert-main { grid-template-columns: minmax(0, 1fr) !important; } .pad-alert-row .dwl-alert-when { text-align: left !important; margin-top: 2px; } }
 .pad-stats > div { min-width: 0; }
 @media (max-width: 480px) { #paddle-shell .dwl-header { margin-left: -10px !important; margin-right: -10px !important; } }
 @media (max-width: 360px) {
