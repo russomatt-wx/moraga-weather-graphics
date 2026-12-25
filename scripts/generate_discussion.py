@@ -2,7 +2,8 @@
 """Weather Outlook for every location, written by Gemini from each location's NWS point forecast.
 
 For each location in locations.json: NWS points API -> that grid's forecast -> Gemini -> one
-discussion. Locations that share a forecast grid and a city share one Gemini call. Writes
+discussion. Locations that share a forecast grid and a city share one discussion, and each Gemini call writes
+BATCH of them, so the whole run takes under two minutes and few requests. Writes
 public/weather-discussion.json:
 
   {"updated_at", "period", "model",
@@ -12,14 +13,18 @@ A location whose forecast or Gemini call fails keeps its previous discussion. Th
 (and nothing is written) only if fewer than half the locations got a fresh discussion.
 
 Needs the GEMINI_API_KEY repository secret. GEMINI_MODEL (repository variable) overrides the
-model name; GEMINI_PAUSE (seconds between calls) helps stay under per-minute rate limits.
+model name; GEMINI_PAUSE (seconds between the start of one call
+and the next) keeps the run under per-minute rate limits; calls overlap, so a slow answer doesn't hold up the
+rest. Whatever is unfinished after GEMINI_DEADLINE seconds keeps its previous discussion.
 """
 import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,6 +35,10 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public" / "weather-discussion.json"
 MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash"
 PAUSE = float(os.environ.get("GEMINI_PAUSE") or 4)
+DEADLINE = float(os.environ.get("GEMINI_DEADLINE") or 105)
+BATCH = 5
+CALL_TIMEOUT_MS = 60_000
+WORKERS = 8
 UA = {"User-Agent": "DiabloWeatherLab-discussion/1.0", "Accept": "application/geo+json"}
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import locations  # noqa: E402
@@ -74,24 +83,33 @@ def forecast_for(lat, lon):
     return grid, periods
 
 
-def write_one(client, city, periods, period_label):
+def write_batch(client, items, period_label):
+    """items: [(city, periods), ...] -> {index: discussion} for the ones that came back complete."""
+    data = [{"id": str(i), "city": city, "periods": periods} for i, (city, periods) in enumerate(items)]
     response = client.models.generate_content(
         model=MODEL,
-        contents=f"Write the {period_label} update for {city} using this forecast data:\n"
-                 + json.dumps({"city": city, "periods": periods}),
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.7),
+        contents=f"Write the {period_label} update for each of these {len(data)} locations, using only that location's own "
+                 "forecast data. Follow the rules in full for every one, and vary the openings. Return a JSON array with "
+                 'one {"id", "discussion"} object per location; keep the bold hook as **markdown** inside the text.\n'
+                 + json.dumps(data),
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT, temperature=0.7, response_mime_type="application/json",
+            response_schema={"type": "ARRAY", "items": {"type": "OBJECT", "required": ["id", "discussion"],
+                             "properties": {"id": {"type": "STRING"}, "discussion": {"type": "STRING"}}}}),
     )
-    text = (response.text or "").strip()
-    words = len(re.findall(r"\S+", text))
-    if words < 60 or words > 260:
-        raise ValueError(f"length looks wrong ({words} words)")
-    return text
+    out = {}
+    for row in json.loads(response.text or "[]"):
+        text, i = str(row.get("discussion") or "").strip(), str(row.get("id"))
+        if i.isdigit() and int(i) < len(items) and 60 <= len(re.findall(r"\S+", text)) <= 260:
+            out[int(i)] = text
+    return out
 
 
 def main():
     if not os.environ.get("GEMINI_API_KEY"):
         sys.exit("GEMINI_API_KEY secret is not set; keeping the existing discussions.")
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(timeout=CALL_TIMEOUT_MS))
+    began = time.monotonic()
     now = datetime.now(timezone.utc)
     period = "Morning Briefing" if 10 <= now.hour <= 18 else "Evening Update"
     try:
@@ -100,22 +118,58 @@ def main():
         old = {}
 
     locs = locations.load()
-    written, fresh, failed = {}, {}, []
-    for l in locs:
-        key, city = l.get("outlook_key") or l["key"], l.get("place") or l["neighborhood"]
-        try:
-            grid, periods = forecast_for(l["lat"], l["lon"])
-            cache_key = (grid, city)
-            if cache_key not in written:
-                written[cache_key] = write_one(client, city, periods, period)
-                time.sleep(PAUSE)
-            fresh[key] = {"city": city, "grid": grid, "discussion": written[cache_key], "updated_at": now.isoformat()}
-        except Exception as exc:
-            failed.append(key)
-            print(f"{key}: {type(exc).__name__}: {str(exc)[:160]}")
-        time.sleep(0.3)
+    def log(key, exc):
+        print(f"{key}: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
 
-    print(f"{period}: {len(fresh)}/{len(locs)} locations, {len(written)} Gemini calls, failed: {failed or 'none'}")
+    def load(loc):
+        try:
+            return forecast_for(loc["lat"], loc["lon"])
+        except Exception as exc:
+            log(loc["key"], exc)
+            return None
+
+    with ThreadPoolExecutor(4) as pool:
+        forecasts = list(pool.map(load, locs))
+    # Locations on the same forecast grid with the same city name share one discussion.
+    jobs, members = {}, {}
+    for l, got in zip(locs, forecasts):
+        if got:
+            cache_key = (got[0], l.get("place") or l["neighborhood"])
+            jobs[cache_key] = got[1]
+            members.setdefault(cache_key, []).append(l.get("outlook_key") or l["key"])
+    print(f"{len(locs)} locations, {len(jobs)} discussions to write", flush=True)
+
+    written, gate, next_start = {}, threading.Lock(), [time.monotonic()]
+
+    def write(keys):
+        with gate:  # one call starts every PAUSE seconds
+            at = max(next_start[0], time.monotonic())
+            next_start[0] = at + PAUSE
+        if at - began > DEADLINE:
+            return
+        time.sleep(max(0, at - time.monotonic()))
+        t = time.monotonic()
+        try:
+            got = write_batch(client, [(k[1], jobs[k]) for k in keys], period)
+            written.update({keys[i]: text for i, text in got.items()})
+            print(f"{len(got)}/{len(keys)} written in {time.monotonic() - t:.0f} s", flush=True)
+        except Exception as exc:
+            log(", ".join(k[1] for k in keys), exc)
+
+    pool = ThreadPoolExecutor(WORKERS)
+    for attempt in range(2):  # the second round retries only what is still missing
+        todo = [k for k in jobs if k not in written]
+        left = DEADLINE - (time.monotonic() - began)
+        if not todo or left < 15:
+            break
+        wait([pool.submit(write, todo[i:i + BATCH]) for i in range(0, len(todo), BATCH)], timeout=left)
+    pool.shutdown(wait=False, cancel_futures=True)
+    done = dict(written)
+    fresh = {key: {"city": k[1], "grid": k[0], "discussion": text, "updated_at": now.isoformat()}
+             for k, text in done.items() for key in members[k]}
+    failed = [k for k in (l.get("outlook_key") or l["key"] for l in locs) if k not in fresh]
+
+    print(f"{period}: {len(fresh)}/{len(locs)} locations, {len(done)} discussions, {time.monotonic() - began:.0f} s, failed: {failed or 'none'}")
     if len(fresh) < len(locs) / 2:
         sys.exit("Too many locations failed; keeping the existing discussions.")
     merged = {k: v for k, v in old.items() if isinstance(v, dict)}
@@ -127,3 +181,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    sys.stdout.flush()
+    os._exit(0)  # don't wait for a call still hanging past the deadline
