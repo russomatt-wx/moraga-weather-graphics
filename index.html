@@ -1159,17 +1159,17 @@ async function getNwsDiscussion(){
 let outlookAlerts={city:null,events:[]};
 let lastOutlook=null,liveOutlook=-1; // liveOutlook: request id whose live-model outlook is shown
 function nwsWeatherOutlook(afd,d,h){
- // Moraga has its own forecast discussion (scripts/moraga_outlook.js), rewritten when the guidance changes.
- const mAt=Date.parse(moragaOutlook?.written_utc||'');
- if(city==='Moraga'&&moragaOutlook?.text&&Date.now()-mAt<18*3600000&&mAt<Date.now()+300000){
-  set('public-outlook-source','Diablo Weather Lab · Updated '+new Date(mAt).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
-  set('public-outlook-headline',moragaOutlook.headline);return moragaOutlook.text;
- }
- // The Gemini outlook for this location comes next while it's under 16 hours old.
+ // The Gemini outlook for this location comes first while it's under 16 hours old.
  const gEntry=geminiDiscussion?.locations?.[DWL_LOC[city]?.outlook_key||city],gAt=Date.parse(gEntry?.updated_at||'');
  if(gEntry&&typeof gEntry.discussion==='string'&&Number.isFinite(gAt)&&gAt<Date.now()+5*60*1000&&Date.now()-gAt<16*3600000){
   const g=splitDiscussion(gEntry.discussion);
   if(g.text){set('public-outlook-source','Diablo Weather Lab · '+(geminiDiscussion.period||'Weather Outlook'));set('public-outlook-headline',g.headline);return g.text;}
+ }
+ // Moraga's backup is its own forecast discussion (scripts/moraga_outlook.js), rewritten when the guidance changes.
+ const mAt=Date.parse(moragaOutlook?.written_utc||'');
+ if(city==='Moraga'&&moragaOutlook?.text&&Date.now()-mAt<18*3600000&&mAt<Date.now()+300000){
+  set('public-outlook-source','Diablo Weather Lab · Updated '+new Date(mAt).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
+  set('public-outlook-headline',moragaOutlook.headline);return moragaOutlook.text;
  }
  // Fallback: a current ChatGPT editorial outlook.
  const outlookKey=DWL_LOC[city]?.outlook_key||city;

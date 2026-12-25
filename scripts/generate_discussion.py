@@ -46,16 +46,19 @@ UA = {"User-Agent": "DiabloWeatherLab-discussion/1.0", "Accept": "application/ge
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import locations  # noqa: E402
 
-SYSTEM_PROMPT = """You are the lead editorial meteorologist for a premium consumer weather app. Write a punchy, plain-English weather discussion (~130-150 words) for mobile readers based on the provided forecast data.
+SYSTEM_PROMPT = """You are the lead editorial meteorologist for a premium consumer weather app. Write a punchy, plain-English weather discussion for mobile readers based on the provided forecast data.
 
 Rules:
 - Effortless, authoritative, and editorial. No filler greetings.
-- Refer to the city name once, and focus on universal sensory cues (air feel, wind, light, clothing) rather than mentioning local parks, roads, or landmarks.
+- Length: 130-150 words in total. Under 120 words is too short: add useful detail from the forecast data (temperatures,
+  wind and gusts, rain timing and amounts, sky, how it will feel), never filler or anything the data doesn't say.
+- Name the city exactly once, spelled as given, in the hook or the sentence right after it. Every discussion must name it.
+- Focus on universal sensory cues (air feel, wind, light, clothing) rather than mentioning local parks, roads, or landmarks.
 - Structure:
   1. Hook (1 bold sentence): Overall vibe or biggest shift.
-  2. Immediate Window (2-3 sentences): Next 6-12 hours (temps, wind, sky, what to wear).
-  3. Next Window (2 sentences): Transition to Tonight (for AM updates) or Tomorrow (for PM updates).
-  4. Looking Ahead (1 sentence): 2-3 day trend takeaway."""
+  2. Immediate Window (3-4 sentences): Next 6-12 hours (temps, wind, sky, what to wear).
+  3. Next Window (2-3 sentences): Transition to Tonight (for AM updates) or Tomorrow (for PM updates).
+  4. Looking Ahead (1-2 sentences): 2-3 day trend takeaway."""
 
 
 def get(url):
@@ -92,7 +95,7 @@ def write_batch(client, model, items, period_label):
     response = client.models.generate_content(
         model=model,
         contents=f"Write the {period_label} update for each of these {len(data)} locations, using only that location's own "
-                 "forecast data. Follow the rules in full for every one, and vary the openings. Return a JSON array with "
+                 "forecast data. Follow the rules in full for every one: each is 130-150 words and names its own city once. Vary the openings. Return a JSON array with "
                  'one {"id", "discussion"} object per location; keep the bold hook as **markdown** inside the text.\n'
                  + json.dumps(data),
         config=types.GenerateContentConfig(
@@ -106,6 +109,10 @@ def write_batch(client, model, items, period_label):
         if i.isdigit() and int(i) < len(items) and 60 <= len(re.findall(r"\S+", text)) <= 260:
             out[int(i)] = text
     return out
+
+
+def meets_brief(text, city):
+    return city in text and len(text.split()) >= 110
 
 
 def main():
@@ -143,7 +150,8 @@ def main():
             members.setdefault(cache_key, []).append(l.get("outlook_key") or l["key"])
     print(f"{len(locs)} locations, {len(jobs)} discussions to write", flush=True)
 
-    written, gate, next_start = {}, threading.Lock(), [time.monotonic()]
+    # drafts: usable, but short or missing the city's name; replaced if the second round does better.
+    written, drafts, gate, next_start = {}, {}, threading.Lock(), [time.monotonic()]
 
     def write(keys, model):
         with gate:  # one call starts every PAUSE seconds
@@ -155,8 +163,12 @@ def main():
         t = time.monotonic()
         try:
             got = write_batch(client, model, [(k[1], jobs[k]) for k in keys], period)
-            written.update({keys[i]: text for i, text in got.items()})
-            print(f"{len(got)}/{len(keys)} written by {model} in {time.monotonic() - t:.0f} s", flush=True)
+            good = {keys[i]: text for i, text in got.items() if meets_brief(text, keys[i][1])}
+            for i, text in got.items():
+                if keys[i] not in good:
+                    drafts[keys[i]] = max(text, drafts.get(keys[i], ""), key=lambda t: (keys[i][1] in t, len(t)))
+            written.update(good)
+            print(f"{len(got)}/{len(keys)} written ({len(good)} to length and naming the city) by {model} in {time.monotonic() - t:.0f} s", flush=True)
         except Exception as exc:
             log(", ".join(k[1] for k in keys), exc)
 
@@ -168,7 +180,7 @@ def main():
             break
         wait([pool.submit(write, todo[i:i + BATCH], model) for i in range(0, len(todo), BATCH)], timeout=left)
     pool.shutdown(wait=False, cancel_futures=True)
-    done = dict(written)
+    done = {**drafts, **written}
     fresh = {key: {"city": k[1], "grid": k[0], "discussion": text, "updated_at": now.isoformat()}
              for k, text in done.items() for key in members[k]}
     failed = [k for k in (l.get("outlook_key") or l["key"] for l in locs) if k not in fresh]
