@@ -122,7 +122,7 @@ main > section { margin: 0 0 30px; scroll-margin-top: 72px; }
 
 /* ---------- Section tabs ---------- */
 main > nav {
-  position: sticky; top: 0; z-index: 30;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30;
   display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
   margin: 0 calc(-1 * var(--gutter)) 16px; padding: 10px var(--gutter);
   background: linear-gradient(180deg, rgba(3, 20, 36, .96), rgba(3, 20, 36, .86));

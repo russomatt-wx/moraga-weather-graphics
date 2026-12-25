@@ -13,7 +13,7 @@ html[data-theme="light"] { color-scheme: light; --page: linear-gradient(180deg, 
   --hero: linear-gradient(180deg, #fff, #eef6fb); --hero-b: rgba(30, 80, 120, .24); --hero-s: 0 6px 22px -12px rgba(20, 60, 100, .35); --edge: rgba(30, 80, 120, .17); --glow: 0 6px 22px -12px rgba(20, 60, 100, .35); --line: rgba(30, 70, 110, .14); --line2: rgba(30, 70, 110, .26);
   --ink: #0d2236; --ink2: #2c4357; --ink3: #5d7489; --cyan: #0a7fae; --amber: #a85f00; --hi: #b45f06; --lo: #0a72b5; --grid: rgba(30, 70, 110, .09); --axis: rgba(30, 70, 110, .28); --track: rgba(13, 34, 54, .09); }
 * { box-sizing: border-box; min-width: 0; }
-html { scroll-padding-top: 70px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 70px); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; color: var(--ink); font: 400 15px/1.5 var(--font); overflow-x: clip; background: var(--page); padding-bottom: 40px; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: var(--grid-o); background-image: linear-gradient(rgba(25, 220, 246, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(25, 220, 246, .055) 1px, transparent 1px); background-size: 34px 34px;
   -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 20%, transparent 78%); mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 20%, transparent 78%); }
@@ -38,7 +38,7 @@ small, .cap { font-size: 12px; line-height: 1.45; color: var(--ink3); }
 .preview { padding: 9px 12px; margin: 0 0 10px; border: 1px solid var(--line2); border-radius: var(--r); font-size: 13px; color: var(--ink2); }
 
 /* Section tabs */
-.tabs { position: sticky; top: 0; z-index: 20; background: var(--tabs, rgba(3, 24, 45, .95)); border-block: 1px solid var(--line); margin: 0 0 12px; }
+.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--tabs, rgba(3, 24, 45, .95)); border-block: 1px solid var(--line); margin: 0 0 12px; }
 html[data-theme="black"] { --tabs: #000; } html[data-theme="light"] { --tabs: rgba(244, 248, 252, .97); }
 .tabs div { display: flex; }
 .tabs a { flex: 1; text-align: center; text-decoration: none; padding: 12px 2px 11px; font-size: 14px; font-weight: 500; color: var(--ink3); border-bottom: 2px solid transparent; transition: color var(--ease), border-color var(--ease); }
@@ -107,7 +107,7 @@ details:not([open])::details-content { height: 0; overflow: clip; } details::det
 .winds { display: grid; gap: 14px; }
 
 /* Graphs page: one range for all, then five groups with the same anatomy. .slot fixes the chart's height so switching never moves the page. */
-.range { position: sticky; top: 46px; z-index: 15; margin: -12px -10px 0; padding: 8px 10px; background: var(--tabs, rgba(3, 24, 45, .95)); border-bottom: 1px solid var(--line); } .tabs { --h: 46px; }
+.range { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 46px); z-index: 15; margin: -12px -10px 0; padding: 8px 10px; background: var(--tabs, rgba(3, 24, 45, .95)); border-bottom: 1px solid var(--line); } .tabs { --h: 46px; }
 .seg button { min-height: 38px; padding: 0 6px; font-size: 13px; color: var(--ink3); transition-duration: .18s; } .seg [aria-pressed=true] { color: var(--cyan); background: color-mix(in srgb, var(--cyan) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 34%, transparent); }
 .groups { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .gs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .gs.n4 { grid-template-columns: repeat(4, auto); justify-content: space-between; } .gs dt { font-size: 12px; color: var(--ink3); white-space: nowrap; } .gs dd { font-size: var(--f3); font-weight: 600; line-height: 1.35; letter-spacing: -.01em; white-space: nowrap; } .gs dd small { margin-left: 3px; font-weight: 400; letter-spacing: 0; }
@@ -138,7 +138,7 @@ dialog h2 { font: 700 20px/1.3 var(--head); margin-bottom: 8px; } dialog h3 { fo
   .sec { grid-template-columns: 1fr; align-content: center; padding: 16px 36px; border: 0; border-left: 1px solid var(--line); } .sec dt { font-size: 14px; } .sec div { font-size: 16px; padding: 10px 0; border-bottom: 1px solid var(--line) !important; } .sec div:last-child { border: 0 !important; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } .half { grid-template-columns: 5fr 7fr; } .rose { max-width: 140px; } .sun { max-width: 220px; } .sun .big { font-size: 42px; } .hours { margin: 20px 0 16px; } .hours text { font-size: 8.5px; }
   dialog { margin: auto; }
-  .range { top: 49px; margin: -12px 0 0; padding: 10px 0; box-shadow: 0 0 0 100vmax var(--tabs, rgba(3, 24, 45, .95)); clip-path: inset(0 -100vmax); } .range .seg { width: 480px; max-width: 100%; } .groups { gap: 16px; grid-template-columns: 1fr 1fr; } .group[data-group=th] { grid-column: 1 / -1; } .group[data-group=th] .slot { height: 300px; } .slot { height: 264px; }
+  .range { top: calc(env(safe-area-inset-top, 0px) + 49px); margin: -12px 0 0; padding: 10px 0; box-shadow: 0 0 0 100vmax var(--tabs, rgba(3, 24, 45, .95)); clip-path: inset(0 -100vmax); } .range .seg { width: 480px; max-width: 100%; } .groups { gap: 16px; grid-template-columns: 1fr 1fr; } .group[data-group=th] { grid-column: 1 / -1; } .group[data-group=th] .slot { height: 300px; } .slot { height: 264px; }
   .gb { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-items: end; } .gb > .slot, .gb > .gf { grid-column: 1 / -1; } .gb > .gs, .gb > .pick { grid-column: 1 / -1; } .group[data-group=th] .gb > .gs { grid-column: 1; justify-content: start; grid-template-columns: repeat(3, auto); gap: 44px; } .group[data-group=th] .gb > .pick { grid-column: 2; margin: 0; } .group[data-group=th] .pick { width: 372px; } .pick .seg, .pick { justify-self: stretch; } .gf { min-height: 44px; } .group[data-group=press] .gs { min-height: 98px; align-content: start; }
   .cols { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px 52px; } .brief .ev { margin: 0; padding: 0 0 0 28px; border: 0; border-left: 1px solid var(--line); } .ev dl { grid-template-columns: 1fr; } .ev dl div { padding: 6px 0; font-size: 14px; }
   .outlook .cols > .more { margin-top: 0; } .outlook h3 { font-size: 24px; max-width: 48ch; }

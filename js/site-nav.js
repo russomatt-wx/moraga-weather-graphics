@@ -52,6 +52,7 @@
   host.setAttribute('role', 'banner');
   host.innerHTML = brand + tabs;
   document.documentElement.classList.add(compact ? 'dsn-bar-map' : 'dsn-bar');
+  if (!compact && !window.dsnScroll) { window.dsnScroll = function () { document.documentElement.classList.toggle('dsn-scrolled', window.scrollY > 8); }; addEventListener('scroll', window.dsnScroll, { passive: true }); window.dsnScroll(); }
 
   // The Map tab opens the map on the location being viewed.
   var m = host.querySelector('[data-tab="map"]');
