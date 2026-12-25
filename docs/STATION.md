@@ -20,3 +20,6 @@
 
 ## Weather Outlook writer
 With the `ANTHROPIC_API_KEY` repository secret set, Claude writes the text (`ANTHROPIC_MODEL` variable to change model). Without it, rules write it. Either way each edition is rejected if it contains an amount, wind speed or weekday that is not in the guidance.
+
+## Theme and navigation
+The page uses the shared header (`js/site-nav.js`, `css/site-nav.css`) and follows the site's Navy, Black and Light setting (`dwl-theme`). Below 900px the site tabs are a bar fixed to the bottom of every page; `--dsn-bar-h` is the room it takes, which `css/map.css` adds to its bottom controls.

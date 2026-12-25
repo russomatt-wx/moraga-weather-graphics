@@ -1,6 +1,7 @@
 /* Diablo Weather Lab: the shared site header (js/site-nav.js). Self-contained, so it looks the same on pages
    with very different stylesheets; the ids in every selector keeps page rules (e.g. a global `a` or `svg`
-   style) from leaking in. Phone: logo centred over full-width tabs. Desktop: logo left, tabs right, one row. */
+   style) from leaking in. Phone and tablet: logo centred, tabs in a bar
+   fixed to the bottom of the screen. Desktop: logo left, tabs right, one row. */
 .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) { --dsn-text: #fff; --dsn-text-2: #b9cde0; --dsn-cyan: #5fd6f7; --dsn-edge: rgba(95, 214, 247, .55);
   display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 100%; max-width: 1180px;
   margin: 0 auto; padding: 14px 0 6px; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -37,3 +38,24 @@
 html[data-theme="light"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) { --dsn-text: #0b2340; --dsn-text-2: #3c5a74; --dsn-cyan: #0a86b8; --dsn-edge: rgba(14, 140, 190, .45); }
 html[data-theme="light"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-mark { filter: drop-shadow(0 1px 2px rgba(11, 35, 64, .45)); }
 html[data-theme="light"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs { background: rgba(255, 255, 255, .92); border-color: rgba(14, 140, 190, .25); }
+
+/* The bottom bar. --dsn-bar-h is the room it takes, for pages that pin their own controls to the bottom (map.css). */
+:root { --dsn-bar-h: 0px; }
+.dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs svg { display: none; }
+@media (max-width: 899px) {
+  html:is(.dsn-bar, .dsn-bar-map) { --dsn-bar-h: 58px; }
+  html.dsn-bar body { padding-bottom: calc(var(--dsn-bar-h) + 16px + env(safe-area-inset-bottom, 0px)) !important; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab), .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact { --dsn-bar: #061a2e; --dsn-bar-line: rgba(95, 200, 240, .26); --dsn-bar-ink: #8aa6bf; --dsn-bar-on: #5fd6f7; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact) { padding-bottom: 12px; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact { margin: 0; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs, .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs { position: fixed; z-index: 800; inset: auto 0 0; width: auto; max-width: none; margin: 0; gap: 0; justify-content: center;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--dsn-bar); border: 0; border-top: 1px solid var(--dsn-bar-line); border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs > :is(a, button), .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs > :is(a, button) { flex: 1 1 0; max-width: 132px; flex-direction: column; gap: 4px; min-height: 49px; padding: 0 2px; border: 0; border-radius: 10px;
+    font-size: 11.5px; font-weight: 600; color: var(--dsn-bar-ink); }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs svg { display: block; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs > [aria-current="page"] { color: var(--dsn-bar-on); background: none; box-shadow: none; }
+  html[data-theme="black"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) { --dsn-bar: #050608; }
+  html[data-theme="light"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) { --dsn-bar: #fff; --dsn-bar-line: rgba(14, 140, 190, .28); --dsn-bar-ink: #56708a; --dsn-bar-on: #0a7fae; }
+  html[data-theme="light"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs { background: var(--dsn-bar); }
+}
+@media print { .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs { display: none; } }
