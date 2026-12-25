@@ -1,11 +1,12 @@
-/* Diablo Weather Lab: the one site header (logo + Local · Station · Map · Lab · Marine), used on every page.
+/* Diablo Weather Lab: the one site header (logo + Local · Map · Lab · Marine · Station), used on every page.
  *
- * Put  <div class="dsn-host" id="dwl-sitenav" data-page="local|map|lab|marine"></div>  where the header goes and load this
+ * Put  <div class="dsn-host" id="dwl-sitenav" data-page="local|map|lab|marine|station"></div>  where the header goes and load this
  * script right after it (synchronously, so the header is there before the page's own scripts run).
  *   data-inpage="1"   on index.html: Local and Lab switch views in place (buttons with data-weather-view),
  *                     a second header (Lab view) uses id="dwl-sitenav-lab",
  *                     and the highlighted tab follows body.public-mode.
  *   data-compact="1"  on map.html: tabs only, in a small glass bar over the map.
+ * Below 900px the tabs are a bar fixed to the bottom of the screen; from 900px they sit in the header.
  * Styles: css/site-nav.css.
  */
 (function () {
@@ -26,7 +27,10 @@
       return (k && k.dataset.publicCity) || loc || localStorage.getItem('wx-favorite-city');
     } catch (e) { return loc; }
   }
+  // Icons show in the bottom bar only.
+  var ICON = {"local": "<path d=\"M7 18.500h10a4 4 0 0 0 .6-7.950A5.500 5.500 0 0 0 7.100 9.600 4.500 4.500 0 0 0 7 18.500ZM15 3.500v1.500M20.500 6l-1 .8M21.500 11H20\"/>", "map": "<path d=\"m9 4-6 2.500v13L9 17l6 3 6-2.500v-13L15 7 9 4ZM9 4v13M15 7v13\"/>", "lab": "<path d=\"m12 3 9 4.500-9 4.500-9-4.500L12 3ZM3 12l9 4.500 9-4.500M3 16.500 12 21l9-4.500\"/>", "marine": "<path d=\"M3 8c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0M3 13c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0M3 18c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0\"/>", "station": "<path d=\"M12 13v8M9 21h6M7.800 14.200a6 6 0 0 1 0-8.400M16.200 5.800a6 6 0 0 1 0 8.400M5 17a10 10 0 0 1 0-14M19 3a10 10 0 0 1 0 14\"/><circle cx=\"12\" cy=\"10\" r=\"1.600\"/>"};
   function tab(key, label, full, href, extra) {
+    label = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[key] + '</svg><span>' + label + '</span>';
     var cur = key === page ? ' aria-current="page"' : '';
     if (inpage && (key === 'local' || key === 'lab'))
       return '<button type="button" data-weather-view="' + (key === 'lab' ? 'observatory' : 'public') + '" data-tab="' + key + '"' + cur + (extra || '') + ' aria-label="' + full + '">' + label + '</button>';
@@ -35,10 +39,10 @@
   var localHref = 'index.html' + (loc ? '?city=' + encodeURIComponent(loc) : '') + '#local';
   var tabs = '<nav class="dsn-tabs" aria-label="Main sections">' +
     tab('local', 'Local', 'Local Weather', localHref) +
-    tab('station', 'Station', 'My Station, KCAMORAG71', 'station.html') +
     tab('map', 'Map', 'Weather Map', 'map.html') +
     tab('lab', 'Lab', 'Forecast Lab', 'index.html#lab', inpage && host.getAttribute('data-lab-id') ? ' id="' + host.getAttribute('data-lab-id') + '"' : '') +
-    tab('marine', 'Marine', 'Marine &amp; Surf', 'marine.html') + '</nav>';
+    tab('marine', 'Marine', 'Marine &amp; Surf', 'marine.html') +
+    tab('station', 'Station', 'My Station, KCAMORAG71', 'station.html') + '</nav>';
   var brand = compact ? '' :
     '<a class="dsn-brand" href="index.html#local" aria-label="Diablo Weather Lab home">' +
     MARK.replace(/-SFX/g, '-' + (host.id || 'dsn')) +
@@ -47,6 +51,7 @@
   host.className = 'dsn-host dsn' + (compact ? ' dsn-compact' : '');
   host.setAttribute('role', 'banner');
   host.innerHTML = brand + tabs;
+  document.documentElement.classList.add(compact ? 'dsn-bar-map' : 'dsn-bar');
 
   // The Map tab opens the map on the location being viewed.
   var m = host.querySelector('[data-tab="map"]');

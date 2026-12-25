@@ -38,7 +38,7 @@ button { font-family: inherit; }
 .tm-ext button span { color: var(--muted); white-space: nowrap; }
 
 /* Bottom dock: active layer + legend */
-.tm-dock { position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); max-width: 560px; margin: 0 auto; border-radius: 18px; padding: 8px 12px 9px; }
+.tm-dock { position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dsn-bar-h, 0px) + 12px); max-width: 560px; margin: 0 auto; border-radius: 18px; padding: 8px 12px 9px; }
 .tm-dock-row { display: flex; align-items: center; gap: 10px; }
 .tm-layer-btn { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--accent-soft); color: var(--text); font: 700 14px Inter, system-ui, sans-serif; cursor: pointer; }
 .tm-layer-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -57,7 +57,7 @@ button { font-family: inherit; }
 .tm-src .stn-tg[aria-pressed="false"] i { border-color: var(--muted); }
 
 /* Layer explorer */
-.mx { position: absolute; z-index: 1100; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); max-width: 560px; margin: 0 auto; border-radius: 20px; padding: 6px 14px 14px; max-height: min(72vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+.mx { position: absolute; z-index: 1100; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dsn-bar-h, 0px) + 12px); max-width: 560px; margin: 0 auto; border-radius: 20px; padding: 6px 14px 14px; max-height: min(72vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
 .mx-head, .mi-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mx-head h2 { font-size: 15px; margin: 8px 0; font-weight: 800; }
 .x-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
@@ -193,7 +193,7 @@ html, body { min-height: 100%; }
 .tm-top, .tm-dock, .mx, .mi { position: fixed; }
 /* Phones: a compact dock so more of the map stays visible. */
 @media (max-width: 599px) {
-  .tm-dock { left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); padding: 6px 10px 6px; border-radius: 16px; }
+  .tm-dock { left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dsn-bar-h, 0px) + 6px); padding: 6px 10px 6px; border-radius: 16px; }
   .tm-time { margin-bottom: 5px; padding-bottom: 5px; }
   .tm-time-top { margin: 0 2px 1px; }
   .tm-tday { font-size: 14.5px; }
@@ -305,7 +305,7 @@ html[data-theme="light"] .mi-sec .mi-t { background: transparent; border-color: 
   .tm-dock.min .tm-tsub { font-size: 11.5px; }
   .tm-dock.min .tm-play { width: 30px; height: 30px; }
   /* The sheet floats above the timeline strip */
-  .mi { box-sizing: border-box; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--dock-h, 0px)); border-radius: 22px; padding: 0 14px 12px; background: var(--panel); }
+  .mi { box-sizing: border-box; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dsn-bar-h, 0px) + 12px + var(--dock-h, 0px)); border-radius: 22px; padding: 0 14px 12px; background: var(--panel); }
   .mi-top { margin: 0 -14px; padding: 5px 14px 4px; border-radius: 22px 22px 0 0; background: var(--panel-solid); }
   .mi-grab { margin: 0 auto 6px; }
   .mi:not(.st-exp) .mi-nr ~ .mi-nr { display: none; }
