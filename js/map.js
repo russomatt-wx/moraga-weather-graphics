@@ -554,7 +554,7 @@ function inRings(poly,lon,lat){var inside=false;poly.forEach(function(r){for(var
 function regionAt(lat,lon){if(!REG)return '';var hit=function(list){for(var i=0;i<list.length;i++)for(var k=0;k<list[i].p.length;k++)if(inRings(list[i].p[k],lon,lat))return list[i].n;return ''};
  var st=hit(REG.states);if(st==='California'){var c=hit(REG.counties);return (c?c+' County, ':'')+'California'}return st}
 function elevAt(lat,lon){var k=lat.toFixed(3)+','+lon.toFixed(3);if(ELEV[k])return ELEV[k];
- ELEV[k]=fetch('https://api.open-meteo.com/v1/elevation?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)).then(function(r){return r.ok?r.json():null}).then(function(d){var m=d&&d.elevation&&d.elevation[0];return isFinite(m)?m*3.281:NaN}).catch(function(){delete ELEV[k];return NaN});return ELEV[k]}
+ ELEV[k]=fetch('https://api.open-meteo.com/v1/elevation?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)).then(function(r){return r.ok?r.json():null}).then(function(d){var m=d&&d.elevation&&d.elevation[0];if(typeof m!=='number'||!isFinite(m)){delete ELEV[k];return NaN}return m*3.281}).catch(function(){delete ELEV[k];return NaN});return ELEV[k]}
 var MTN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6.5-11 4 6.5 2.5-4L21 19z"/></svg>';
 function showGeo(o){var el=$('mi-geo'),t=++geoTok;el.innerHTML='';if(!o.ll)return;var lat=o.ll[0],lon=o.ll[1];
  Promise.all([loadRegions().then(function(){return regionAt(lat,lon)}),isFinite(o.elevFt)?Promise.resolve(o.elevFt):elevAt(lat,lon)]).then(function(x){if(t!==geoTok)return;var reg=x[0],ft=x[1];
@@ -863,9 +863,13 @@ function inspectForecast(lat,lon,title){var g=gridAt(lat,lon),s=fcSteps[fcI];if(
   method:'<b>Ensemble mean.</b> ECMWF runs its model '+(s.m||50)+' times with slightly different starting conditions; the value shown is the average of those runs.<br><br><b>Likely range.</b> The middle 80% of the runs: 1 in 10 came in colder than the low end and 1 in 10 warmer than the high end.<br><br><b>Terrain adjustment.</b> The ensemble grid is about 25 km, so temperature and dew point are adjusted to the 2.5 km terrain using elevation.<br><br><b>Calibration.</b> The ensemble has habits, such as running cool in some valleys on sunny afternoons. Each day its forecasts are compared with NOAA’s analysis, and the typical error for each 10 km area and time of day is removed from the temperature.<br><br><b>Days 4 and 5.</b> Beyond 3 days the forecast is less certain and the likely range widens; use it for the trend, not the exact degree.<br><br><b>NOAA analysis.</b> The first hours start from NOAA’s current analysis and nearby live stations, then hand off to the ensemble over about a day.<br><br><b>Forecast, not observation.</b> Nothing here was measured. Visibility has no forecast, and live stations are not shown for future times.'});}
 
 // ---------- Warmest / coldest in view ----------
-function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(locs.map(function(l){return {name:shortName(l),lat:l.lat,lon:l.lon}})).forEach(function(c){var d=Math.pow(c.lat-lat,2)+Math.pow((c.lon-lon)*.79,2);if(d<bd){bd=d;best=c}});
- if(!best)return '';if(bd<.12)return 'near '+best.name;var b=Math.atan2((lon-best.lon)*.79,lat-best.lat)*180/Math.PI;return Math.round(Math.sqrt(bd)*69)+' mi '+compass(b).replace(/^(N|S|E|W)(?=[NSEW]{2})/,'')+' of '+best.name;}
-function shortPlace(lat,lon){var p=placeName(lat,lon);return p.replace(/^near /,'').replace(/^\d+ mi /,'')}
+// A tapped point is named after the closest city or town: "near" within about 6 miles, otherwise distance and direction.
+function placeName(lat,lon){var best=null,bd=1e9;(D.cities||[]).concat(PLACES.map(function(q){return {name:q[0],lat:q[1],lon:q[2]}}),locs.map(function(l){var n=shortName(l);return {name:n===l.area?n:n+', '+l.area,lat:l.lat,lon:l.lon}})).forEach(function(c){var d=Math.pow(c.lat-lat,2)+Math.pow((c.lon-lon)*.79,2);if(d<bd){bd=d;best=c}});
+ if(!best)return '';// Large cities reach far from their center point (south San Jose is 10 miles from downtown): with no town within
+ // about 4 miles, a big city within about 13 (17 for Los Angeles) is the better name.
+ if(bd>.0036){var big=null,gd=1;for(var i=0;i<PLACES.length&&PLACES[i][3]>=300000;i++){var q=PLACES[i],e=Math.pow(q[1]-lat,2)+Math.pow((q[2]-lon)*.79,2);if(e<(q[3]>=2e6?.06:.035)&&e<gd){gd=e;big=q}}if(big)return 'near '+big[0]}
+ if(bd<.0076)return 'near '+best.name;var b=Math.atan2((lon-best.lon)*.79,lat-best.lat)*180/Math.PI;return Math.round(Math.sqrt(bd)*69)+' mi '+compass(b).replace(/^(N|S|E|W)(?=[NSEW]{2})/,'')+' of '+best.name;}
+function shortPlace(lat,lon){var p=placeName(lat,lon);return p.replace(/^near /,'').replace(/^\d+ mi /,'').split(',')[0]}
 // Warmest / coldest: compared across the named places in view (the same modeled set the markers use), so the
 // callout always names a real place and says it is an estimate.
 function extremes(){var box=$('tm-ext');box.innerHTML='';box.classList.remove('glass');if(!D)return;var l=cur,f=F[l.k];if(!f||!(l.hi||l.lo))return;
