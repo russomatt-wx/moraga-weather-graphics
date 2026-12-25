@@ -298,8 +298,7 @@
   ];
   function synopsis() {
     return '<article class="card synopsis">' + hd('climate', 'The climate here') + '<h3 class="lead">Two climates in one day</h3><p>Moraga gets the Bay Area’s sunshine without its insulation. By afternoon it behaves like the hot inland valleys. By morning it can be as cold as any of them. And when winter storms arrive, it catches rain more like a town on the Bay side of the hills. Few places here do all three.</p>' +
-      '<div class="secs">' + CLIMATE.map(function (x) { return '<section><h3>' + x[0] + '</h3><p>' + x[1] + '</p></section>'; }).join('') + '</div><p class="sum">Inland heat, frosty valley mornings and hillside rain, all in one small valley.</p>' +
-      '<p class="cap">Written December 25, 2026, from this station’s record since November 2025 and comparisons since late September. Other towns’ temperatures are NOAA hourly estimates. Yearly rainfall figures are long-term NOAA averages. One station’s record is not a 30-year climate normal.</p></article>';
+      '<div class="secs">' + CLIMATE.map(function (x) { return '<section><h3>' + x[0] + '</h3><p>' + x[1] + '</p></section>'; }).join('') + '</div><p class="sum">Inland heat, frosty valley mornings and hillside rain, all in one small valley.</p></article>';
   }
   function vClimate() {
     if (!S.daily) return '<div class="empty">The station’s history could not be loaded.</div>';
