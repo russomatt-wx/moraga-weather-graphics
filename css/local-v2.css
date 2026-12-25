@@ -707,3 +707,10 @@ html.v2 .v2-dx-in { margin-left: -8px; margin-right: -8px; }
 /* Alerts line: a longer message wraps inside the pill instead of being cut off at the edge */
 html.v2 body.public-mode #public-shell .dwl-now-alerts .dwl-alert-status { white-space: normal !important; overflow: visible !important; border-radius: 20px !important; }
 html.v2 body.public-mode #public-shell .dwl-now-alerts .dwl-alert-status::before { flex: none; }
+
+/* Alert bell: a true circle with the icon centered (an older rule shrank its width), and a finger-sized tap area */
+html.v2 body.public-mode #public-shell .dwl-now-time .dwl-push-btn { position: relative; flex: none; box-sizing: border-box; display: inline-flex !important; align-items: center; justify-content: center; gap: 0 !important; width: 30px !important; min-width: 30px !important; height: 30px !important; padding: 0 !important; letter-spacing: 0 !important; line-height: 0; }
+html.v2 body.public-mode #public-shell .dwl-now-time .dwl-push-btn::after { content: ""; position: absolute; inset: -7px; }
+/* Smaller phones: the heading row drops the word "Updated" so the time and bell stay inside the card */
+@media (max-width: 410px) { html.v2 body.public-mode #public-shell #public-current-time::before { content: none !important; } }
+@media (max-width: 350px) { html.v2 body.public-mode #public-shell .dwl-now-time { gap: 6px !important; } html.v2 body.public-mode #public-shell .v2-cc-t { font-size: 12.5px; letter-spacing: 0; } }
