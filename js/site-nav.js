@@ -1,4 +1,4 @@
-/* Diablo Weather Lab: the one site header (logo + Local · Map · Lab · Marine), used on every page.
+/* Diablo Weather Lab: the one site header (logo + Local · Station · Map · Lab · Marine), used on every page.
  *
  * Put  <div class="dsn-host" id="dwl-sitenav" data-page="local|map|lab|marine"></div>  where the header goes and load this
  * script right after it (synchronously, so the header is there before the page's own scripts run).
@@ -35,6 +35,7 @@
   var localHref = 'index.html' + (loc ? '?city=' + encodeURIComponent(loc) : '') + '#local';
   var tabs = '<nav class="dsn-tabs" aria-label="Main sections">' +
     tab('local', 'Local', 'Local Weather', localHref) +
+    tab('station', 'Station', 'My Station, KCAMORAG71', 'station.html') +
     tab('map', 'Map', 'Weather Map', 'map.html') +
     tab('lab', 'Lab', 'Forecast Lab', 'index.html#lab', inpage && host.getAttribute('data-lab-id') ? ' id="' + host.getAttribute('data-lab-id') + '"' : '') +
     tab('marine', 'Marine', 'Marine &amp; Surf', 'marine.html') + '</nav>';

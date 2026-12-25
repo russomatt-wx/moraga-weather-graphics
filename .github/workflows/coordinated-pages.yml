@@ -11,6 +11,11 @@ on:
       - 'dashboard_enhancements.js'
       - 'rainfall_accuracy.js'
       - 'hrrr.html'
+      - 'station.html'
+      - 'js/station*.js'
+      - 'css/station.css'
+      - 'scripts/station_history.py'
+      - 'scripts/moraga_outlook.js'
       - 'scripts/short_range_forecast.py'
       - 'scripts/public_short_range.py'
       - 'scripts/blend_rules.py'
@@ -341,12 +346,19 @@ jobs:
       - name: Refresh 24-hour HRRR/RRFS/ECMWF/GFS blend for Local Weather
         continue-on-error: true
         run: python3 scripts/public_short_range.py
+      - name: Refresh Moraga Weather Outlook (rewritten only when the forecast changes meaningfully)
+        continue-on-error: true
+        env:
+          # Optional. Without this secret the built-in rule-based writer is used.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+        run: node scripts/moraga_outlook.js
       - name: Commit refreshed public station data
         continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add moraga_station_today.json climate_ledger_latest.json weather_outlooks.json hrrr-data/ *_short_range_24h.json
+          git add moraga_station_today.json climate_ledger_latest.json weather_outlooks.json moraga_outlook.json hrrr-data/ *_short_range_24h.json
           if ! git diff --cached --quiet; then
             git commit -m "Refresh public weather data and local outlooks [skip ci]"
             for attempt in 1 2 3; do
@@ -430,6 +442,20 @@ jobs:
       - name: Add Regional Lab charts (kept on the lab-charts branch, latest set only)
         run: |
           git fetch --depth=1 origin lab-charts 2>/dev/null && git checkout FETCH_HEAD -- lab 2>/dev/null && ls lab | head -3 || echo "No Regional Lab charts yet"
+      - name: Build station history for the Station page (reads the private archive; no weather API calls)
+        # Written into the deployment only, not committed. If this fails, the committed copy is published
+        # and the page shows how old it is.
+        continue-on-error: true
+        env:
+          WEATHER_REPO_TOKEN: ${{ secrets.WEATHER_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Cloned outside the workspace: everything inside the workspace is published.
+          auth=$(printf 'x-access-token:%s' "$WEATHER_REPO_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" clone -q --depth 1 https://github.com/russomatt-wx/moraga-weather.git "$RUNNER_TEMP/station-archive"
+          python3 scripts/station_history.py "$RUNNER_TEMP/station-archive" "$RUNNER_TEMP/station-data"
+          cp "$RUNNER_TEMP"/station-data/*.json station-data/
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload site
