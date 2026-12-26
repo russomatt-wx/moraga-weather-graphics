@@ -481,8 +481,7 @@
 
   /* Rain total for the days shown, above the 10-day rows. amounts = the rows' own unrounded inches (today: what is left
      of the day). Shown only from RAIN_SUMMARY.minInches up, and only when every day has an amount. */
-  // colorScale: the daily colors stretched for a total (yellow 2.5", orange 6.25", red 10"), or every storm week would be red.
-  var RAIN_SUMMARY = { minInches: 0.5, minDays: 7, colorScale: 2.5 };
+  var RAIN_SUMMARY = { minInches: 0.5, minDays: 7 };
   function rainSummary(host, dates, amounts) {
     if (!host || !host.parentElement) return;
     var box = host.parentElement.querySelector('.dwl-rainsum');
@@ -500,7 +499,7 @@
     box.querySelector('small').textContent = d(dates[0]) + ' – ' + d(dates[dates.length - 1]);
     var total = box.querySelector('strong');
     total.textContent = sum.toFixed(1) + '″';
-    total.style.color = rainColor(sum / RAIN_SUMMARY.colorScale);
+    total.style.color = rainColor(sum);
   }
 
   // Fold the timing into a rain condition: 'Rain' → 'AM Rain', 'Chance of Rain' → 'PM Showers'.
