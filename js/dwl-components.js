@@ -84,7 +84,7 @@
     return 'rgb(' + a[1].map(function (v, i) { return Math.round(v + (b[1][i] - v) * w); }).join(',') + ')';
   }
 
-  // WMO weather code -> transparent illustrated icon (weather-icons/v5/*.png).
+  // WMO weather code -> transparent illustrated icon (weather-icons/v7/*.webp, made by scripts/make_weather_icons.py).
   var ICON_LABEL = {
     sun: 'Sunny', mostlySun: 'Mostly sunny', partly: 'Partly cloudy', overcast: 'Cloudy', fog: 'Fog',
     storm: 'Thunderstorms', showersSun: 'Showers', showers: 'Showers', rain: 'Rain', heavyRain: 'Heavy rain',
@@ -110,13 +110,14 @@
     if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
     return 'mostlySun';
   }
-  // Icons containing a sun have night versions (moon) in weather-icons/v5/night/.
+  // Icons containing a sun have night versions (moon) in weather-icons/v7/night/.
   var NIGHT = { sun: 1, mostlySun: 1, partly: 1, clearing: 1, cloudy: 1, showersSun: 1, slightRain: 1, chance: 1, showers: 1, storm: 1, snow: 1, heavyShowersSun: 1 };
   var NIGHT_LABEL = { sun: 'Clear', mostlySun: 'Mostly clear', partly: 'Partly cloudy', clearing: 'Clearing', showersSun: 'Showers', slightRain: 'Showers', cloudy: 'Mostly cloudy', chance: 'Chance of rain', showers: 'Showers', storm: 'Thunderstorms', snow: 'Snow', heavyShowersSun: 'Heavy showers' };
+  // extraClass 'is-large' loads the 512 px artwork, for the current-conditions icon.
   function icon(code, extraClass, night) {
     var name = iconName(code), isNight = !!night && NIGHT[name];
-    return '<img class="dwl-icon' + (extraClass ? ' ' + extraClass : '') + '" src="weather-icons/v5/' + (isNight ? 'night/' : '') + name +
-      '.png?v=10" alt="' + (isNight ? NIGHT_LABEL[name] : ICON_LABEL[name]) + '" width="72" height="54"' +
+    return '<img class="dwl-icon' + (extraClass ? ' ' + extraClass : '') + '" src="weather-icons/v7/' + (/\bis-large\b/.test(extraClass || '') ? 'lg/' : '') + (isNight ? 'night/' : '') + name +
+      '.webp?v=1" alt="' + (isNight ? NIGHT_LABEL[name] : ICON_LABEL[name]) + '" width="64" height="64"' +
       (isNight ? ' onerror="this.onerror=null;this.src=this.src.replace(\'/night/\',\'/\')"' : '') + '>';
   }
 

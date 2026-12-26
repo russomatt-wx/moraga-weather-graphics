@@ -2703,3 +2703,9 @@ html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum strong { color: #0a
 .intro h2.has-hic + p { margin-left: 0; }
 html[data-theme="light"]:not(.v2) .dwl-hic { filter: brightness(.72) saturate(1.25); }
 @media (max-width: 440px) { html:not(.v2) #public-shell .dwl-ai-chip .dwl-chip-ic { display: none; } }
+
+/* Weather icons v7 are square with their own light and shade, so no brightness filter. They fill the width of the older 4:3
+   boxes; scaling (not resizing) keeps every row height and column where it was. */
+img.dwl-icon { filter: none !important; transform: scale(1.3); }
+#public-shell .dwl-now-icon img.dwl-icon { filter: none !important; transform: scale(1.33); }
+html[data-theme="light"] img.dwl-icon, html[data-theme="light"] #public-shell .dwl-now-icon img.dwl-icon { filter: contrast(1.06) drop-shadow(0 2px 4px rgba(20, 60, 100, .35)) !important; }

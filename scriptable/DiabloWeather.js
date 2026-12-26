@@ -114,7 +114,7 @@ async function loadImage(rel) {
 }
 function iconPath(icon, night) {
   const name = KNOWN.has(icon) ? icon : 'partly';
-  return 'weather-icons/v5/' + (night && NIGHT.has(name) ? 'night/' : '') + name + '.png';
+  return 'weather-icons/v7/png/' + (night && NIGHT.has(name) ? 'night/' : '') + name + '.png';
 }
 
 // ---------- formatting ----------
