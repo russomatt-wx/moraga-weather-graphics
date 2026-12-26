@@ -42,7 +42,7 @@ html.v2 body #public-shell .dwl-nav4 > [aria-current="page"] { color: #fff !impo
 html.v2 body #public-shell .dwl-locbar { margin-top: 12px !important; gap: 0 !important; }
 html.v2 body #public-shell .dwl-locbar-btn { width: 100%; min-height: 46px !important; border-radius: 14px !important; border: 1px solid var(--v2-line-2) !important; background: rgba(11, 33, 54, .85) !important; box-shadow: none !important; padding: 0 14px !important; gap: 8px !important; }
 html.v2 body #public-shell .dwl-locbar-btn svg { color: var(--v2-cyan) !important; width: 18px !important; height: 18px !important; }
-html.v2 body #public-shell .dwl-locbar-name { font: 700 16px/1 var(--font-ui), sans-serif !important; color: #fff !important; }
+html.v2 body #public-shell .dwl-locbar-name { font: 700 16px/1.35 var(--font-ui), sans-serif !important; color: #fff !important; }
 html.v2 body #public-shell .dwl-locbar-change { order: 3; margin-left: 2px !important; font-size: 0 !important; color: var(--v2-text-2) !important; }
 html.v2 body #public-shell .dwl-locbar-change span { font-size: 13px !important; }
 html.v2 body #public-shell .dwl-locbar-star { order: 4; margin-left: auto !important; color: var(--v2-text-2) !important; font-size: 18px !important; }
@@ -94,7 +94,7 @@ html.v2 body #public-shell .dwl-now-left { display: flex !important; flex-direct
 html.v2 body #public-shell .dwl-now-temp { font: 700 clamp(72px, 21vw, 96px)/.95 var(--font-ui), sans-serif !important; letter-spacing: -.03em !important; color: #fff !important; background: none !important; -webkit-text-fill-color: #fff !important; }
 html.v2 body #public-shell .dwl-now-temp .dwl-cc-deg { font-size: .62em !important; vertical-align: top; font-weight: 600 !important; }
 html.v2 body #public-shell .dwl-now-cond { font: 600 20px/1.2 var(--font-ui), sans-serif !important; color: #fff !important; text-transform: none !important; letter-spacing: 0 !important; }
-html.v2 body #public-shell .dwl-now-hl { font: 700 18px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-amber) !important; word-spacing: .25em; }
+html.v2 body #public-shell .dwl-now-hl { font: 700 18px/1.2 var(--font-ui), sans-serif !important; color: #fff !important; word-spacing: .25em; }
 html.v2 body #public-shell .dwl-now-icon .dwl-icon { width: 132px !important; height: 99px !important; object-fit: contain; }
 
 /* The six readings: one 3 x 2 grid with fine dividers (humidity, wind, pressure / sunrise, sunset, rain today) */
@@ -373,7 +373,7 @@ html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { gr
   html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi { grid-area: hi !important; }
   html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { grid-area: lo !important; }
 }
-html.v2 body.public-mode #public-shell .dwl-now-hl .v2-l { color: var(--v2-cyan-2); margin-left: .6em; }
+html.v2 body.public-mode #public-shell .dwl-now-hl .v2-l { margin-left: .6em; }
 html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-areas: "day ic rain temps chev" !important; }
 @media (min-width: 600px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-areas: "day ic cond rain lo bar hi chev" !important; } }
 html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d::before, html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d::after { display: none !important; content: none !important; }
