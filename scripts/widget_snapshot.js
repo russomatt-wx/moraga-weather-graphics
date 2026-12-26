@@ -57,6 +57,7 @@ function readPage() {
       observed: (status.match(/observed\s+([0-9:]+\s*[AP]M)/i) || [])[1] || null,
       status
     },
+    uv: (document.documentElement.dataset.uvMax || '').split(',').map(num),   // daily maximum UV index, today first
     alerts: [...document.querySelectorAll('#public-alerts .dwl-alert')].map(a => ({
       title: a.querySelector('.dwl-alert-title')?.textContent.trim() || '',
       when: a.querySelector('.dwl-alert-when')?.textContent.trim() || '',
@@ -82,7 +83,7 @@ async function snapshot(page, loc) {
   if (!Number.isFinite(d.current.temp) || d.days.length < 7) throw Error('incomplete page');
   return { version: 1, id: loc.id, key: loc.key, name: d.name || loc.heading || loc.key, region: loc.region,
     generated_utc: new Date().toISOString(), link: SITE + '?city=' + encodeURIComponent(loc.key),
-    current: d.current, alerts: d.alerts, hours: d.hours.slice(0, 12), days: d.days.slice(0, 10) };
+    current: d.current, alerts: d.alerts, hours: d.hours.slice(0, 12), later_hours: d.hours.slice(12), uv_max: d.uv, days: d.days.slice(0, 10) };
 }
 
 // Pressure tendency, as on the site (Observation Lab rule): compare with a reading 30 min to 3 h old,

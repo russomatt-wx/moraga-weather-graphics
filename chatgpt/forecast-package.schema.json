@@ -631,6 +631,280 @@
     "kept_from_previous_package": {
      "type": "string",
      "description": "Present when this entry was carried over, with the reason."
+    },
+    "comfort": {
+     "type": "array",
+     "description": "For What to Wear: today and tomorrow. A part of the day that is over is left out.",
+     "items": {
+      "type": "object",
+      "properties": {
+       "date": {
+        "type": "string"
+       },
+       "day": {
+        "type": "string"
+       },
+       "when": {
+        "type": "string"
+       },
+       "uv_index_max": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Daily maximum. Null when unknown."
+       },
+       "morning": {
+        "type": "object",
+        "properties": {
+         "temp_f": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "feels_like_f": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "humidity_pct": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "wind_mph": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "gust_mph": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_chance_pct": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_in": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_intensity": {
+          "enum": [
+           "none",
+           "light",
+           "moderate",
+           "heavy"
+          ]
+         },
+         "sky": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "description": "6 AM to noon"
+       },
+       "afternoon": {
+        "type": "object",
+        "properties": {
+         "temp_f": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "feels_like_f": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "humidity_pct": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "wind_mph": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "gust_mph": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_chance_pct": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_in": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_intensity": {
+          "enum": [
+           "none",
+           "light",
+           "moderate",
+           "heavy"
+          ]
+         },
+         "sky": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "description": "Noon to 6 PM"
+       },
+       "evening": {
+        "type": "object",
+        "properties": {
+         "temp_f": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "feels_like_f": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "humidity_pct": {
+          "type": [
+           "array",
+           "null"
+          ],
+          "items": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "description": "[lowest, highest]"
+         },
+         "wind_mph": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "gust_mph": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_chance_pct": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_in": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "rain_intensity": {
+          "enum": [
+           "none",
+           "light",
+           "moderate",
+           "heavy"
+          ]
+         },
+         "sky": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "description": "6 to 10 PM"
+       }
+      }
+     }
     }
    }
   }

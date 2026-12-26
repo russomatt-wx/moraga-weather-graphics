@@ -16,6 +16,7 @@ const mean = (a) => { const b = a.filter(fin); return b.length ? b.reduce((x, y)
 const round = (v, d = 0) => (fin(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
 const files = {}, readJson = (f) => { if (!(f in files)) { try { files[f] = JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch (e) { files[f] = null; } } return files[f]; };
 const localStamp = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+const localDate = (t) => localStamp(Date.parse(t)).slice(0, 10);
 const dayName = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 const hoursBetween = (a, b) => (Date.parse(b + ':00Z') - Date.parse(a + ':00Z')) / HOUR; // local wall-clock stamps
 const addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -60,33 +61,58 @@ function gridHours(layer, scale = 1) {
   return out;
 }
 
-/* Rain periods: an hour counts as wet when at least half the hourly models have 0.01" or more, so the timing is never an
- * average of different storms. Amounts are the cards' daily totals, shared out by the models' hourly pattern. */
-function rainPeriods(f, days, from) {
-  const H = Object.values(f?.hourly_conditions || {}).filter((x) => x?.time?.length); if (!H.length) return [];
-  const names = Object.keys(f.hourly_conditions), end = days[days.length - 1].date + 'T23:00';
+/* Rain by hour: the cards' daily totals, shared out by the models' hourly pattern. `at` holds each model's own hours, in inches. */
+function rainHours(f, days) {
+  const H = Object.values(f?.hourly_conditions || {}).filter((x) => x?.time?.length), names = Object.keys(f?.hourly_conditions || {}); if (!H.length) return null;
   // The field is named precipitation_mm but has held inches: settle the unit by comparing with the model's daily inches.
   let unit = 1;
   outer: for (const [k, x] of H.entries()) for (const d of days) {
     const daily = f.model_daily_inches?.[names[k]]?.[f.dates.indexOf(d.date)]; if (!(daily > 0.1)) continue;
     const s = x.time.reduce((a, t, i) => a + (t.startsWith(d.date) ? x.precipitation_mm[i] || 0 : 0), 0); unit = s / daily > 10 ? 1 / 25.4 : 1; break outer;
   }
-  const at = H.map((x) => Object.fromEntries(x.time.map((t, i) => [t, (x.precipitation_mm[i] || 0) * unit]))), hours = H[0].time.filter((t) => t >= days[0].date && t <= end);
+  const at = H.map((x) => Object.fromEntries(x.time.map((t, i) => [t, (x.precipitation_mm[i] || 0) * unit]))), hours = H[0].time.filter((t) => t >= days[0].date && t <= days[days.length - 1].date + 'T23:00');
   const share = {}; for (const t of hours) { const d = t.slice(0, 10); share[d] = (share[d] || 0) + mean(at.map((m) => m[t] || 0)); }
+  return { at, hours, inches: (t) => { const d = t.slice(0, 10), want = days.find((x) => x.date === d)?.rain_in || 0; return share[d] > 0 ? (mean(at.map((m) => m[t] || 0)) / share[d]) * want : 0; } };
+}
+
+/* Rain periods: an hour counts as wet when at least half the hourly models have 0.01" or more, so the timing is never an
+ * average of different storms. */
+function rainPeriods(f, days, from) {
+  const R = rainHours(f, days); if (!R) return [];
+  const { at, hours } = R;
   const periods = [];
   for (const t of hours) {
-    if (t < from || at.filter((m) => m[t] >= 0.01).length < H.length / 2) continue;
+    if (t < from || at.filter((m) => m[t] >= 0.01).length < at.length / 2) continue;
     const p = periods[periods.length - 1];
     if (p && hoursBetween(p.end, t) <= 7) p.end = t; else periods.push({ start: t, end: t });
   }
   for (const p of periods) {
-    p.inches = 0;
-    for (const t of hours) if (t >= p.start && t <= p.end) { const d = t.slice(0, 10), want = days.find((x) => x.date === d)?.rain_in || 0; if (share[d] > 0) p.inches += (mean(at.map((m) => m[t] || 0)) / share[d]) * want; }
+    p.inches = hours.filter((t) => t >= p.start && t <= p.end).reduce((a, t) => a + R.inches(t), 0);
     const begin = at.map((m) => hours.find((t) => m[t] >= 0.01 && hoursBetween(p.start, t) >= -9 && hoursBetween(p.start, t) <= 9)).filter(Boolean).sort();
     if (begin.length >= 2) { p.earliest = begin[0]; p.latest = begin[begin.length - 1]; }
   }
   return periods.filter((p) => p.inches >= 0.04).map((p) => ({ starts: clock(p.start), ends: clock(p.end), start: p.start, end: p.end, hours: hoursBetween(p.start, p.end) + 1, inches: round(p.inches, 2),
     ...(p.earliest && hoursBetween(p.earliest, p.latest) >= 3 ? { start_range_across_models: [clock(p.earliest), clock(p.latest)] } : {}) }));
+}
+
+/* Comfort for getting dressed: today and tomorrow, morning / afternoon / evening. Temperatures are the site's own hourly strip;
+ * feels-like uses the site's formula (js/map.js feels) with that hour's NWS humidity and wind. */
+const PARTS = { morning: [6, 11], afternoon: [12, 17], evening: [18, 21] };
+const feels = (t, rh, w) => { const c = (t - 32) * 5 / 9, e = (rh / 100) * 6.105 * Math.exp(17.27 * c / (237.7 + c)); return (c + 0.33 * e - 0.7 * (w || 0) / 2.23694 - 4) * 9 / 5 + 32; };
+function comfort(cards, f, days, grid, stamp) {
+  const strip = [...(cards.hours || []), ...(cards.later_hours || [])].filter((h) => fin(h.temp) && h.time.slice(0, 13) >= stamp.slice(0, 13)), R = rainHours(f, days);
+  const span = (a, d = 0) => { const b = a.filter(fin); return b.length ? [round(Math.min(...b), d), round(Math.max(...b), d)] : null; }, top = (a) => { const b = a.filter(fin); return b.length ? round(Math.max(...b)) : null; };
+  const uvAt = days[0].date === localDate(cards.generated_utc) ? cards.uv_max : null; // the list starts on the snapshot's day
+  return days.slice(0, 2).map((d, i) => {
+    const out = { date: d.date, day: d.day, when: d.when, uv_index_max: fin(uvAt?.[i]) ? round(uvAt[i]) : null };
+    for (const [name, [a, z]] of Object.entries(PARTS)) {
+      const inPart = (t) => t.startsWith(d.date) && +t.slice(11, 13) >= a && +t.slice(11, 13) <= z, hrs = strip.filter((h) => inPart(h.time)), keys = Array.from({ length: z - a + 1 }, (_, k) => `${d.date}T${String(a + k).padStart(2, '0')}`).filter((k) => k >= stamp.slice(0, 13)); if (!hrs.length) continue;
+      const wet = R ? R.hours.filter((t) => inPart(t) && t.slice(0, 13) >= stamp.slice(0, 13)) : [], rain = wet.reduce((x, t) => x + R.inches(t), 0), peaks = R && wet.length ? R.at.map((m) => Math.max(...wet.map((t) => m[t] || 0))).sort((x, y) => x - y) : [], peak = peaks.length ? (peaks[(peaks.length - 1) >> 1] + peaks[peaks.length >> 1]) / 2 : 0;
+      out[name] = { temp_f: span(hrs.map((h) => h.temp)), feels_like_f: span(hrs.map((h) => { const k = h.time.slice(0, 13); return fin(grid.rh[k]) ? feels(h.temp, grid.rh[k], grid.sp[k]) : null; })), humidity_pct: span(keys.map((k) => grid.rh[k])), wind_mph: top(keys.map((k) => grid.sp[k])), gust_mph: top(keys.map((k) => grid.gu[k])),
+        rain_chance_pct: top(hrs.map((h) => h.pop)) ?? 0, rain_in: round(rain, 2), rain_intensity: rain < 0.02 ? 'none' : peak >= 0.3 ? 'heavy' : peak >= 0.1 ? 'moderate' : 'light', sky: [...new Set(hrs.map((h) => (h.icon === 'showersSun' ? 'showers' : h.icon === 'sun' ? 'clear' : h.icon)).filter(Boolean))] };
+    }
+    return out;
+  }).filter((d) => d.morning || d.afternoon || d.evening);
 }
 
 /* NOAA 1991-2020 normal high/low for the location and date (same model as the map's anomaly layer, js/map.js anFor). */
@@ -140,7 +166,7 @@ function buildPackage(loc, src, now = Date.now()) {
   return { ok: true, place: loc.place || loc.area || loc.key, neighborhood: loc.neighborhood, region: loc.region, now_local: stamp, today: dayName(today),
     weekend: { relevant: dow >= 3 || dow === 0, days: days.filter((d) => /Sat|Sun/.test(d.day)).slice(0, 2).map((d) => d.day + ' ' + d.date) },
     current: age(cards.generated_utc) <= 1.5 && fin(c.temp) ? { temp_f: c.temp, condition: c.condition, humidity_pct: c.humidity, dew_point_f: c.dew_point, wind: c.wind, rain_today: c.rain_today, pressure_trend: c.pressure_trend } : null,
-    alerts: src.alerts || [], next_36_hours: next, days, rain_periods: rainPeriods(f, days, stamp.slice(0, 13) + ':00'), next_7_days_rain_in: round(days.slice(0, 7).reduce((a, d) => a + d.rain_in, 0), 1),
+    alerts: src.alerts || [], comfort: comfort(cards, f, days, { rh: gridHours(grid?.relativeHumidity), sp, gu }, stamp), next_36_hours: next, days, rain_periods: rainPeriods(f, days, stamp.slice(0, 13) + ':00'), next_7_days_rain_in: round(days.slice(0, 7).reduce((a, d) => a + d.rain_in, 0), 1),
     upper_air: aloft || [], pressure_sfo_minus_sac_hpa: mi.length ? { now: round(mi[0][1], 1), max: round(Math.max(...mi.map((x) => x[1])), 1), min: round(Math.min(...mi.map((x) => x[1])), 1), note: 'positive favors onshore flow, negative offshore' } : null, coast_to_inland: region,
     // The whole forecast reasoning: key messages and the latest update often carry the main story. Marine and aviation parts are left out.
     nws_discussion: text ? { issued: text.issued, key_messages: section(text.text, /\.KEY MESSAGES\.\.\./, /\n&&/), update: section(text.text, /\.UPDATE\.\.\./, /\n&&/),
@@ -150,4 +176,4 @@ function buildPackage(loc, src, now = Date.now()) {
     models: { daily: Object.keys(f.model_daily_inches || {}), short_range: short?.model_sources || [] } };
 }
 
-module.exports = { collect, buildPackage, gridHours, compass, round, clock, amountOf, readJson, fin, mean, dayName, hoursBetween, localStamp, addDays, ROOT, HOUR };
+module.exports = { feels, comfort, collect, buildPackage, gridHours, compass, round, clock, amountOf, readJson, fin, mean, dayName, hoursBetween, localStamp, addDays, ROOT, HOUR };

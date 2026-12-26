@@ -8,7 +8,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const { collect, buildPackage, gridHours, compass, round, clock, readJson, fin, localStamp, HOUR } = require('./package.js');
-const { factProblems, styleProblems } = require('./checks.js');
+const { factProblems, styleProblems, attireRejected, attireProblems } = require('./checks.js');
 const LOCATIONS = readJson('locations.json').locations, MAX_AGE_MIN = 100, KEEP_LAST_H = 12, SHOW_H = 36;
 const NOT_MADE = ['integrated vapor transport values', 'precipitable water values', 'jet stream analysis']; // only map images of these exist
 const SITE = 'https://russomatt-wx.github.io/moraga-weather-graphics/';
@@ -52,12 +52,12 @@ async function build(cardsDir, prev, grids, now = Date.now()) {
       if (old && old.now_local.slice(0, 10) === localStamp(now).slice(0, 10) && now - Date.parse(old.built_at) < KEEP_LAST_H * HOUR) locations[l.key] = { ...old, kept_from_previous_package: p.why }; else unavailable[l.key] = p.why;
       return;
     }
-    const { ok, nws_discussion, upper_air, pressure_sfo_minus_sac_hpa, coast_to_inland, next_36_hours, models, not_available, ...rest } = p, absent = not_available.filter((x) => !NOT_MADE.includes(x));
+    const { ok, nws_discussion, upper_air, pressure_sfo_minus_sac_hpa, coast_to_inland, next_36_hours, models, not_available, ...rest } = p, absent = not_available.filter((x) => !NOT_MADE.includes(x)); if (!rest.comfort.some((d) => fin(d.uv_index_max))) absent.push('UV index');
     if (nws_discussion) regional.nws_discussions[office] = nws_discussion;
     if (upper_air.length) regional.upper_air = { place: 'Bay Area (Moraga)', generated_at: src.upper.generated_utc, z500_m: '500 mb height, meters; rising = ridge building, falling = trough approaching', t850_c: '850 mb temperature, Celsius', days: upper_air };
     if (pressure_sfo_minus_sac_hpa) regional.pressure_sfo_minus_sac_hpa = pressure_sfo_minus_sac_hpa;
     if (coast_to_inland.length) regional.coast_to_inland = coast_to_inland;
-    const hours = ((await cache['card:' + l.id]).hours || []).filter((h) => h.time.slice(0, 13) >= localStamp(now).slice(0, 13));
+    const shown = await cache['card:' + l.id], hours = [...(shown.hours || []), ...(shown.later_hours || [])].filter((h) => h.time.slice(0, 13) >= localStamp(now).slice(0, 13));
     locations[l.key] = { name: (l.neighborhood && l.neighborhood !== rest.place ? l.neighborhood + ', ' : '') + rest.place, group: groupOf(l), nws_office: office, built_at: iso(now), ...rest, ...(absent.length ? { not_available: absent } : {}),
       hourly_24h: hourly(src, now), site_next_36_hours: { time_local: hours.map((h) => h.time), temp_f: hours.map((h) => h.temp), sky: hours.map((h) => (h.icon === 'showersSun' ? 'showers' : h.icon)), rain_chance_pct: hours.map((h) => h.pop ?? null) },
       model_guidance: guidance(src.forecast, rest.days.map((d) => d.date)), models };
@@ -82,7 +82,7 @@ function rejected(e, fileTime, now) {
 const whole = (loc, pkg) => ({ ...loc, nws_discussion: pkg.regional.nws_discussions[loc.nws_office] || null, upper_air: pkg.regional.upper_air?.days || [], pressure_sfo_minus_sac_hpa: pkg.regional.pressure_sfo_minus_sac_hpa || null, coast_to_inland: pkg.regional.coast_to_inland || [], next_36_hours: (loc.hourly_24h?.time_local || []).map((t, i) => ({ from: clock(t), ...Object.fromEntries(['temp_f', 'rain_in', 'rain_chance_pct', 'cloud_pct', 'wind_mph', 'gust_mph', 'wind_from'].map((k) => [k, loc.hourly_24h[k][i]])) })) });
 
 function keep(text, last, pkg, now = Date.now()) {
-  const kept = { ...(last?.outlooks || {}) }, check = { checked_at: iso(now), file_read: false, file_generated_at: null, forecast_package_used: null, accepted: 0, rejected: {}, missing: [], unknown_keys: [], notes: {} };
+  const kept = { ...(last?.outlooks || {}) }, check = { checked_at: iso(now), file_read: false, file_generated_at: null, forecast_package_used: null, accepted: 0, rejected: {}, missing: [], unknown_keys: [], notes: {}, attire: { accepted: 0, rejected: {} } };
   let file = null; try { file = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) { check.error = 'weather-outlooks.json is not valid JSON: ' + e.message; }
   if (file && (!file.outlooks || typeof file.outlooks !== 'object')) { check.error = 'weather-outlooks.json has no "outlooks" object'; file = null; }
   if (file) {
@@ -93,13 +93,15 @@ function keep(text, last, pkg, now = Date.now()) {
       const why = rejected(e, file.generated_at, now); if (why) { check.rejected[key] = why; continue; }
       check.accepted++; const at = e.generated_at || file.generated_at;
       if (!kept[key] || Date.parse(at) >= Date.parse(kept[key].generated_at)) kept[key] = { ...e, generated_at: at };
+      // Clothing advice stands on its own: if it is missing or malformed the outlook still shows, with the site's own rules for clothing.
+      const wear = attireRejected(e.attire); if (wear) check.attire.rejected[key] = wear; else check.attire.accepted++;
       const loc = pkg?.locations?.[key]; if (!loc) continue;
-      let notes = []; try { const p = whole(loc, pkg); notes = [...factProblems(e, p), ...styleProblems(e, p)]; } catch (x) { notes = ['could not be compared with the forecast: ' + x.message]; }
+      let notes = []; try { const p = whole(loc, pkg); notes = [...factProblems(e, p), ...styleProblems(e, p), ...(wear || !loc.comfort ? [] : attireProblems(e.attire, p))]; } catch (x) { notes = ['could not be compared with the forecast: ' + x.message]; }
       if (notes.length) check.notes[key] = notes;
     }
   }
   // Every town needs its own text: whole sentences (8+ words) or headlines used for more than one location.
-  const seen = {}; if (file) for (const { key } of LOCATIONS) { const e = file.outlooks[key]; if (typeof e?.full_narrative === 'string') for (const s of new Set([e.headline, ...e.full_narrative.split(/(?<=[.!?])\s+|\n+/)])) if (typeof s === 'string' && (s === e.headline || s.split(/\s+/).length >= 8)) (seen[s.trim()] = seen[s.trim()] || []).push(key); }
+  const seen = {}; if (file) for (const { key } of LOCATIONS) { const e = file.outlooks[key]; if (typeof e?.full_narrative === 'string') for (const s of new Set([e.headline, ...(e.full_narrative + '\n' + (typeof e.attire?.narrative === 'string' ? e.attire.narrative : '')).split(/(?<=[.!?])\s+|\n+/)])) if (typeof s === 'string' && (s === e.headline || s.split(/\s+/).length >= 8)) (seen[s.trim()] = seen[s.trim()] || []).push(key); }
   check.repeated_text = Object.entries(seen).filter(([, k]) => k.length > 1).map(([text, locations]) => ({ text, locations }));
   const times = Object.values(kept).map((e) => e.generated_at).sort();
   return { kept: { schema_version: 1, generated_at: times[times.length - 1] || null, outlooks: kept }, check };

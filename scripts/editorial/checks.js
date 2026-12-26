@@ -100,4 +100,40 @@ function styleProblems(e, p) {
   for (const c of CLICHES) { const m = all.match(c); if (m) bad.push(`avoid the phrase "${m[0]}"`); }
   return bad;
 }
-module.exports = { factProblems, styleProblems, words };
+/* What to Wear. WEAR is the contract shared with index.html (wearValid) and chatgpt/weather-outlooks.schema.json. */
+const WEAR = {
+  layers: ['tshirt', 'long-sleeve', 'sweater', 'light-jacket', 'windbreaker', 'rain-jacket', 'warm-coat'], footwear: ['everyday', 'breathable', 'water-resistant', 'waterproof'],
+  umbrella: ['bring', 'optional', 'too-windy', 'none'], accessories: ['sunglasses', 'sun-hat', 'sunscreen', 'beanie', 'gloves', 'scarf', 'water-bottle'], GUSTY: 25
+};
+const DRYGEAR = (a) => a.layers.icon === 'rain-jacket' || /^water/.test(a.footwear.icon) || ['bring', 'optional'].includes(a.umbrella.use) || /waterproof|rain (?:jacket|coat|shell)/i.test(a.narrative);
+
+/* Why the site cannot show it, or null. */
+function attireRejected(a) {
+  const text = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.length <= n;
+  if (!a || typeof a !== 'object') return 'attire is missing';
+  if (!/^\d{4}-\d\d-\d\d$/.test(a.for_date || '')) return 'for_date is missing or not YYYY-MM-DD';
+  if (!text(a.headline, 60)) return 'headline is missing or over 60 characters';
+  if (!text(a.narrative, 400) || a.narrative.trim().length < 60) return 'narrative is missing or not 60-400 characters';
+  for (const k of ['layers', 'footwear']) if (!WEAR[k].includes(a[k]?.icon) || !text(a[k]?.text, 24)) return `${k} needs a listed icon and a text of up to 24 characters`;
+  if (!WEAR.umbrella.includes(a.umbrella?.use) || (a.umbrella.use !== 'none' && !text(a.umbrella.text, 24))) return 'umbrella needs a listed use, and a text of up to 24 characters unless it is "none"';
+  if (a.accessories !== undefined && (!Array.isArray(a.accessories) || a.accessories.length > 2 || a.accessories.some((x) => !WEAR.accessories.includes(x?.icon) || !text(x.text, 24)))) return 'accessories must be at most two, each with a listed icon and a text of up to 24 characters';
+  return null;
+}
+
+/* Advice that does not fit the forecast, or the length rule. */
+function attireProblems(a, p) {
+  const bad = [], n = words(a.narrative), day = (p.comfort || []).find((d) => d.date === a.for_date); if (n < 25 || n > 45) bad.push(`attire narrative has ${n} words; write 25-45`);
+  if (!day) { bad.push(`attire for_date ${a.for_date} is not today or tomorrow in the package`); return bad; }
+  const parts = ['morning', 'afternoon', 'evening'].map((k) => day[k]).filter(Boolean), max = (f) => Math.max(0, ...parts.map(f).filter(fin)), low = Math.min(...parts.map((x) => x.feels_like_f?.[0] ?? x.temp_f?.[0]).filter(fin));
+  const rain = parts.reduce((s, x) => s + (x.rain_in || 0), 0), pop = max((x) => x.rain_chance_pct), gust = max((x) => (x.rain_in >= 0.02 || x.rain_chance_pct >= 30 ? x.gust_mph : null)), icons = (a.accessories || []).map((x) => x.icon), umbrella = ['bring', 'optional'].includes(a.umbrella.use);
+  if (gust >= WEAR.GUSTY && (umbrella || /\b(?:bring|carry|pack|grab|take|keep)\b[^.]{0,30}\bumbrella/i.test(a.narrative))) bad.push(`attire recommends an umbrella with gusts to ${gust} mph in the rain`);
+  if (rain >= 0.1 && pop >= 50 && !DRYGEAR(a)) bad.push(`attire has nothing for the rain (${round2(rain)} in)`);
+  if (pop < 25 && rain < 0.03 && (umbrella || a.umbrella.use === 'too-windy' || a.layers.icon === 'rain-jacket' || a.footwear.icon === 'waterproof')) bad.push('attire recommends rain gear for a dry day');
+  if (icons.some((x) => /^sun/.test(x)) && fin(day.uv_index_max) && day.uv_index_max < 3 && !parts.some((x) => x.sky.some((s) => /clear|sun|partly/i.test(s)))) bad.push('attire recommends sun gear without sun');
+  if (icons.some((x) => /beanie|gloves|scarf/.test(x)) && low > 45) bad.push(`attire recommends winter accessories, but it feels like ${low} or warmer`);
+  if (/\b(ECMWF|GFS|HRRR|NAM|NWS|National Weather Service)\b/.test(a.headline + a.narrative)) bad.push('attire: do not name models or agencies');
+  const hours = p.next_36_hours.concat(parts.flatMap((x) => [...(x.temp_f || []), ...(x.feels_like_f || [])]).map((t) => ({ from: day.day + ' 12 PM', temp_f: t })));
+  return bad.concat(factProblems({ headline: a.headline, full_narrative: a.narrative }, { ...p, next_36_hours: hours }).map((x) => 'attire: ' + x));
+}
+const round2 = (v) => Math.round(v * 100) / 100;
+module.exports = { factProblems, styleProblems, attireRejected, attireProblems, words, WEAR };

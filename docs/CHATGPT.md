@@ -30,7 +30,9 @@ If the package's `generated_at` is over 4 hours old, do not publish a new editio
 ## Steps for each run
 
 1. Read `index.json` (locations and files), `regional.json`, then each file in `parts`. Or read `forecast-package.json` alone.
-2. Write one outlook per location. Skip any location listed in `unavailable`.
+2. Write one outlook and its What to Wear advice (`attire`) per location, both in the same run. Skip any location listed in
+   `unavailable`.
+   Validate the finished file against `chatgpt/weather-outlooks.schema.json` before publishing.
 3. Replace `weather-outlooks.json` on `chatgpt-outlooks` with the complete new file, in one commit.
 4. On the next run, read `outlook-check.json` first and fix what it lists.
 
@@ -107,7 +109,39 @@ hill, elevation, marine influence, and real differences between locations in `da
 
 Rewrite any that fails.
 
-### Where to find the context
+## What to Wear guide
+
+A practical answer to "what do I put on?", readable in five seconds. It goes in `attire`, next to the outlook.
+
+**Which day.** Morning edition: today. Afternoon and evening editions: tomorrow. Put that date in `for_date`. The site labels the
+card with it and drops the advice at 8 PM that day.
+
+**Read `comfort`** in the location's entry: today and tomorrow split into morning, afternoon and evening, with temperature,
+feels-like, humidity, wind, gusts, rain amount, chance and intensity, sky, and the day's top UV index. Dress for `feels_like_f`,
+not for the air temperature.
+
+**Write**
+
+- `headline`: up to 60 characters, concise and engaging, no closing period. "Hood up for a wet, gusty Saturday".
+- `narrative`: 25-45 words. What to wear, why, and what to change between morning and afternoon when it really changes.
+- `layers`, `footwear`, `umbrella`, `accessories`: an icon from the schema's list and a text of up to 24 characters. The texts
+  appear without labels, so each must make sense alone: "Waterproof boots", "Skip the umbrella".
+
+**Rules**
+
+- Gusts of 25 mph or more while it rains: never recommend an umbrella. Use `too-windy` and suggest a hood or rain jacket.
+- Dry day: umbrella `none`, which hides it. No rain gear.
+- Match the gear to the rain: a brief light shower needs a light shell, hours of moderate rain need waterproof shoes and jacket.
+- Accessories: none by default, two at most, only for a reason in the forecast. Sunglasses for real sun, hat or sunscreen from UV
+  3, beanie, gloves or scarf when it feels like 45 or colder, water in heat. Where `uv_index_max` is null, do not mention UV.
+- High humidity matters in heat (breathable fabric) and in cold, wet air (it feels chillier). Otherwise leave it out.
+- Local differences are the point: wind on the coast and ridges, cold valley mornings, warm inland afternoons, fog. Use this
+  location's own numbers and do not reuse sentences between locations.
+- Numbers only when they change what someone wears. The outlook and the advice must tell the same story.
+
+**Check:** Could someone get dressed from this alone? Is every item justified by the forecast? Is anything there just to fill space?
+
+## Where to find the context
 
 | Topic | In the package | Limits |
 |---|---|---|
@@ -119,6 +153,7 @@ Rewrite any that fails.
 | Temperature trends and anomalies | `days` with `normal_high_f`, `normal_low_f` | No normals for rain |
 | Onshore or offshore flow | `pressure_sfo_minus_sac_hpa`, `coast_to_inland` | |
 | Atmospheric rivers, IVT, precipitable water, jet stream | the NWS discussion, when it mentions them | **No values.** `map_images` are maps only |
+| Comfort: feels-like, humidity, gusts, rain intensity, UV | `comfort` | Today and tomorrow only; UV can be missing |
 | Wet or saturated soil | the NWS discussion, when it mentions it | No values |
 
 ## Output
@@ -135,7 +170,16 @@ Rewrite any that fails.
       "full_narrative": "First paragraph.\n\nSecond paragraph.\n\nThird paragraph.",
       "immediate_outlook": "optional",
       "weekend_outlook": "optional",
-      "week_ahead": "optional"
+      "week_ahead": "optional",
+      "attire": {
+        "for_date": "2026-12-26",
+        "headline": "Hood up for a wet, gusty Saturday",
+        "narrative": "25-45 words.",
+        "layers": { "icon": "rain-jacket", "text": "Rain jacket + sweater" },
+        "footwear": { "icon": "waterproof", "text": "Waterproof boots" },
+        "umbrella": { "use": "too-windy", "text": "Hood, not umbrella" },
+        "accessories": []
+      }
     }
   }
 }
@@ -147,11 +191,14 @@ the hour, because the file is replaced as a whole and the saved copy is made eve
 
 ## What the site does
 
-- Shows `headline` and all of `full_narrative`, unshortened, within about 5-10 minutes of the commit.
+- Shows `headline` and all of `full_narrative`, unshortened, within about 5-10 minutes of the commit. The card starts folded to
+  the headline and first sentence, so make that sentence count.
+- Shows `attire` with an icon per item. When it is missing, malformed, for another day, or no longer fits the forecast (heavy rain
+  or strong gusts it did not plan for), the site's own clothing rules fill the card. That never affects the outlook.
 - Shows an outlook only if it has a headline, at least 200 characters, and a time that is not in the future.
 - Keeps the previous outlook, with its own time, when an edition is late, incomplete or broken: for up to 36 hours, since
   "tonight" and "tomorrow" are wrong after that. Then it falls back to the Gemini outlook, then the built-in text.
-- `outlook-check.json` lists rejected and missing locations. `repeated_text` lists sentences used for more than one
+- `outlook-check.json` lists rejected and missing locations; `attire.rejected` does the same for clothing. `repeated_text` lists sentences used for more than one
   location. `notes` compares numbers, days and features with the package at
   the time of the check. Notes are advice: they never hide an outlook, and can appear because the forecast has since changed.
 
@@ -168,6 +215,6 @@ that exist. Upper-air data and ensemble temperatures are for Moraga and stand fo
 
 > Read docs/CHATGPT.md on the main branch of russomatt-wx/moraga-weather-graphics and follow it exactly. Read outlook-check.json,
 > index.json, regional.json and every file listed in parts on the forecast-package branch. If the package is over 4 hours old,
-> stop and tell me. Otherwise write a Weather Outlook for every location and replace weather-outlooks.json on the
+> stop and tell me. Otherwise write a Weather Outlook and What to Wear advice for every location and replace weather-outlooks.json on the
 > chatgpt-outlooks branch in one commit. Validate the JSON against chatgpt/weather-outlooks.schema.json first. Change no other
 > file or branch. Then tell me how many locations you published.
