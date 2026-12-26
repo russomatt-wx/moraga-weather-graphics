@@ -4,7 +4,7 @@
 try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id&&o0.key===(localStorage.getItem('wx-favorite-city')||'Moraga')&&!/[?&]city=/.test(location.search)&&location.hash!=='#lab'){window.__obs0={id:o0.id,at:Date.now(),p:fetch('https://moraga-live-observations.russo-matt.workers.dev/observations?city='+encodeURIComponent(o0.id),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(9000):undefined})};window.__obs0.p.catch(function(){});}}catch(e){}</script>
 <title>Diablo Labs | Hyperlocal Weather Intelligence</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Labs"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=28"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=28"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=28">
 <meta name="description" content="Diablo Labs — Hyperlocal Weather Intelligence for Moraga, Lafayette and Danville.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261226g"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=44">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261226g"><script>/* v2: the redesigned Local page. On by default in the Home Screen web app and the native app; ?v2=1 turns it on in a browser, ?v2=0 turns it off */(function(){try{var q=location.search.match(/[?&]v2=([01])/);if(q)localStorage.setItem("dwl_v2",q[1]);var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true||/DiabloWeatherApp/.test(navigator.userAgent);if(localStorage.getItem("dwl_v2")==="1"||(app&&localStorage.getItem("dwl_v2")!=="0"))document.documentElement.classList.add("v2")}catch(e){}})();</script><link rel="stylesheet" href="css/local-v2.css?v=45">
 
 
 
@@ -147,7 +147,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
  let hlHold=false,hlTimer=null;
  const setHL=(h,l,now)=>{const n=el('public-high-low');if(!n||hlHold)return;clearTimeout(hlTimer);
   if(!now&&/\d/.test(String(h))&&/\d/.test(n.textContent)){hlTimer=setTimeout(()=>setHL(h,l,true),1500);return;}
-  if(document.documentElement.classList.contains('v2')){const c=v=>tempColor(parseFloat(v));n.innerHTML='<span>H: <b style="color:'+c(h)+'">'+h+'</b></span><span class="v2-l">L: <b style="color:'+c(l)+'">'+l+'</b></span>';}else n.textContent='H: '+h+'\u2002L: '+l;};
+  if(document.documentElement.classList.contains('v2')){const c=v=>{const t=parseFloat(v);return DWL.tempTextColor?DWL.tempTextColor(t):tempColor(t);};n.innerHTML='<span>H: <b style="color:'+c(h)+'">'+h+'</b></span><span class="v2-l">L: <b style="color:'+c(l)+'">'+l+'</b></span>';}else n.textContent='H: '+h+'\u2002L: '+l;};
  // Long single-block outlooks read better as 2-3 paragraphs: break at sentence ends near even lengths,
  // preferring sentences that open a new time period ("Sunday ...", "Tonight ...", "A stronger system ...").
  function paragraphs(text){
@@ -189,8 +189,8 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
  // One temperature colour scale for the whole site (same as the 10-day cards and the Observation Lab).
  // v2 preview: the temperature map's palette (-20 to 130 °F) everywhere on the page; otherwise the site palette.
  function tempColor(value){return Number.isFinite(value)?(document.documentElement.classList.contains('v2')&&DWL.tempColorMap?DWL.tempColorMap(value):DWL.tempColor(value)):'#68859b';}
- // Calmer, readable temperature colors for the 10-day card (rows and opened days).
- function v2Temp(value){return Number.isFinite(value)&&DWL.tempTextColor?DWL.tempTextColor(value):tempColor(value);}
+ // Calmer, readable temperature colors for the redesigned Local page.
+ function v2Temp(value){return document.documentElement.classList.contains('v2')&&Number.isFinite(value)&&DWL.tempTextColor?DWL.tempTextColor(value):tempColor(value);}
  function iconFile(code){
   if(code===0)return 'sun';if(code<=2)return 'mostlySun';if(code===3)return 'overcast';
   if(code===45||code===48)return 'fog';if(code>=95)return 'storm';
@@ -621,7 +621,8 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
   if(Number.isFinite(m.gust)&&m.gust>=30)s.push('Gusty'+(m.wdir?' '+m.wdir:'')+' winds, with gusts near '+(Math.round(m.gust/5)*5)+' mph'+(m.gustAt!=null?' around '+v2Hr(m.gustAt):'')+'.');
   else if(Number.isFinite(m.wsHi)&&m.wsHi>=15)s.push('Breezy at times'+(m.wdir?' from the '+m.wdir:'')+'.');
   if(Number.isFinite(o.prevHi)&&Number.isFinite(o.hi)&&Math.abs(o.hi-o.prevHi)>=5)s.push((o.hi>o.prevHi?'Noticeably warmer':'Noticeably cooler')+' than '+o.prevDay+', with a high near '+Math.round(o.hi)+'°.');
-  if(s.length<2&&Number.isFinite(m.clAm)&&Number.isFinite(m.clPm)){
+  // Sky trend, only when rain is not the story: 'more sunshine in the afternoon' contradicts a rainy afternoon.
+  if(s.length<2&&!(o.pop>=30)&&Number.isFinite(m.clAm)&&Number.isFinite(m.clPm)){
    if(m.clPm-m.clAm>=30)s.push('Sunshine early gives way to more clouds in the afternoon.');
    else if(m.clAm-m.clPm>=30)s.push('Morning clouds clear to more sunshine in the afternoon.');
    else if(!s.length&&m.clPm<25&&m.clAm<25)s.push('Plenty of sunshine, with a high near '+Math.round(o.hi)+'° and a cool night near '+Math.round(o.lo)+'°.');
@@ -973,7 +974,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    const pops=(stepH===3?[i,i+1,i+2]:[i,i+1]).map(k=>Number(hourly.precipitation_probability?.[k])).filter(Number.isFinite),chance=pops.length?Math.max(...pops):NaN;
    const cc=Number(hourly.cloud_cover?.[i]),baseCode=i===start&&skyOk?(/mostly cloudy/i.test(lastSky.text||'')?2.5:lastSky.code):(hourly.weather_code[i]===3&&Number.isFinite(cc)&&cc<85?2.5:hourly.weather_code[i]);
    const icon=DWL.icon(hourIconCode(baseCode,chance),'',(i===start&&skyOk?lastSky.isDay===0:hourly.is_day?.[i]===0));
-   cards.push({key:hourly.time[i],hour:new Date(hourly.time[i]).toLocaleTimeString('en-US',{hour:'numeric'}),day:new Date(hourly.time[i]).toLocaleDateString('en-US',{weekday:'short'}).toUpperCase(),color:tempColor(tempAt(i)),temp:fmt(tempAt(i)),
+   cards.push({key:hourly.time[i],hour:new Date(hourly.time[i]).toLocaleTimeString('en-US',{hour:'numeric'}),day:new Date(hourly.time[i]).toLocaleDateString('en-US',{weekday:'short'}).toUpperCase(),color:v2Temp(tempAt(i)),temp:fmt(tempAt(i)),
      wind:Number.isFinite(hourly.wind_speed_10m?.[i])?'<div class="public-hour-wind">'+(hourly.wind_speed_10m[i]<1?'Calm':compassOf(hourly.wind_direction_10m?.[i])+' '+Math.round(hourly.wind_speed_10m[i])+'<small> mph</small>')+'</div>':'',
      qpf:(stepH===3?[i,i+1,i+2]:[i,i+1]).reduce((a,k)=>{const v=Number(hourly.precipitation?.[k]);return a+(Number.isFinite(v)&&v>0?v:0);},0),
      src:icon.match(/src="([^"]+)"/)[1],alt:(icon.match(/alt="([^"]*)"/)||[])[1]||'',icon,rain:'<div class="public-hour-rain'+(V2&&!(Math.round(chance/10)*10>=20)&&Number.isFinite(chance)?' v2-lowpop">'+Math.round(chance/10)*10:'">'+(Number.isFinite(chance)&&Math.round(chance/10)*10>=20?Math.min(100,Math.round(chance/10)*10)+'%':'&nbsp;'))+'</div>'});

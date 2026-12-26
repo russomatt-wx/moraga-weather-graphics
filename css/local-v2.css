@@ -832,13 +832,14 @@ html.v2 body.public-mode #public-shell section.dwl-panel .dwl-ph-ic { margin: 0 
 @media (max-width: 385px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(3px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.06); } }
 @media (max-width: 370px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(1px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.15); } }
 
-/* ---------- 10-day: calm palette ----------
-   Color only where it carries information: temperatures and the rain droplet. Everything else is neutral.
-   The panel redefines the shared tokens, so its rows, open day, buttons and links all follow. */
-html.v2 body #public-shell .dwl-panel.v2-days { --v2-cyan: #79C7E2; --v2-cyan-2: #79C7E2; --v2-text: #EDF2F7; --v2-text-2: #C5D2DF; --v2-muted: #8EA6BB;
+/* ---------- Calm palette ----------
+   Color only where it carries information: temperatures, the rain droplet, alerts. Everything else is neutral.
+   The Local page redefines the shared tokens, so every card, row, button and link follows. */
+html.v2 body #public-shell { --v2-cyan: #79C7E2; --v2-cyan-2: #79C7E2; --v2-text: #EDF2F7; --v2-text-2: #C5D2DF; --v2-muted: #8EA6BB;
   --v2-line: rgba(142, 166, 187, .15); --v2-line-2: rgba(142, 166, 187, .2); --v2-edge: rgba(142, 166, 187, .28);
-  --d10-row: #152C40; --d10-inset: #0B1D2E; --d10-amt: #DCE5EF; --d10-dry: #8298AC;
-  background: #102538 !important; border-color: var(--v2-edge) !important; box-shadow: none !important; color: var(--v2-text); }
+  --d10-row: #152C40; --d10-inset: #0B1D2E; --d10-amt: #DCE5EF; --d10-dry: #8298AC; }
+html.v2 body #public-shell :is(.public-hero, section.dwl-panel, .v2-card) { border-color: var(--v2-edge) !important; box-shadow: none !important; }
+html.v2 body #public-shell :is(.public-hero, section.dwl-panel):not(.v2-card) { background: #102538 !important; color: var(--v2-text); }
 html.v2 body #public-shell .dwl-panel.v2-days :is(.dwl-panel-h h2, .v2-dx-lbl, .v2-dx-tt b, .v2-m b) { color: var(--v2-text) !important; -webkit-text-fill-color: currentColor !important; }
 html.v2 body #public-shell .dwl-panel.v2-days[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip { color: var(--v2-muted) !important; }
 /* Rain summary */
@@ -873,3 +874,10 @@ html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-drop { align-self: center; }
 @media (max-width: 599px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --c-pop: 39px !important; } }
 @media (max-width: 370px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --c-pop: 36px !important; } }
+/* The other cards: no glows, soft-white chances, a white outlook headline. Alerts keep their amber, without the halo. */
+html.v2 body #public-shell #public-hourly .public-hour-temp { filter: none !important; }
+html.v2 body #public-shell #public-hourly .public-hour-rain { color: var(--v2-text-2) !important; font-weight: 600 !important; }
+html.v2 body #public-shell #public-hourly .public-hour-rain.v2-lowpop { color: var(--d10-dry) !important; }
+html.v2 body #public-shell .v2-out .public-outlook-headline { color: var(--v2-text) !important; }
+html.v2 body #public-shell .dwl-alert { box-shadow: none !important; }
+html.v2 body.public-mode #public-shell section#public-wear.dwl-panel { box-shadow: none !important; }
