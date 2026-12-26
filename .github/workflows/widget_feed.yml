@@ -2,12 +2,17 @@ name: Widget feed
 # Twice an hour: reads each location's Local page from the published site (scripts/widget_snapshot.js)
 # and publishes one small JSON per location to the widget-data branch, as a single commit that replaces
 # the previous one. The iOS widget reads it from raw.githubusercontent.com.
+# The same run also refreshes the forecast-package branch, which ChatGPT reads to write the Weather Outlooks
+# (docs/CHATGPT.md). It only ever reads the chatgpt-outlooks branch, which belongs to ChatGPT.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'scripts/widget_snapshot.js'
+      - 'scripts/editorial/feed.js'
+      - 'scripts/editorial/package.js'
+      - 'scripts/editorial/checks.js'
       - '.github/workflows/widget_feed.yml'
   schedule:
     - cron: '14,44 * * * *'
@@ -45,3 +50,25 @@ jobs:
           git add *.json
           git commit -q -m "Widget feed $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" widget-data:widget-data
+      # Free data only (this repository and api.weather.gov). A failure here never affects the widget feed above.
+      - name: Forecast package for ChatGPT, and the last good copy of its outlooks
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_FORCE: ${{ github.event_name != 'schedule' }}
+        run: |
+          mkdir -p forecast-package
+          git fetch -q --depth 1 origin forecast-package && git --work-tree=forecast-package checkout FETCH_HEAD -- . || echo 'no previous package'
+          git reset -q
+          git fetch -q --depth 1 origin chatgpt-outlooks && git show FETCH_HEAD:weather-outlooks.json > "$RUNNER_TEMP/outlooks.json" || echo 'no ChatGPT outlooks yet'
+          node scripts/editorial/feed.js widget-data forecast-package "$RUNNER_TEMP/outlooks.json"
+          [ -f forecast-package/.changed ] || exit 0
+          cd forecast-package
+          rm -rf .git .changed
+          git init -q -b forecast-package
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Forecast package $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" forecast-package:forecast-package

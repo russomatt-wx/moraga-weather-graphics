@@ -474,7 +474,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
   if(out.querySelector('.dwl-ph-ic'))out.querySelector('.dwl-ph-ic').innerHTML=V2IC.out;
   [[out,out.querySelector('.dwl-panel-h')],[wear,wear&&wear.querySelector('.dwl-wear-head')]].forEach(([sec,h])=>{if(!sec||!h)return;
    h.insertAdjacentHTML('beforeend','<button type="button" class="v2-hbtn v2-more" aria-expanded="false" aria-label="Show more">'+chev+'</button>');
-   const b=h.lastElementChild;sec.classList.add('v2-clamp');
+   const b=h.lastElementChild;sec.classList.add('v2-clamp');if(sec.classList.contains('v2-expanded')){b.setAttribute('aria-expanded','true');b.setAttribute('aria-label','Show less');}
    b.addEventListener('click',e=>{e.stopPropagation();const o=sec.classList.toggle('v2-expanded');b.setAttribute('aria-expanded',String(o));b.setAttribute('aria-label',o?'Show less':'Show more');});});
   // Today So Far becomes Today's Observations, with the station and the time of its last report.
   if(sofar){const h=sofar.querySelector('h2');if(h)h.textContent='Today’s Observations';const ic=sofar.querySelector('.dwl-ph-ic');if(ic)ic.innerHTML=V2IC.obs;
@@ -1106,7 +1106,25 @@ async function loadChatGPTOutlooks(){
  return chatgptOutlooks;
 }
 // Gemini-written Weather Outlook for every location (public/weather-discussion.json, twice a day by a GitHub Action).
-let geminiDiscussion=null,geminiChecked=0,moragaOutlook=null,editorialOutlooks=null; // editorialOutlooks: public/editorial-outlooks.json (docs/EDITORIAL.md)
+let geminiDiscussion=null,geminiChecked=0,moragaOutlook=null;
+// ChatGPT writes the Weather Outlook in its own file on the chatgpt-outlooks branch, read straight from GitHub: publishing
+// needs no site build, and no forecast job writes there (docs/CHATGPT.md). If that file is unreadable or a location is missing,
+// the last good copy fills in. Same rules as rejected() in scripts/editorial/feed.js.
+const GPT_RAW='https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/',GPT_SHOW_H=36;
+let gptOutlooks={};
+async function gptFile(path){try{const r=await fetch(GPT_RAW+path+'?t='+Math.floor(Date.now()/3e5),{signal:AbortSignal.timeout?.(8000)});return r.ok?await r.json():null;}catch(e){return null;}}
+function gptValid(e,fileTime){
+ if(!e||typeof e.headline!=='string'||!e.headline.trim()||typeof e.full_narrative!=='string'||e.full_narrative.trim().length<200)return null;
+ const at=Date.parse(e.generated_at||fileTime||'');
+ return at<Date.now()+10*60000&&Date.now()-at<GPT_SHOW_H*3600000?{headline:e.headline.trim(),text:e.full_narrative.trim(),at}:null;
+}
+async function loadGptOutlooks(){
+ const out={},add=f=>{for(const k in f?.outlooks||{}){const v=gptValid(f.outlooks[k],f.generated_at);if(v&&!(out[k]?.at>=v.at))out[k]=v;}};
+ add(await gptFile('chatgpt-outlooks/weather-outlooks.json'));
+ if(DWL_LOCATIONS.some(l=>!out[l.key]))add(await gptFile('forecast-package/last-good-outlooks.json'));
+ for(const k in gptOutlooks)if(!out[k]&&Date.now()-gptOutlooks[k].at<GPT_SHOW_H*3600000)out[k]=gptOutlooks[k]; // offline for a moment
+ gptOutlooks=out;
+}
 // Callers during a load share it: drawing before every feed is in would show a backup outlook in place of the current one.
 let outlookLoad=null;
 function loadGeminiDiscussion(){
@@ -1114,7 +1132,7 @@ function loadGeminiDiscussion(){
  geminiChecked=Date.now();return outlookLoad=loadOutlookFeeds();
 }
 async function loadOutlookFeeds(){
- try{const m=await fetch('public/editorial-outlooks.json?t='+Date.now(),{cache:'no-store'});editorialOutlooks=m.ok?await m.json():null;}catch(e){editorialOutlooks=null;}
+ const gpt=loadGptOutlooks();
  try{const m=await fetch('moraga_outlook.json?t='+Date.now(),{cache:'no-store'});moragaOutlook=m.ok?await m.json():null;}catch(e){moragaOutlook=null;}
  try{
   const r=await fetch('public/weather-discussion.json?t='+Date.now(),{cache:'no-store'});
@@ -1123,7 +1141,7 @@ async function loadOutlookFeeds(){
   if(!d.locations||typeof d.locations!=='object')throw Error('Discussion feed schema invalid');
   geminiDiscussion=d;
  }catch(e){geminiDiscussion=null;console.warn('Moraga discussion not used:',e.message)}
- return geminiDiscussion;
+ await gpt;return geminiDiscussion;
 }
 // Headline = the bold hook sentence; body = the rest. Markdown bold markers are removed.
 function splitDiscussion(text){
@@ -1163,12 +1181,18 @@ async function getNwsDiscussion(){
 }
 let outlookAlerts={city:null,events:[]};
 let lastOutlook=null,liveOutlook=-1; // liveOutlook: request id whose live-model outlook is shown
+// The full narrative shows from the start; the arrow still folds it, and a fold stays folded.
+let outlookOpened=false;
+function openOutlook(){
+ if(outlookOpened)return;const sec=document.getElementById('public-discussion')?.closest('section');if(!sec)return;
+ outlookOpened=true;sec.classList.add('v2-expanded');const b=sec.querySelector('.v2-more');if(b){b.setAttribute('aria-expanded','true');b.setAttribute('aria-label','Show less');}
+}
 function nwsWeatherOutlook(afd,d,h){
- // The editorial outlook comes first while it is current: written from this forecast and under 16 hours old.
- const eo=editorialOutlooks?.locations?.[DWL_LOC[city]?.outlook_key||city],eAt=Date.parse(eo?.generated_at||'');
- if(eo&&eo.status==='current'&&typeof eo.full_narrative==='string'&&eo.full_narrative&&eAt<Date.now()+300000&&Date.now()-eAt<16*3600000){
-  set('public-outlook-source','Diablo Weather Lab · Updated '+new Date(eAt).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
-  set('public-outlook-headline',eo.headline);return eo.full_narrative;
+ // ChatGPT's outlook comes first; the last one stays, with its own time, when a new edition is late.
+ const gpt=gptOutlooks[city];
+ if(gpt&&Date.now()-gpt.at<GPT_SHOW_H*3600000){
+  set('public-outlook-source','Diablo Weather Lab · Updated '+new Date(gpt.at).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
+  set('public-outlook-headline',gpt.headline);openOutlook();return gpt.text;
  }
  // Then the Gemini outlook for this location, while it's under 16 hours old.
  const gEntry=geminiDiscussion?.locations?.[DWL_LOC[city]?.outlook_key||city],gAt=Date.parse(gEntry?.updated_at||'');

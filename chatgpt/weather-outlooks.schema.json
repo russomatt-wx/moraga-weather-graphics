@@ -1,0 +1,142 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://russomatt-wx.github.io/moraga-weather-graphics/chatgpt/weather-outlooks.schema.json",
+ "title": "ChatGPT Weather Outlooks (output)",
+ "description": "File weather-outlooks.json on branch chatgpt-outlooks. Written only by ChatGPT.",
+ "type": "object",
+ "required": [
+  "schema_version",
+  "generated_at",
+  "outlooks"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "generated_at": {
+   "type": "string",
+   "description": "When this edition was written, UTC, ending in Z.",
+   "format": "date-time",
+   "pattern": "Z$"
+  },
+  "forecast_package_generated_at": {
+   "type": "string",
+   "description": "generated_at of the forecast package that was used.",
+   "format": "date-time"
+  },
+  "edition": {
+   "type": "string",
+   "description": "Free label, for example \"morning\"."
+  },
+  "outlooks": {
+   "type": "object",
+   "description": "One entry per location key. Aim for all 57. A location left out keeps its last good outlook.",
+   "propertyNames": {
+    "enum": [
+     "Moraga",
+     "Lafayette",
+     "Campolindo",
+     "HappyValley",
+     "Glorietta",
+     "SleepyHollow",
+     "Northgate",
+     "Rossmoor",
+     "Saranap",
+     "PleasantHill",
+     "ClaytonValley",
+     "Clayton",
+     "Martinez",
+     "Danville",
+     "Greenbrook",
+     "Alamo",
+     "Blackhawk",
+     "Diablo",
+     "DoughertyValley",
+     "TwinCreeks",
+     "Dublin",
+     "Pleasanton",
+     "RubyHill",
+     "LivermoreWine",
+     "Springtown",
+     "Sunol",
+     "Montclair",
+     "Piedmont",
+     "Rockridge",
+     "Temescal",
+     "LakeMerritt",
+     "DowntownOakland",
+     "Fruitvale",
+     "Skyline",
+     "BerkeleyHills",
+     "NorthBerkeley",
+     "WestBerkeley",
+     "Albany",
+     "ElCerrito",
+     "Alameda",
+     "OuterSunset",
+     "InnerSunset",
+     "Richmond",
+     "Presidio",
+     "Marina",
+     "NorthBeach",
+     "PacificHeights",
+     "Haight",
+     "NoeValley",
+     "Mission",
+     "PotreroHill",
+     "SoMa",
+     "BernalHeights",
+     "TwinPeaks",
+     "Brentwood",
+     "Sausalito",
+     "Sacramento"
+    ]
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/outlook"
+   }
+  }
+ },
+ "$defs": {
+  "outlook": {
+   "type": "object",
+   "required": [
+    "headline",
+    "full_narrative"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "headline": {
+     "type": "string",
+     "description": "One line, shown above the narrative. Plain text.",
+     "minLength": 5,
+     "maxLength": 120
+    },
+    "full_narrative": {
+     "type": "string",
+     "description": "The text the site shows, complete and unshortened. 2-4 paragraphs, about 120-200 words, separated by a blank line (\\n\\n). Plain text: no Markdown, HTML or links.",
+     "minLength": 200
+    },
+    "immediate_outlook": {
+     "type": "string",
+     "description": "Optional, stored but not shown: the next 24-48 hours."
+    },
+    "weekend_outlook": {
+     "type": "string",
+     "description": "Optional, stored but not shown: how the weekend evolves."
+    },
+    "week_ahead": {
+     "type": "string",
+     "description": "Optional, stored but not shown: the broader pattern for days 3-7."
+    },
+    "generated_at": {
+     "type": "string",
+     "description": "Only if this entry was written at a different time than the file, for example carried over from an earlier edition.",
+     "format": "date-time",
+     "pattern": "Z$"
+    }
+   }
+  }
+ }
+}

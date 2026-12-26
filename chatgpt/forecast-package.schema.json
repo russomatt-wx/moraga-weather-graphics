@@ -1,0 +1,628 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://russomatt-wx.github.io/moraga-weather-graphics/chatgpt/forecast-package.schema.json",
+ "title": "Forecast package (input)",
+ "description": "File forecast-package.json on branch forecast-package. regions/*.json hold the same location entries in smaller files; regional.json holds the same regional block. All arrays inside one table have the same length and order.",
+ "type": "object",
+ "required": [
+  "schema_version",
+  "generated_at",
+  "timezone",
+  "location_count",
+  "unavailable",
+  "regional",
+  "locations"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "generated_at": {
+   "type": "string",
+   "description": "When the package was built, UTC. Copy it to forecast_package_generated_at.",
+   "format": "date-time"
+  },
+  "timezone": {
+   "const": "America/Los_Angeles"
+  },
+  "units": {
+   "type": "object"
+  },
+  "location_count": {
+   "type": "integer"
+  },
+  "unavailable": {
+   "type": "object",
+   "description": "Location key to reason, for locations with no current data. Do not write an outlook for these.",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "regional": {
+   "$ref": "#/$defs/regional"
+  },
+  "locations": {
+   "type": "object",
+   "propertyNames": {
+    "enum": [
+     "Moraga",
+     "Lafayette",
+     "Campolindo",
+     "HappyValley",
+     "Glorietta",
+     "SleepyHollow",
+     "Northgate",
+     "Rossmoor",
+     "Saranap",
+     "PleasantHill",
+     "ClaytonValley",
+     "Clayton",
+     "Martinez",
+     "Danville",
+     "Greenbrook",
+     "Alamo",
+     "Blackhawk",
+     "Diablo",
+     "DoughertyValley",
+     "TwinCreeks",
+     "Dublin",
+     "Pleasanton",
+     "RubyHill",
+     "LivermoreWine",
+     "Springtown",
+     "Sunol",
+     "Montclair",
+     "Piedmont",
+     "Rockridge",
+     "Temescal",
+     "LakeMerritt",
+     "DowntownOakland",
+     "Fruitvale",
+     "Skyline",
+     "BerkeleyHills",
+     "NorthBerkeley",
+     "WestBerkeley",
+     "Albany",
+     "ElCerrito",
+     "Alameda",
+     "OuterSunset",
+     "InnerSunset",
+     "Richmond",
+     "Presidio",
+     "Marina",
+     "NorthBeach",
+     "PacificHeights",
+     "Haight",
+     "NoeValley",
+     "Mission",
+     "PotreroHill",
+     "SoMa",
+     "BernalHeights",
+     "TwinPeaks",
+     "Brentwood",
+     "Sausalito",
+     "Sacramento"
+    ]
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/location"
+   }
+  }
+ },
+ "$defs": {
+  "regional": {
+   "type": "object",
+   "description": "The large-scale picture, shared by all locations.",
+   "properties": {
+    "nws_discussions": {
+     "type": "object",
+     "description": "National Weather Service forecast discussions by office: MTR (Bay Area) and STO (Sacramento). Match a location by its nws_office.",
+     "additionalProperties": {
+      "type": "object",
+      "description": "",
+      "properties": {
+       "issued": {
+        "type": "string"
+       },
+       "short_term": {
+        "type": "string"
+       },
+       "long_term": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "upper_air": {
+     "type": "object",
+     "description": "500 mb heights and 850 mb temperatures, daily.",
+     "properties": {
+      "place": {
+       "type": "string"
+      },
+      "generated_at": {
+       "type": "string"
+      },
+      "days": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": "object",
+        "description": "",
+        "properties": {
+         "day": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         },
+         "z500_m": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "t850_c": {
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "height_change_24h_m": {
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "pressure_sfo_minus_sac_hpa": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "San Francisco minus Sacramento sea-level pressure: positive favors onshore flow, negative offshore."
+    },
+    "coast_to_inland": {
+     "type": "array",
+     "description": "Tomorrow's high, low and rain from the coast to Sacramento.",
+     "items": {
+      "type": "object"
+     }
+    },
+    "ensemble_temperatures": {
+     "type": "object",
+     "description": "GEFS and ECMWF ensemble temperatures for Moraga: [10th percentile, median, 90th percentile].",
+     "properties": {}
+    },
+    "not_available": {
+     "type": "array",
+     "description": "Quantities with no values anywhere in the package. Never state them unless the NWS discussion does.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "map_images": {
+     "type": "array",
+     "description": "Published maps, as images.",
+     "items": {
+      "type": "object",
+      "description": "",
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  },
+  "location": {
+   "type": "object",
+   "required": [
+    "name",
+    "place",
+    "now_local",
+    "days",
+    "rain_periods",
+    "model_guidance",
+    "times"
+   ],
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "Display name, for example \"Reliez Valley, Lafayette\"."
+    },
+    "place": {
+     "type": "string",
+     "description": "City to name in the text."
+    },
+    "neighborhood": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "region": {
+     "type": "string"
+    },
+    "group": {
+     "type": "string",
+     "description": "Which regions/ file holds it."
+    },
+    "nws_office": {
+     "type": "string"
+    },
+    "built_at": {
+     "type": "string"
+    },
+    "now_local": {
+     "type": "string",
+     "description": "Local time the entry was built. \"today\" and \"tomorrow\" count from here."
+    },
+    "today": {
+     "type": "string"
+    },
+    "weekend": {
+     "type": "object"
+    },
+    "current": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "Current conditions on the site."
+    },
+    "alerts": {
+     "type": "array",
+     "description": "Active NWS alerts.",
+     "items": {
+      "type": "object"
+     }
+    },
+    "days": {
+     "type": "array",
+     "description": "The 10-day forecast exactly as the site's cards show it. These numbers win over every other table.",
+     "items": {
+      "type": "object",
+      "description": "",
+      "properties": {
+       "date": {
+        "type": "string"
+       },
+       "day": {
+        "type": "string"
+       },
+       "when": {
+        "type": "string"
+       },
+       "high_f": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "low_f": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "normal_high_f": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "normal_low_f": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "condition": {
+        "type": "string"
+       },
+       "rain_chance_pct": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "rain_in": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "rain_in_if_wetter": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "chance_half_inch_pct": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "wind": {
+        "type": [
+         "object",
+         "null"
+        ]
+       },
+       "model_high_range_f": {
+        "type": "array",
+        "description": "",
+        "items": {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "rain_periods": {
+     "type": "array",
+     "description": "Continuous rain periods with start, end and amount. Use these for timing.",
+     "items": {
+      "type": "object",
+      "description": "",
+      "properties": {
+       "starts": {
+        "type": "string"
+       },
+       "ends": {
+        "type": "string"
+       },
+       "start": {
+        "type": "string"
+       },
+       "end": {
+        "type": "string"
+       },
+       "hours": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "inches": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "start_range_across_models": {
+        "type": "array",
+        "description": "",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "next_7_days_rain_in": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "hourly_24h": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "Hour by hour, next 24 hours, as columns.",
+     "properties": {
+      "time_local": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": "string"
+       }
+      },
+      "temp_f": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "rain_in": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "rain_chance_pct": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "cloud_pct": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "wind_mph": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "gust_mph": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "wind_from": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     }
+    },
+    "site_next_36_hours": {
+     "type": "object",
+     "description": "The site's Next 36 Hours strip, as columns.",
+     "properties": {
+      "time_local": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": "string"
+       }
+      },
+      "temp_f": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "sky": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      },
+      "rain_chance_pct": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     }
+    },
+    "model_guidance": {
+     "type": "object",
+     "description": "Ensembles and individual models, whole calendar days, as columns by date.",
+     "properties": {
+      "dates": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": "string"
+       }
+      },
+      "rain_expected_in": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "rain_wetter_end_in": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "ensemble_chance_pct_at_least_in": {
+       "type": "object",
+       "description": "Share of ensemble members with at least 0.01, 0.1, 0.25 and 0.5 inch."
+      },
+      "ensemble_members": {
+       "type": "array",
+       "description": "",
+       "items": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "rain_by_model_in": {
+       "type": "object"
+      },
+      "high_by_model_f": {
+       "type": "object"
+      },
+      "low_by_model_f": {
+       "type": "object"
+      }
+     }
+    },
+    "models": {
+     "type": "object"
+    },
+    "times": {
+     "type": "object",
+     "description": "When each source was produced."
+    },
+    "not_available": {
+     "type": "array",
+     "description": "Sources missing for this location in this package.",
+     "items": {
+      "type": "string"
+     }
+    },
+    "kept_from_previous_package": {
+     "type": "string",
+     "description": "Present when this entry was carried over, with the reason."
+    }
+   }
+  }
+ }
+}

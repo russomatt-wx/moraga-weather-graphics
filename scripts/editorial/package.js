@@ -1,4 +1,4 @@
-/* Normalized forecast package for the editorial engine: everything the writer may use, nothing it may not.
+/* Normalized forecast for one location, for the Weather Outlook writer (see docs/CHATGPT.md): everything the writer may use.
  *
  * buildPackage(loc, src, now) is pure: src holds the raw inputs (see collect()). An input that is missing or older than
  * its limit is left out and named in `not_available`, so the writer never sees stale numbers and knows what is absent.
@@ -14,7 +14,7 @@ const COAST_TO_INLAND = [['outersunset', 'San Francisco coast'], ['downtownoakla
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const mean = (a) => { const b = a.filter(fin); return b.length ? b.reduce((x, y) => x + y, 0) / b.length : null; };
 const round = (v, d = 0) => (fin(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch (e) { return null; } };
+const files = {}, readJson = (f) => { if (!(f in files)) { try { files[f] = JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch (e) { files[f] = null; } } return files[f]; };
 const localStamp = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
 const dayName = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 const hoursBetween = (a, b) => (Date.parse(b + ':00Z') - Date.parse(a + ':00Z')) / HOUR; // local wall-clock stamps
@@ -148,4 +148,4 @@ function buildPackage(loc, src, now = Date.now()) {
     models: { daily: Object.keys(f.model_daily_inches || {}), short_range: short?.model_sources || [] } };
 }
 
-module.exports = { collect, buildPackage, readJson, fin, mean, dayName, hoursBetween, localStamp, addDays, ROOT, HOUR };
+module.exports = { collect, buildPackage, gridHours, compass, round, amountOf, readJson, fin, mean, dayName, hoursBetween, localStamp, addDays, ROOT, HOUR };

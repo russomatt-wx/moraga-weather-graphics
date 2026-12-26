@@ -1,18 +1,13 @@
 #!/usr/bin/env node
-/* Tests for the editorial engine: node scripts/editorial/test.js   (no network, no key, no cost)
- * The OpenAI side is a local stand-in that checks the request and returns scripted replies. The *_sample.json narratives
- * were written by hand for these tests; they are not OpenAI output. */
+/* Tests for the Weather Outlook checks and the ChatGPT exchange: node scripts/editorial/test.js   (no network)
+ * The *_sample.json narratives were written by hand for these tests. */
 'use strict';
-const http = require('node:http'), assert = require('node:assert'), path = require('node:path');
+const assert = require('node:assert'), path = require('node:path');
 const fx = (n) => JSON.parse(JSON.stringify(require(path.join(__dirname, 'fixtures', n + '.json'))));
-let script = [], seen = [];
-const server = http.createServer((q, r) => { let b = ''; q.on('data', (c) => (b += c)).on('end', () => { seen.push({ body: JSON.parse(b), auth: q.headers.authorization, url: q.url }); const x = script.shift(); r.writeHead(x.http || 200, { 'content-type': 'application/json', 'retry-after': '0' }); r.end(JSON.stringify(x.json)); }); });
-const reply = (e, more = {}) => ({ json: { id: 'resp_1', model: 'test-model', status: 'completed', output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text: typeof e === 'string' ? e : JSON.stringify(e) }] }], usage: { input_tokens: 5000, input_tokens_details: { cached_tokens: 0 }, output_tokens: 1000 }, ...more } });
 let passed = 0; const ok = async (name, f) => { try { await f(); passed++; console.log('ok   ' + name); } catch (e) { process.exitCode = 1; console.log('FAIL ' + name + '\n     ' + e.message.split('\n').slice(0, 6).join('\n     ')); } };
 
-server.listen(0, '127.0.0.1', async () => {
-  process.env.OPENAI_BASE_URL = 'http://127.0.0.1:' + server.address().port + '/v1';
-  const { factProblems, styleProblems } = require('./checks.js'), { write, changed, contradicts, snapshot } = require('./run.js'), ai = require('./openai.js');
+(async () => {
+  const { factProblems, styleProblems } = require('./checks.js'), { keep, LOCATIONS } = require('./feed.js');
   const storm = fx('storm'), dry = fx('dry'), S = fx('storm_sample'), D = fx('dry_sample'), all = (e, p) => [...styleProblems(e, p), ...factProblems(e, p)];
   const wrong = (base, p, add, re) => () => { const e = { ...base, full_narrative: base.full_narrative + ' ' + add }, bad = all(e, p); assert(bad.some((x) => re.test(x)), `not caught: ${add}\n${bad.join('\n')}`); };
   const fine = (base, p, add) => () => assert.deepEqual(all({ ...base, full_narrative: base.full_narrative + ' ' + add }, p), []);
@@ -26,28 +21,17 @@ server.listen(0, '127.0.0.1', async () => {
   ]) await ok('catches: ' + name, wrong(b, p, add, re));
   for (const add of ['Highs stay in the low to mid 50s on Monday.', 'The rain tapers Saturday afternoon, leaving Sunday dry.', 'Another 0.8 inches falls Monday.', 'Monday brings about three-quarters of an inch.', 'Gusts of 35 to 43 mph return Tuesday.', 'Roughly five inches falls over the next seven days in total.', 'Rain ends around 4 PM Saturday.']) await ok('allows: ' + add, fine(S, storm, add));
 
-  await ok('request uses the Responses API with a strict schema and does not store the reply', async () => {
-    script = [reply(S)]; seen = []; const r = await write(storm, 'test', null, 'sk-test'), b = seen[0].body;
-    assert.equal(seen[0].url, '/v1/responses'); assert.equal(seen[0].auth, 'Bearer sk-test'); assert.equal(b.text.format.type, 'json_schema'); assert.equal(b.text.format.strict, true); assert.equal(b.store, false);
-    assert.deepEqual([...b.text.format.schema.required].sort(), Object.keys(b.text.format.schema.properties).sort()); assert.equal(b.text.format.schema.additionalProperties, false); assert.equal(r.usage.calls, 1); assert(!JSON.stringify(b).includes('sk-test'));
-  });
-  await ok('a wrong draft is sent back with the problem and the corrected one is used', async () => { script = [reply({ ...S, full_narrative: S.full_narrative + ' Monday reaches 63 degrees.' }), reply(S)]; seen = []; const r = await write(storm, 'test', null, 'k'); assert.equal(r.usage.calls, 2); assert.equal(r.usage.input_tokens, 10000); assert(/63 degrees/.test(seen[1].body.input[2].content)); });
-  const fails = async (list, kind, calls) => { script = list; seen = []; await assert.rejects(write(storm, 'test', null, 'k'), (e) => e.kind === kind); assert.equal(seen.length, calls); };
-  await ok('two wrong drafts are never published', () => { const x = { ...S, full_narrative: S.full_narrative + ' Gusts hit 90 mph.' }; return fails([reply(x), reply(x)], 'reply', 2); });
-  await ok('incomplete response', () => fails([reply('{"headline":"A', { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } })], 'reply', 1));
-  await ok('refusal', () => fails([{ json: { status: 'completed', output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'no' }] }] } }], 'reply', 1));
-  await ok('bad key is not retried', () => fails([{ http: 401, json: { error: { code: 'invalid_api_key' } } }], 'config', 1));
-  await ok('no credit is not retried', () => fails([{ http: 429, json: { error: { code: 'insufficient_quota' } } }], 'config', 1));
-  await ok('server trouble is retried once', () => fails([{ http: 503, json: {} }, { http: 503, json: {} }], 'temporary', 2));
-
-  const at = Date.parse('2026-12-26T00:03:00Z'), entry = { generated_at: new Date(at - 3 * 36e5).toISOString(), editorial_version: ai.EDITORIAL_VERSION }, last = { snapshot: snapshot(storm) }, alter = (f) => { const p = fx('storm'); f(p); return p; };
-  await ok('same forecast: no new edition', () => assert.equal(changed(storm, last, entry, at), null));
-  await ok('new observation only: no new edition', () => assert.equal(changed(alter((p) => { p.current.temp_f = 44; p.days[0].high_f = 53; }), last, entry, at), null));
-  await ok('small rain change: no new edition', () => assert.equal(changed(alter((p) => { p.days[3].rain_in += 0.2; }), last, entry, at), null));
-  await ok('large rain change: new edition', () => assert.match(changed(alter((p) => { p.days[3].rain_in = 1.6; }), last, entry, at), /Monday rain raised/));
-  await ok('storm timing moved: new edition', () => assert.match(changed(alter((p) => { p.rain_periods[0].start = '2026-12-26T12:00'; }), last, entry, at), /timing/));
-  await ok('large change within two hours waits', () => assert.equal(changed(alter((p) => { p.days[3].rain_in = 1.6; }), last, { ...entry, generated_at: new Date(at - 36e5).toISOString() }, at), null));
-  await ok('new day: new edition', () => assert.equal(changed(alter((p) => { p.now_local = '2026-12-26T04:30'; }), last, entry, at), 'new day'));
-  await ok('saved outlook is retired only when it contradicts the cards', () => { assert.equal(contradicts(alter((p) => { p.days[3].rain_in = 1.2; }), last), false); assert.equal(contradicts(alter((p) => { p.days[3].rain_in = 0; p.days[3].rain_chance_pct = 0; }), last), true); });
-  console.log(`${passed} passed${process.exitCode ? ', some FAILED' : ''}`); server.close();
-});
+  // What ChatGPT publishes, and the last good copy.
+  const now = Date.parse('2026-12-26T14:00:00Z'), at = (h) => new Date(now - h * 36e5).toISOString(), entry = (h, more) => ({ headline: 'Rain returns Saturday', full_narrative: S.full_narrative, ...(h == null ? {} : { generated_at: at(h) }), ...more });
+  const file = (o, h = 0.2) => JSON.stringify({ schema_version: 1, generated_at: at(h), outlooks: o }), everywhere = (f) => Object.fromEntries(LOCATIONS.map((l) => [l.key, f(l)]));
+  const old = { outlooks: everywhere(() => entry(12, { headline: 'Previous edition' })) };
+  await ok('a full edition replaces every location, text untouched', () => { const { kept, check } = keep(file(everywhere(() => entry())), old, null, now); assert.equal(check.accepted, LOCATIONS.length); assert(LOCATIONS.every((l) => kept.outlooks[l.key].full_narrative === S.full_narrative && kept.outlooks[l.key].generated_at === at(0.2))); });
+  await ok('a partial edition keeps the others', () => { const { kept, check } = keep(file({ Moraga: entry() }), old, null, now); assert.equal(kept.outlooks.Moraga.headline, 'Rain returns Saturday'); assert.equal(kept.outlooks.Danville.headline, 'Previous edition'); assert.equal(check.missing.length, LOCATIONS.length - 1); });
+  await ok('broken JSON keeps everything and is reported', () => { const { kept, check } = keep('{"outlooks": {', old, null, now); assert.deepEqual(kept.outlooks, old.outlooks); assert.match(check.error, /not valid JSON/); });
+  await ok('no outlooks object is reported', () => assert.match(keep('{}', old, null, now).check.error, /no "outlooks"/));
+  for (const [n, e, re] of [['short text', entry(null, { full_narrative: 'Rain.' }), /under 200/], ['no headline', entry(null, { headline: '' }), /headline/], ['future time', entry(-5), /future/], ['old time', entry(40), /over 36 hours/], ['bad time', entry(null, { generated_at: 'soon' }), /not a date/], ['wrong type', 'text', /not an object/]])
+    await ok('rejects: ' + n, () => { const { kept, check } = keep(file({ Moraga: e }), old, null, now); assert.match(check.rejected.Moraga, re); assert.equal(kept.outlooks.Moraga.headline, 'Previous edition'); });
+  await ok('an older file never replaces a newer outlook', () => assert.equal(keep(file({ Moraga: entry(20) }), old, null, now).kept.outlooks.Moraga.headline, 'Previous edition'));
+  await ok('an unknown location is reported', () => assert.deepEqual(keep(file({ Orinda: entry() }), old, null, now).check.unknown_keys, ['Orinda']));
+  console.log(`${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
+})();

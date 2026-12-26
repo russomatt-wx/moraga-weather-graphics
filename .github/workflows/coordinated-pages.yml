@@ -1,11 +1,6 @@
 name: Coordinated weather site publication
 on:
   workflow_dispatch:
-    inputs:
-      regenerate_outlook:
-        description: 'Write new OpenAI Weather Outlooks now, even if the forecast has not changed'
-        type: boolean
-        default: false
   push:
     branches: [main]
     paths:
@@ -21,7 +16,6 @@ on:
       - 'css/station.css'
       - 'scripts/station_history.py'
       - 'scripts/moraga_outlook.js'
-      - 'scripts/editorial/**'
       - 'scripts/short_range_forecast.py'
       - 'scripts/public_short_range.py'
       - 'scripts/blend_rules.py'
@@ -359,24 +353,12 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
         run: node scripts/moraga_outlook.js
-      - name: OpenAI Weather Outlook (called only when a location's forecast changes meaningfully; see docs/EDITORIAL.md)
-        continue-on-error: true
-        timeout-minutes: 6
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          OPENAI_REASONING_EFFORT: ${{ vars.OPENAI_REASONING_EFFORT }}
-          OPENAI_OUTLOOK_LOCATIONS: ${{ vars.OPENAI_OUTLOOK_LOCATIONS }}
-          OPENAI_OUTLOOK_DAILY_LIMIT: ${{ vars.OPENAI_OUTLOOK_DAILY_LIMIT }}
-          OUTLOOK_FORCE: ${{ inputs.regenerate_outlook }}
-        run: node scripts/editorial/run.js
       - name: Commit refreshed public station data
         continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add moraga_station_today.json climate_ledger_latest.json weather_outlooks.json moraga_outlook.json hrrr-data/ *_short_range_24h.json
-          if [ -f public/editorial-outlooks.json ]; then git add public/editorial-outlooks.json verification/editorial_state.json; fi
           if ! git diff --cached --quiet; then
             git commit -m "Refresh public weather data and local outlooks [skip ci]"
             for attempt in 1 2 3; do

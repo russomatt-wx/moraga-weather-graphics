@@ -1,6 +1,5 @@
-/* Checks every narrative against the forecast package before it is published (and again on later runs, so a saved
- * narrative that no longer matches the cards is retired). Returns a list of problems in plain words: the list is also
- * what the model is shown when it is asked for a correction. */
+/* Checks a narrative against the forecast package. Returns a list of problems in plain words, published for the writer
+ * in outlook-check.json (scripts/editorial/feed.js). */
 'use strict';
 const { fin } = require('./package.js');
 const DAYS = 'Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday', WET = /\b(rain|rains|rainy|rainfall|showers?|downpours?|wet|soak\w*|drizzle|storms?)\b/i;
