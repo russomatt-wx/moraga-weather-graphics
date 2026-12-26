@@ -55,7 +55,8 @@ research meteorologist explaining the atmosphere: no chart description, no consu
 - Compare the draft with `drivers`, `model_series` and `surface_lows_near_coast` once more before publishing. The checker cannot see everything.
 
 ## Writing an edition
-A scheduled Claude session does this at 4:53 AM and 7:53 PM Pacific, after the early-morning and evening maps.
+A scheduled Claude session does this at 11:17 AM and 7:17 PM Pacific, just after the late-morning and evening maps.
+Its schedule must have this repository attached, or it can write an edition but not push it.
 
 1. `bash scripts/lab/edition.sh start` fetches the data and prints the folder it made. If it says there is nothing new, stop.
 2. Read `brief.json` there. `write` lists the charts that need text; leave the ones in `unchanged` alone. `limits` are rules. Read
