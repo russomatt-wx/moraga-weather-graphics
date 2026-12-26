@@ -447,9 +447,9 @@
   var ACTIONS = [
     [/layers/i, 'layers', 'Dress in layers'], [/pets|livestock|animals/i, 'paw', 'Protect pets & livestock'],
     [/crops|plants|vegetation/i, 'leaf', 'Cover sensitive plants'], [/heater/i, 'flame', 'Use heaters safely'],
-    [/warming cent|cooling cent/i, 'home', 'Find a warming center'], [/turn around|flooded road|flood waters/i, 'car', 'Avoid flooded roads'],
+    [/warming cent|cooling cent/i, 'home', 'Find a warming center'], [/turn around|flooded road|flood waters|barricades|water of unknown depth/i, 'car', 'Avoid flooded roads'], [/flood-prone property/i, 'home', 'Protect flood-prone property'],
     [/hydrat|drink plenty/i, 'water', 'Stay hydrated'], [/secure|loose objects|outdoor objects/i, 'wind', 'Secure outdoor items'],
-    [/power outage|downed (power )?lines|trees/i, 'bolt', 'Prepare for outages'], [/rocks|jetties|beach|surf|water'?s edge/i, 'wave', 'Stay off rocks & jetties'],
+    [/power outage|downed (power )?lines|trees/i, 'bolt', 'Prepare for outages'], [/rocks|jetties|piers|surf\b|water'?s edge/i, 'wave', 'Stay off rocks & jetties'],
     [/travel|drive|driving|motorists/i, 'car', 'Use caution driving'], [/air condition|shade|strenuous/i, 'home', 'Limit time outdoors'],
     [/indoors|shelter/i, 'home', 'Stay indoors']
   ];
@@ -461,9 +461,9 @@
     var where = (sect.WHERE || '').replace(/^(The|Portions of|Parts of)\s+/i, '').replace(/\.$/, '');
     if (here) where = here;
     if (!where) where = String(p.areaDesc || '').split(';')[0];
-    if (where.length > 28) where = where.split(/,| and /)[0].trim();
+    if (!here && where.length > 60) where = where.split(/,| and /)[0].trim();
     var stats = [], m;
-    if ((m = what.match(/(?:temperatures?|lows?|highs?|wind chills?|heat (?:index|indices))[^.]*?(-?\d{1,3})\s*(?:to|-|–)\s*(-?\d{1,3})/i))) stats.push(['thermo', /wind chill/i.test(m[0]) ? 'Wind chill' : 'Temps', m[1] + '–' + m[2] + '°']);
+    if ((m = what.match(/(?:temperatures?|lows?|highs?|wind chills?|heat (?:index|indices))[^.]*?(-?\d{1,3})\s*(?:to|-|–)\s*(-?\d{1,3})\b(?!\s*(?:-|to|ft|feet|foot|inch|mph|kt|knots|miles|percent|%|seconds|hours?|am|pm|\.\d))/i)) && !/\b(?:tides?|waves?|surf|swells?|seas|breakers|flood\w*|inundation|low-lying)\b/i.test(m[0])) stats.push(['thermo', /wind chill/i.test(m[0]) ? 'Wind chill' : 'Temps', m[1] + '–' + m[2] + '°']);
     else if ((m = what.match(/(?:as low as|as high as|near|around)\s+(-?\d{1,3})\s*degrees/i))) stats.push(['thermo', 'Temps', m[1] + '°']);
     if ((m = what.match(/winds?\s+(\d{1,3})\s*(?:to|-|–)\s*(\d{1,3})\s*mph(?:[^.]*?gusts?\s+(?:up to\s+)?(\d{1,3})\s*mph)?/i))) stats.push(['wind', 'Wind', m[1] + '–' + m[2] + ' mph']);
     if ((m = what.match(/gusts?\s+(?:up to\s+)?(\d{1,3})\s*mph/i))) stats.push(['wind', 'Gusts', m[1] + ' mph']);
@@ -491,8 +491,8 @@
     var imp = impacts.split(/(?<=\.)\s/)[0] || '';
     imp = imp.replace(/^[A-Z][a-z]+ conditions will be hazardous,?\s*/i, 'Hazardous, ').replace(/\s+/g, ' ');
     var acts = [], txt = String(p.instruction || '') + ' ' + impacts;
-    ACTIONS.forEach(function (a) { if (acts.length < 3 && a[0].test(txt) && !acts.some(function (x) { return x[1] === a[2]; })) acts.push([a[1], a[2]]); });
-    return { where: where, window: win, summary: first + '.', impact: imp, stats: stats.slice(0, 3), actions: acts };
+    ACTIONS.forEach(function (a) { if (acts.length < 3 && a[0].test(txt) && !acts.some(function (x) { return x[1] === a[2] || x[0] === a[1]; })) acts.push([a[1], a[2]]); });
+    return { where: where, window: win, summary: first + '.', impact: imp, stats: stats.filter(function (x) { return x[0] !== 'pin'; }).slice(0, 3).concat(stats.filter(function (x) { return x[0] === 'pin'; })), actions: acts };
   }
   function alertRich(A) {
     var s = '<div class="dwl-ar-sum"><div><b>' + esc(A.summary) + '</b>' + (A.impact ? '<span>' + esc(A.impact) + '</span>' : '') + '</div></div>';
