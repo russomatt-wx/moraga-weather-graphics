@@ -8,7 +8,7 @@ let passed = 0; const ok = async (name, f) => { try { await f(); passed++; conso
 
 (async () => {
   const { factProblems, styleProblems } = require('./checks.js'), { keep, LOCATIONS } = require('./feed.js');
-  const storm = fx('storm'), dry = fx('dry'), S = fx('storm_sample'), D = fx('dry_sample'), all = (e, p) => [...styleProblems(e, p), ...factProblems(e, p)];
+  const storm = fx('storm'), dry = fx('dry'), S = fx('storm_sample'), D = fx('dry_sample'), all = (e, p) => [...styleProblems(e, p), ...factProblems(e, p)].filter((x) => !/aim for 130-150|must be three paragraphs|reads like a forecast detail/.test(x)); // the fact samples predate the length rule
   const wrong = (base, p, add, re) => () => { const e = { ...base, full_narrative: base.full_narrative + ' ' + add }, bad = all(e, p); assert(bad.some((x) => re.test(x)), `not caught: ${add}\n${bad.join('\n')}`); };
   const fine = (base, p, add) => () => assert.deepEqual(all({ ...base, full_narrative: base.full_narrative + ' ' + add }, p), []);
   await ok('storm sample passes', () => assert.deepEqual(all(S, storm), []));
@@ -21,11 +21,23 @@ let passed = 0; const ok = async (name, f) => { try { await f(); passed++; conso
   ]) await ok('catches: ' + name, wrong(b, p, add, re));
   for (const add of ['Highs stay in the low to mid 50s on Monday.', 'The rain tapers Saturday afternoon, leaving Sunday dry.', 'Another 0.8 inches falls Monday.', 'Monday brings about three-quarters of an inch.', 'Gusts of 35 to 43 mph return Tuesday.', 'Roughly five inches falls over the next seven days in total.', 'Rain ends around 4 PM Saturday.']) await ok('allows: ' + add, fine(S, storm, add));
 
+  const X = require('../../chatgpt/weather-outlooks.example.json').outlooks.Moraga;
+  await ok('the published example meets every rule', () => assert.deepEqual([...styleProblems(X, storm), ...factProblems(X, storm)], []));
+  for (const [n, e, re] of [['too short', { full_narrative: X.full_narrative.slice(0, 500) }, /too short/], ['two paragraphs', { full_narrative: X.full_narrative.replace('\n\n', ' ') }, /three paragraphs/], ['mechanical headline', { headline: 'The wind peaks in the morning, the rain around noon' }, /main weather story/]]) await ok('style: ' + n, () => assert(styleProblems({ ...X, ...e }, storm).some((x) => re.test(x))));
+  for (const add of ['Sunday will be cooler than Saturday, with lows in the upper 30s.', 'The hills pick up about half an inch more rain than the valley on Saturday.', 'Southerly gusts reach the low 30s on Saturday.', 'Sunday separates two very different stretches of rain.']) await ok('allows: ' + add, fine(S, storm, add));
+
   // What ChatGPT publishes, and the last good copy.
   const now = Date.parse('2026-12-26T14:00:00Z'), at = (h) => new Date(now - h * 36e5).toISOString(), entry = (h, more) => ({ headline: 'Rain returns Saturday', full_narrative: S.full_narrative, ...(h == null ? {} : { generated_at: at(h) }), ...more });
   const file = (o, h = 0.2) => JSON.stringify({ schema_version: 1, generated_at: at(h), outlooks: o }), everywhere = (f) => Object.fromEntries(LOCATIONS.map((l) => [l.key, f(l)]));
   const old = { outlooks: everywhere(() => entry(12, { headline: 'Previous edition' })) };
   await ok('a full edition replaces every location, text untouched', () => { const { kept, check } = keep(file(everywhere(() => entry())), old, null, now); assert.equal(check.accepted, LOCATIONS.length); assert(LOCATIONS.every((l) => kept.outlooks[l.key].full_narrative === S.full_narrative && kept.outlooks[l.key].generated_at === at(0.2))); });
+  await ok('an edition is really compared with the package', () => {
+    const { nws_discussion, upper_air, pressure_sfo_minus_sac_hpa, coast_to_inland, next_36_hours, ...loc } = storm, hourly_24h = { time_local: ['2026-12-26T08:00', '2026-12-26T09:00'], temp_f: [52, 53], rain_in: [0.1, 0.1], rain_chance_pct: [90, 90], cloud_pct: [100, 100], wind_mph: [15, 15], gust_mph: [35, 35], wind_from: ['south', 'south'] };
+    const pkg = { regional: { nws_discussions: { MTR: nws_discussion }, upper_air: { days: upper_air }, pressure_sfo_minus_sac_hpa, coast_to_inland }, locations: { Moraga: { ...loc, nws_office: 'MTR', hourly_24h } } };
+    assert.deepEqual(keep(file({ Moraga: { ...X } }), old, pkg, now).check.notes, {});
+    const bad = keep(file({ Moraga: { ...X, full_narrative: X.full_narrative + ' Saturday reaches 81 degrees.' } }), old, pkg, now).check.notes.Moraga; assert(bad.some((x) => /81 degrees/.test(x)) && !bad.some((x) => /could not be compared/.test(x)));
+  });
+  await ok('text reused between locations is reported', () => assert(keep(file({ Moraga: { ...X }, Danville: { ...X } }), old, null, now).check.repeated_text.some((r) => r.locations.length === 2)));
   await ok('a partial edition keeps the others', () => { const { kept, check } = keep(file({ Moraga: entry() }), old, null, now); assert.equal(kept.outlooks.Moraga.headline, 'Rain returns Saturday'); assert.equal(kept.outlooks.Danville.headline, 'Previous edition'); assert.equal(check.missing.length, LOCATIONS.length - 1); });
   await ok('broken JSON keeps everything and is reported', () => { const { kept, check } = keep('{"outlooks": {', old, null, now); assert.deepEqual(kept.outlooks, old.outlooks); assert.match(check.error, /not valid JSON/); });
   await ok('no outlooks object is reported', () => assert.match(keep('{}', old, null, now).check.error, /no "outlooks"/));

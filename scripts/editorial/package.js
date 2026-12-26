@@ -142,10 +142,12 @@ function buildPackage(loc, src, now = Date.now()) {
     current: age(cards.generated_utc) <= 1.5 && fin(c.temp) ? { temp_f: c.temp, condition: c.condition, humidity_pct: c.humidity, dew_point_f: c.dew_point, wind: c.wind, rain_today: c.rain_today, pressure_trend: c.pressure_trend } : null,
     alerts: src.alerts || [], next_36_hours: next, days, rain_periods: rainPeriods(f, days, stamp.slice(0, 13) + ':00'), next_7_days_rain_in: round(days.slice(0, 7).reduce((a, d) => a + d.rain_in, 0), 1),
     upper_air: aloft || [], pressure_sfo_minus_sac_hpa: mi.length ? { now: round(mi[0][1], 1), max: round(Math.max(...mi.map((x) => x[1])), 1), min: round(Math.min(...mi.map((x) => x[1])), 1), note: 'positive favors onshore flow, negative offshore' } : null, coast_to_inland: region,
-    nws_discussion: text ? { issued: text.issued, short_term: section(text.text, /\.(SHORT TERM|NEAR TERM|DISCUSSION|SYNOPSIS)\.\.\./, /\n&&/).slice(0, 5000), long_term: section(text.text, /\.(LONG TERM|EXTENDED)\.\.\./, /\n&&/).slice(0, 5000) } : null,
+    // The whole forecast reasoning: key messages and the latest update often carry the main story. Marine and aviation parts are left out.
+    nws_discussion: text ? { issued: text.issued, key_messages: section(text.text, /\.KEY MESSAGES\.\.\./, /\n&&/), update: section(text.text, /\.UPDATE\.\.\./, /\n&&/),
+      short_term: section(text.text, /\.(SHORT TERM|NEAR TERM|DISCUSSION|SYNOPSIS)\.\.\./, /\n&&/).slice(0, 12000), long_term: section(text.text, /\.(LONG TERM|EXTENDED)\.\.\./, /\n&&/).slice(0, 12000) } : null,
     not_available: [...missing, 'integrated vapor transport values', 'precipitable water values', 'jet stream analysis'],
     times: { forecast_generated_utc: f.generated_utc, cards_read_utc: cards.generated_utc, upper_air_utc: upper?.generated_utc || null, wind_utc: grid?.updateTime || null, nws_discussion_utc: text?.issued || null, valid_through: days[days.length - 1].date },
     models: { daily: Object.keys(f.model_daily_inches || {}), short_range: short?.model_sources || [] } };
 }
 
-module.exports = { collect, buildPackage, gridHours, compass, round, amountOf, readJson, fin, mean, dayName, hoursBetween, localStamp, addDays, ROOT, HOUR };
+module.exports = { collect, buildPackage, gridHours, compass, round, clock, amountOf, readJson, fin, mean, dayName, hoursBetween, localStamp, addDays, ROOT, HOUR };

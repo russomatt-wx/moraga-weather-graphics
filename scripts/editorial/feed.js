@@ -7,7 +7,7 @@
  *    found in outlook-check.json. It never writes to ChatGPT's file or branch. */
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
-const { collect, buildPackage, gridHours, compass, round, readJson, fin, localStamp, HOUR } = require('./package.js');
+const { collect, buildPackage, gridHours, compass, round, clock, readJson, fin, localStamp, HOUR } = require('./package.js');
 const { factProblems, styleProblems } = require('./checks.js');
 const LOCATIONS = readJson('locations.json').locations, MAX_AGE_MIN = 100, KEEP_LAST_H = 12, SHOW_H = 36;
 const NOT_MADE = ['integrated vapor transport values', 'precipitable water values', 'jet stream analysis']; // only map images of these exist
@@ -79,7 +79,7 @@ function rejected(e, fileTime, now) {
   if (t > now + 10 * 60000) return 'generated_at is in the future: write UTC time ending in Z';
   return now - t > SHOW_H * HOUR ? `generated_at is over ${SHOW_H} hours old` : null;
 }
-const whole = (loc, pkg) => ({ ...loc, nws_discussion: pkg.regional.nws_discussions[loc.nws_office] || null, upper_air: pkg.regional.upper_air?.days || [], pressure_sfo_minus_sac_hpa: pkg.regional.pressure_sfo_minus_sac_hpa || null, coast_to_inland: pkg.regional.coast_to_inland || [], next_36_hours: (loc.hourly_24h?.time_local || []).map((_, i) => Object.fromEntries(['temp_f', 'rain_in', 'rain_chance_pct', 'cloud_pct', 'wind_mph', 'gust_mph', 'wind_from'].map((k) => [k, loc.hourly_24h[k][i]]))) });
+const whole = (loc, pkg) => ({ ...loc, nws_discussion: pkg.regional.nws_discussions[loc.nws_office] || null, upper_air: pkg.regional.upper_air?.days || [], pressure_sfo_minus_sac_hpa: pkg.regional.pressure_sfo_minus_sac_hpa || null, coast_to_inland: pkg.regional.coast_to_inland || [], next_36_hours: (loc.hourly_24h?.time_local || []).map((t, i) => ({ from: clock(t), ...Object.fromEntries(['temp_f', 'rain_in', 'rain_chance_pct', 'cloud_pct', 'wind_mph', 'gust_mph', 'wind_from'].map((k) => [k, loc.hourly_24h[k][i]])) })) });
 
 function keep(text, last, pkg, now = Date.now()) {
   const kept = { ...(last?.outlooks || {}) }, check = { checked_at: iso(now), file_read: false, file_generated_at: null, forecast_package_used: null, accepted: 0, rejected: {}, missing: [], unknown_keys: [], notes: {} };
@@ -98,6 +98,9 @@ function keep(text, last, pkg, now = Date.now()) {
       if (notes.length) check.notes[key] = notes;
     }
   }
+  // Every town needs its own text: whole sentences (8+ words) or headlines used for more than one location.
+  const seen = {}; if (file) for (const { key } of LOCATIONS) { const e = file.outlooks[key]; if (typeof e?.full_narrative === 'string') for (const s of new Set([e.headline, ...e.full_narrative.split(/(?<=[.!?])\s+|\n+/)])) if (typeof s === 'string' && (s === e.headline || s.split(/\s+/).length >= 8)) (seen[s.trim()] = seen[s.trim()] || []).push(key); }
+  check.repeated_text = Object.entries(seen).filter(([, k]) => k.length > 1).map(([text, locations]) => ({ text, locations }));
   const times = Object.values(kept).map((e) => e.generated_at).sort();
   return { kept: { schema_version: 1, generated_at: times[times.length - 1] || null, outlooks: kept }, check };
 }
