@@ -777,7 +777,10 @@ html.v2 body #public-shell .dwl-locsheet .local-city { font: 400 13px/1.3 var(--
 html.v2 body #public-shell .dwl-locsheet .dwl-loc-now { display: grid; justify-items: end; gap: 1px; }
 html.v2 body #public-shell .dwl-locsheet .dwl-loc-now b { font: 700 19px/1.15 var(--font-ui), sans-serif; color: #fff; }
 html.v2 body #public-shell .dwl-locsheet .dwl-loc-now small { font: 400 13px/1.3 var(--font-ui), sans-serif; color: var(--v2-text-2); }
-html.v2 body #public-shell .dwl-locsheet .public-location-favorite { right: -6px; width: 44px; height: 44px; border: 0 !important; background: none !important; text-shadow: none; }
+html.v2 body #public-shell .dwl-locsheet .public-location-favorite { right: 0; width: 44px; padding: 0 6px 0 0; text-align: right; height: 44px; border: 0 !important; background: none !important; text-shadow: none; }
 html.v2 body #public-shell .dwl-locsheet .public-location-choice[aria-pressed="true"] .local-neighborhood { color: var(--v2-cyan-2); }
 html.v2 body #public-shell .dwl-locsheet .public-location-choice[aria-pressed="true"] .local-neighborhood::after { content: "  ✓"; white-space: pre; }
 html.v2 body #public-shell .dwl-locsheet .public-location-choice[aria-pressed="true"] .local-city { color: var(--v2-text-2); }
+/* The list only moves up and down, and never drags the sheet or the page behind it along. */
+html.v2 body #public-shell .dwl-locsheet-panel { overflow: hidden; }
+html.v2 body #public-shell .dwl-locsheet .public-locations { overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; }
