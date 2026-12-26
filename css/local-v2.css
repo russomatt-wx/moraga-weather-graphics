@@ -824,3 +824,12 @@ html.v2 body #public-shell .v2-days .v2-daysmore + .dwl-score-link { margin-top:
 /* Every section header starts on the same left edge. */
 html.v2 body.public-mode #public-shell section.dwl-panel > .dwl-panel-h, html.v2 body.public-mode #public-shell section.dwl-panel .dwl-wear-head { padding-left: 0 !important; margin-left: 0 !important; }
 html.v2 body.public-mode #public-shell section.dwl-panel .dwl-ph-ic { margin: 0 !important; }
+/* The square v7 icons fill their column. On phones the icon moves left and the rain figures right, for clear air on both
+   sides of the icon; narrower phones also get a slightly smaller icon. */
+@media (max-width: 599px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(-7px) !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(4px) !important; }
+}
+@media (max-width: 399px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(-3px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.18); } }
+@media (max-width: 385px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(3px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.06); } }
+@media (max-width: 370px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(1px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.15); } }
