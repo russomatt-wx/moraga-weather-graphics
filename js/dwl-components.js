@@ -576,15 +576,25 @@
     [/travel|drive|driving|motorists/i, 'car', 'Use caution driving'], [/air condition|shade|strenuous/i, 'home', 'Limit time outdoors'],
     [/indoors|shelter/i, 'home', 'Stay indoors']
   ];
+  // Flood products list one county per line: "Alameda County in northern California... Contra Costa County in northern California...".
+  function countyList(w) {
+    var parts = w.split(/\.{3}/).map(function (x) { return x.trim().replace(/ in (?:\w+ )?California\.?$/i, ''); }).filter(Boolean);
+    if (!parts.length || !/\.{3}/.test(w) || !parts.every(function (x) { return x.length < 60 && /^[\w .'-]+ County$/.test(x) && !/ in /.test(x); })) return '';
+    if (parts.length === 1) return parts[0];
+    var n = parts.map(function (x) { return x.replace(/ County$/, ''); });
+    if (n.length > 4) return n.slice(0, 3).join(', ') + ' and ' + (n.length - 3) + ' more counties';
+    return n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] + ' counties';
+  }
   // here: the alert zone this location is in (from its NWS forecast zone); otherwise the alert's own WHERE.
   function alertParts(p, here) {
     var d = String(p.description || ''), sect = {};
     d.replace(/\* ?([A-Z][A-Z ]+?)\.\.\.([\s\S]*?)(?=\n\s*\n\* ?[A-Z]|\n\* ?[A-Z][A-Z ]+?\.\.\.|$)/g, function (m, k, v) { sect[k.trim()] = v.replace(/\s+/g, ' ').trim(); });
     var what = sect.WHAT || String(p.headline || '').replace(/ by NWS.*$/, ''), impacts = sect.IMPACTS || '';
-    var where = (sect.WHERE || '').replace(/^(The|Portions of|Parts of)\s+/i, '').replace(/\.$/, '');
+    var where = countyList(sect.WHERE || ''), counties = !!where;
+    if (!where) where = (sect.WHERE || '').replace(/^(The|Portions of|Parts of)\s+/i, '').replace(/\.+$/, '').replace(/ in (?:\w+ )?California$/i, '');
     if (here) where = here;
     if (!where) where = String(p.areaDesc || '').split(';')[0];
-    if (!here && where.length > 60) where = where.split(/,| and /)[0].trim();
+    if (!here && !counties && where.length > 60) where = where.split(/,| and /)[0].trim();
     var stats = [], m;
     if ((m = what.match(/(?:temperatures?|lows?|highs?|wind chills?|heat (?:index|indices))[^.]*?(-?\d{1,3})\s*(?:to|-|–)\s*(-?\d{1,3})\b(?!\s*(?:-|to|ft|feet|foot|inch|mph|kt|knots|miles|percent|%|seconds|hours?|am|pm|\.\d))/i)) && !/\b(?:tides?|waves?|surf|swells?|seas|breakers|flood\w*|inundation|low-lying)\b/i.test(m[0])) stats.push(['thermo', /wind chill/i.test(m[0]) ? 'Wind chill' : 'Temps', m[1] + '–' + m[2] + '°']);
     else if ((m = what.match(/(?:as low as|as high as|near|around)\s+(-?\d{1,3})\s*degrees/i))) stats.push(['thermo', 'Temps', m[1] + '°']);
@@ -594,14 +604,14 @@
     if ((m = what.match(/(?:waves?|seas|surf|breakers)[^.]*?(\d{1,2})\s*(?:to|-|–)\s*(\d{1,2})\s*(?:ft|feet)/i))) stats.push(['wave', 'Waves', m[1] + '–' + m[2] + ' ft']);
     var on = Date.parse(p.onset || p.effective || ''), off = Date.parse(p.ends || p.expires || ''), win = '';
     if (Number.isFinite(on) && Number.isFinite(off) && off > on) {
-      var hrs = Math.round((off - on) / 36e5);
+      var hrs = Math.max(1, Math.round((off - on) / 36e5));
       stats.push([/cold|freeze|frost|winter/i.test(p.event) ? 'snow' : 'clock', 'Duration', hrs < 48 ? hrs + ' hour' + (hrs === 1 ? '' : 's') : Math.round(hrs / 24) + ' days']);
-      var f = function (t, o) { return new Date(t).toLocaleString('en-US', Object.assign({ timeZone: 'America/Los_Angeles', hour: 'numeric' }, o || {})).replace(':00', ''); };
-      var dayOn = f(on, { weekday: 'short', hour: undefined }), dayOff = f(off, { weekday: 'short', hour: undefined });
+      var f = function (t, o) { return new Date(t).toLocaleString('en-US', Object.assign({ timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }, o || {})).replace(':00', ''); };
+      var dayOn = f(on, { weekday: 'short', hour: undefined, minute: undefined }), dayOff = f(off, { weekday: 'short', hour: undefined, minute: undefined });
       win = dayOn + ' ' + f(on) + ' – ' + (dayOn === dayOff ? '' : dayOff + ' ') + f(off);
     }
     if (where) stats.push(['pin', 'Area', where]);
-    var first = what.replace(/\s+expected\.?$/i, '').replace(/\.$/, '');
+    var first = what.replace(/(\s+(?:is|are|will be))?\s+expected\.?$/i, function (m, verb) { return verb ? m : ''; }).replace(/\.$/, '');
     first = first.replace(/temperatures? as (low|high) as (-?\d+) to (-?\d+) degrees/i, 'temps $2–$3°').replace(/(-?\d+) to (-?\d+) degrees/i, '$1–$2°')
       .replace(/^(\w+) conditions with /i, function (m, w) { return 'A ' + w.toLowerCase() + ' stretch with '; }).replace(/ miles per hour/gi, ' mph').replace(/(\d+) to (\d+) mph/gi, '$1–$2 mph');
     // Combined NWS products ("For the Coastal Flood Advisory, ... For the Coastal Flood Warning, ..."): keep only this alert's part.

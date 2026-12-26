@@ -879,3 +879,12 @@ html.v2 body #public-shell #public-hourly .public-hour-rain.v2-lowpop { color: v
 html.v2 body #public-shell .v2-out .public-outlook-headline { color: var(--v2-text) !important; }
 html.v2 body #public-shell .dwl-alert { box-shadow: none !important; }
 html.v2 body.public-mode #public-shell :is(section.dwl-panel, #public-wear, #public-sofar) { box-shadow: none !important; }
+/* Current conditions on phones: the middle column is wider, so "WSW 12 mph" clears its divider. */
+@media (max-width: 599px) {
+  html.v2 body.public-mode #public-shell .dwl-now-tiles, html.v2 body.public-mode #public-shell .dwl-now-row { grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .9fr) !important; }
+  html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(3), html.v2 body.public-mode #public-shell .dwl-now-sun > span:nth-child(2) { padding-left: 7px !important; padding-right: 0 !important; column-gap: 6px; }
+}
+@media (max-width: 389px) {
+  html.v2 body.public-mode #public-shell .dwl-now-tiles > div > b, html.v2 body.public-mode #public-shell .dwl-now-row b { font-size: 14.5px !important; }
+  html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(3) > b { font-size: 13.5px !important; letter-spacing: -.2px !important; }
+}
