@@ -82,6 +82,33 @@ export async function wuToday(station, env, log) {
   } catch (_) { log.push(station + ' today: error'); return null; }
 }
 
+// Fog seen in daylight that never lifted. Once the sun is too low for the sunlight check, this looks back at the
+// station's day: dim light and saturated air while the sun was up, and saturated air ever since, without rain.
+// Dew on a clear evening fails it, because that afternoon was bright or dry. Uses the same cached feed as wuToday.
+export async function fogSinceDaylight(city, env, log, now = Date.now()) {
+  const station = WU_STATIONS[city], at = TOWN_COORDS[city];
+  if (!wuKey(env) || !station || !at) return false;
+  try {
+    const data = await getJson(pwsUrl('observations/all/1day', station, wuKey(env)), 240, log, station + ' 1day');
+    const obs = (data?.observations || []).map((ob) => {
+      const t = Date.parse(ob.obsTimeUtc || ''), i = ob.imperial || {};
+      return { t, elev: sunElevation(at[0], at[1], new Date(t)), rh: num(ob.humidityAvg), temp: num(i.tempAvg), dew: num(i.dewptAvg),
+               sun: num(ob.solarRadiationHigh ?? ob.solarRadiationAvg), rain: num(i.precipTotal) };
+    }).filter((o) => Number.isFinite(o.t) && o.t <= now && now - o.t < 16 * 3600000).sort((a, b) => a.t - b.t);
+    const lastHigh = obs.filter((o) => o.elev >= 15).pop();
+    if (!lastHigh || now - obs[obs.length - 1].t > 45 * 60000) return false;
+    const run = obs.filter((o) => o.t >= lastHigh.t - 90 * 60000);
+    const lit = run.filter((o) => o.elev >= 15 && o.sun !== null);
+    if (run.length < 12 || lit.length < 6) return false;
+    const wet = run.filter((o) => o.rh !== null && o.rh >= 97 && !(o.temp !== null && o.dew !== null && o.temp - o.dew > 1.5));
+    if (wet.length < run.length * 0.9) return false;
+    const light = lit.reduce((a, o) => a + o.sun / clearSkyGhi(o.elev), 0) / lit.length;
+    if (!(light < 0.55)) return false;
+    const rain = run.map((o) => o.rain).filter((v) => v !== null);
+    return !(rain.length && rain[rain.length - 1] - rain[0] > 0.02);
+  } catch (_) { log.push(station + ' fog: error'); return false; }
+}
+
 // A past local day's observed high/low/rain from a station's full history (for forecast verification).
 export async function wuDay(station, date, env, log) {
   if (!wuKey(env) || !station || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;

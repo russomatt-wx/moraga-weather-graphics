@@ -3,7 +3,7 @@ import LOCATIONS from '../locations.json';
 import { AlertPush, handlePush, runAlertCheck } from './push.js';
 import { handleStation } from './station.js';
 import { runFreshnessCheck, freshnessReport } from './freshness.js';
-import { WU_STATIONS, WU_PRIMARY, TOWN_COORDS, LOCATION_IDS, wuCurrent, wuToday, wuDay, wuDayObs, skyFor, wuKeyShape, sunElevation } from './wu.js';
+import { WU_STATIONS, WU_PRIMARY, TOWN_COORDS, LOCATION_IDS, wuCurrent, wuToday, wuDay, wuDayObs, skyFor, fogSinceDaylight, wuKeyShape, sunElevation } from './wu.js';
 // Rain the station is measuring right now beats any sky estimate (airport reports lag passing bands).
 // A station's rain rate only overrides the sky when it's believable. One bucket tip (0.01 in/hr) can come
 // from a sprinkler, dew or a stray drop and lingers for an hour, so a trace rate needs support:
@@ -25,7 +25,7 @@ function rainingSky(rate, sky, city, humidity, today) {
 // Valley fog the airports can't see (Lamorinda, San Ramon Valley): the station itself is saturated
 // (dew point within ~1.5°F, 97%+ humidity) in calm air. Rain wins. Once the sun is up, the sunlight sensor
 // decides: dim light = fog, near-normal light = burned off. With no usable sunlight reading it's "Patchy fog".
-function fogSky(sky, o, city) {
+async function fogSky(sky, o, city, env, log) {
   if (!o) return sky;
   if (sky && Number(sky.code) >= 51) return sky;
   const rh = Number(o.humidity_pct), t = Number(o.temperature_f), td = Number(o.dew_point_f), w = Number(o.wind_mph);
@@ -36,9 +36,11 @@ function fogSky(sky, o, city) {
   if (Number.isFinite(ratio) && ratio >= 0.55) return sky;
   // No sunlight reading (night): home-station humidity sensors read 97-99% from dew on clear, calm nights,
   // so fog also needs a nearby airport (within 15 mi) seeing reduced visibility (under ~5 miles).
-  if (!Number.isFinite(ratio) && !(Number(sky?.near_vis_m) < 8000)) return sky;
+  // Or fog that was here in daylight and hasn't lifted, unless the sky report is now clear.
+  const lasting = !Number.isFinite(ratio) && !(Number(sky?.code) < 2) && await fogSinceDaylight(city, env, log);
+  if (!Number.isFinite(ratio) && !lasting && !(sky?.near_vis_m != null && Number(sky.near_vis_m) < 8000)) return sky;
   const c = TOWN_COORDS[city], day = c ? sunElevation(c[0], c[1]) > 0 : !!sky?.is_day;
-  return { text: Number.isFinite(ratio) ? 'Fog' : 'Patchy fog', code: 45, is_day: day, source: 'station_saturation',
+  return { text: Number.isFinite(ratio) || lasting ? 'Fog' : 'Patchy fog', code: 45, is_day: day, source: lasting ? 'station_fog_since_daylight' : 'station_saturation',
            humidity_pct: rh, ...(Number.isFinite(ratio) ? { clear_sky_ratio: ratio } : {}), sky_without_fog: sky?.text || null };
 }
 export { AlertPush };
@@ -291,13 +293,13 @@ export default {
     // else NOAA's corrected current-conditions estimate. Both are licence-free.
     if (!WU_STATIONS[city]) {
       const pub = await publicObservation(city, wuLog);
-      if (pub) { const body = {...pub, city, sky: await sky(null)}; body.sky = fogSky(body.sky, body, city); Object.assign(body, await extras(body)); return Response.json(body, {headers:{...cors,'Cache-Control':'public, max-age=120'}}); }
+      if (pub) { const body = {...pub, city, sky: await sky(null)}; body.sky = await fogSky(body.sky, body, city, env, wuLog); Object.assign(body, await extras(body)); return Response.json(body, {headers:{...cors,'Cache-Control':'public, max-age=120'}}); }
       return Response.json({error:'No fresh public observation', city, diagnostics: wuLog}, {status:503, headers:cors});
     }
     // Hand-picked Weather Underground station first (needs WU_API_KEY); Xweather below is the fallback.
     if (WU_PRIMARY.has(city) && String(env.WU_API_KEY || '').trim()) {
       const wu = await wuCurrent(WU_STATIONS[city], env, wuLog);
-      if (wu) { const body = {...wu, city, station_selection:'weather_underground', sky: rainingSky(wu.precip_rate_in_hr, await sky(wu.solar_radiation_wm2), city, wu.humidity_pct, wu.precip_today_in), source:'Weather Underground'}; body.sky = fogSky(body.sky, body, city); Object.assign(body, await extras(body)); return Response.json({...body, diagnostics: wuLog.length ? wuLog : undefined}, {headers:cors}); }
+      if (wu) { const body = {...wu, city, station_selection:'weather_underground', sky: rainingSky(wu.precip_rate_in_hr, await sky(wu.solar_radiation_wm2), city, wu.humidity_pct, wu.precip_today_in), source:'Weather Underground'}; body.sky = await fogSky(body.sky, body, city, env, wuLog); Object.assign(body, await extras(body)); return Response.json({...body, diagnostics: wuLog.length ? wuLog : undefined}, {headers:cors}); }
     }
     if (!env.XWEATHER_CLIENT_ID || !env.XWEATHER_CLIENT_SECRET) return Response.json({error:'Live service not configured'},{status:503,headers:cors});
     let station = city === 'moraga' ? STATION : (city === 'lafayette' ? env.LAFAYETTE_STATION_ID : city === 'greenbrook' ? env.GREENBROOK_STATION_ID : city === 'danville' ? env.DANVILLE_STATION_ID : null);
@@ -427,7 +429,7 @@ export default {
         diagnostics:wuLog.length?wuLog:undefined,
         source:'Xweather'
       };
-      xbody.sky = fogSky(xbody.sky, xbody, city);
+      xbody.sky = await fogSky(xbody.sky, xbody, city, env, wuLog);
       if (!xbody.daily_extrema || xbody.daily_extrema.date) Object.assign(xbody, await extras(xbody));
       if (!Number.isFinite(xbody.daily_high_f) && xbody.daily_extrema?.complete) Object.assign(xbody, { daily_high_f: xbody.daily_extrema.high_f, daily_low_f: xbody.daily_extrema.low_f, daily_date: xbody.daily_extrema.date });
       xbody.diagnostics = wuLog.length ? wuLog : undefined;
