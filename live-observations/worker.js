@@ -149,7 +149,9 @@ async function publicToday(id, log, airport = false) {
   } catch (_) { log.push(id + ' today error'); return null; }
 }
 async function publicObservation(city, log) {
-  const [choice, health] = await Promise.all([siteJson('verification/public_stations.json', 3600), siteJson('verification/public_station_health.json', 3600)]);
+  let [choice, health] = await Promise.all([siteJson('verification/public_stations.json', 3600), siteJson('verification/public_station_health.json', 3600)]);
+  // A location added within the hour isn't in the cached list yet: read a fresh copy.
+  if (choice && !choice[city]) choice = await siteJson('verification/public_stations.json?for=' + city, 300) || choice;
   const dropped = new Set((health?.stations || []).filter((s) => s.town === city && s.status === 'drop').map((s) => s.station));
   const list = (choice?.[city]?.stations || []).filter((s) => !dropped.has(s.id));
   const nowcast = async () => { const n = await siteJson('nowcast_current.json', 600), e = n?.towns?.[city]; return e && Number.isFinite(e.estimate_f) && Date.now() - Date.parse(e.valid_utc) < 3 * 3600000 ? e : null; };
