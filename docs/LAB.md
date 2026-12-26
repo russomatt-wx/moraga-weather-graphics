@@ -4,8 +4,7 @@ Numbers first, then words. The Lab's charts are turned into one small package of
 session, not an API) writes from that package only; a checker rejects anything the numbers do not support. Nothing here
 changes a forecast, a weight or a bias correction.
 
-**Status: phase 1.** The package, run history and checker exist. Phase 1b adds
-physical drivers, a second model and working hypotheses. Nothing is written on a schedule or shown on the site yet.
+Analyses are written twice a day, kept on the `lab-intelligence` branch, and shown in the Lab.
 
 | Piece | Where |
 |---|---|
@@ -14,7 +13,9 @@ physical drivers, a second model and working hypotheses. Nothing is written on a
 | Package and run history | `lab-data` branch: `package.json`, `runs/<cycle>.json` (last 20 runs) |
 | Checker | `scripts/lab/check.py package.json analyses.json` |
 | Hypothesis scoring | `scripts/lab/hypotheses.py package.json hypotheses.json` |
-| Publisher | `scripts/lab/publish.py package.json draft.json <dir>`; `--what-to-write` lists what changed |
+| Publisher | `scripts/lab/publish.py package.json draft.json <dir>`; `--brief` prints what the writer needs |
+| Edition script | `scripts/lab/edition.sh` |
+| Display | `js/lab-intel.js`, end of `css/site.css` |
 | Tests | `python scripts/lab/test.py` |
 
 ## Package
@@ -52,6 +53,23 @@ research meteorologist explaining the atmosphere: no chart description, no consu
 - Name a process only while `drivers` lists it as active. Say "may" for anything the grid cannot resolve, such as fog or a rain shadow.
 - Do not describe cloud or sunshine from upper-air data. Give a probability where the package has one.
 - Compare the draft with `drivers`, `model_series` and `surface_lows_near_coast` once more before publishing. The checker cannot see everything.
+
+## Writing an edition
+A scheduled Claude session does this at 4:53 AM and 7:53 PM Pacific, after the early-morning and evening maps.
+
+1. `bash scripts/lab/edition.sh start` fetches the data and prints the folder it made. If it says there is nothing new, stop.
+2. Read `brief.json` there. `write` lists the charts that need text; leave the ones in `unchanged` alone. `limits` are rules. Read
+   `hypotheses`: they are already scored on the new data.
+3. Write `draft.json` there: `schema_version` 1, `package_id` and `generated_at` (now, UTC, ending in Z), `synoptic_intelligence`,
+   `working_hypothesis`, and `charts` with each chart's `model`, `model_run`, `valid_time` and `fingerprint` copied from the brief. Follow
+   `scripts/lab/fixtures/sample.json` for the shape and the voice, never for the facts. To keep an open hypothesis, copy its seven fields exactly.
+   When its window has closed, or it is no longer the most consequential question, write a new one with a new id (`YYYY-MM-DD-few-words`).
+4. Read the draft against the brief once more, sentence by sentence. Is every cause supported? Is every value from the right place and hour?
+5. `bash scripts/lab/edition.sh publish` checks it and pushes to `lab-intelligence`. Fix what it reports and run it again, up to four times. A chart that
+   still fails is left out. Never change the checker, the package or the archive to get a draft through.
+
+The writer changes nothing else: no forecast, no workflow, no other branch. `js/lab-intel.js` shows the file on the site. A map's text shows
+as current only while that exact run and hour is on the page; when a newer map arrives it folds away under its own time.
 
 ## Hypotheses
 Each test names a quantity in `model_series`, a window, a statistic, and thresholds that support or oppose it. The code, not the writer, sets the status:
