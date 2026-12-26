@@ -83,6 +83,7 @@ html.v2 .v2-expanded .v2-more .v2-hchev { transform: rotate(-135deg); margin-top
 html.v2 body #public-shell .public-hero .dwl-now { padding: 0 !important; }
 html.v2 body #public-shell .dwl-now-time { display: flex !important; align-items: center; gap: 8px; margin: 0 0 6px !important; font: 500 12.5px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; letter-spacing: 0 !important; text-transform: none !important; }
 html.v2 .v2-cc-t { font: 800 15px/1.1 var(--font-ui), sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; margin-right: auto; }
+html.v2 .v2-cc-t#v2-greet { font-size: 19px; font-weight: 700; line-height: 1.2; letter-spacing: 0; text-transform: none; }
 html.v2 body #public-shell #public-current-time::before { content: 'Updated '; }
 html.v2 body #public-shell #public-current-time { color: var(--v2-text-2) !important; font-weight: 500 !important; letter-spacing: 0 !important; }
 html.v2 body #public-shell .dwl-push-btn { font-size: 0 !important; padding: 0 !important; width: 30px; height: 30px; min-height: 0 !important; display: inline-grid !important; place-items: center; border-radius: 50% !important; border: 1px solid var(--v2-line-2) !important; background: none !important; }
@@ -245,8 +246,14 @@ html.v2 body #public-shell #public-wear .dwl-wear-head > svg { flex: 0 0 auto; }
 html.v2 body #public-shell #public-wear .dwl-wear-body { display: block !important; padding: 0 !important; background: none !important; border: 0 !important; }
 html.v2 body #public-shell #wear-title { display: block; font: 700 19px/1.25 var(--font-ui), sans-serif !important; color: #fff !important; margin: 0 0 4px !important; }
 html.v2 body #public-shell #wear-why { font: 400 14.5px/1.45 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; margin: 0 !important; }
-html.v2 body #public-shell #public-wear.v2-clamp:not(.v2-expanded) .dwl-wear-chips, html.v2 body #public-shell #public-wear.v2-clamp:not(.v2-expanded) .dwl-wear-note { display: none !important; }
-html.v2 body #public-shell #public-wear .dwl-wear-chips { margin-top: 10px !important; }
+/* Folded: the headline and what to put on. Open: the reasoning too. */
+html.v2 body #public-shell #public-wear.v2-clamp:not(.v2-expanded) #wear-why, html.v2 body #public-shell #public-wear.v2-clamp:not(.v2-expanded) .dwl-wear-note { display: none !important; }
+html.v2 body #public-shell #public-wear #wear-why { font-size: 16px !important; color: #eaf2fa !important; }
+html.v2 body #public-shell #public-wear .dwl-wear-head { margin-bottom: 0 !important; }
+html.v2 body #public-shell #public-wear .dwl-wear-chips { margin-top: 8px !important; flex-direction: row !important; gap: 6px 14px !important; }
+html.v2 body #public-shell #public-wear .dwl-wear-chips li { font: 500 14px/1.3 var(--font-ui), sans-serif !important; color: #eaf2fa !important; white-space: normal; }
+html.v2 body #public-shell #public-wear .dwl-wear-chips svg { width: 21px !important; height: 21px !important; }
+html.v2 body #public-shell #public-wear[data-day="Tomorrow"] .dwl-wear-badge { display: inline-block !important; margin-left: 2px; }
 html.v2 body #public-shell #public-sofar .dwl-sofar-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 !important; text-align: center; padding: 4px 0 10px !important; border-bottom: 1px solid var(--v2-line); background: none !important; border-radius: 0 !important; }
 html.v2 body #public-shell #public-sofar .dwl-sofar-grid > div { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; display: flex !important; flex-direction: column; gap: 4px; align-items: center; }
 html.v2 body #public-shell #public-sofar .dwl-sofar-grid span { font: 500 13px/1.2 var(--font-ui), sans-serif !important; color: var(--v2-text-2) !important; text-transform: none !important; letter-spacing: 0 !important; }
@@ -321,7 +328,10 @@ html.v2 body #public-shell .v2-card:focus-visible, html.v2 .v2-card-link:focus-v
   html.v2 body #public-shell > .public-hero { grid-column: 1; align-self: stretch; }
   html.v2 body #public-shell > .v2-h36 { grid-column: 2; align-self: stretch; }
   html.v2 body #public-shell > .v2-days { grid-column: 1; }
-  html.v2 body #public-shell > .v2-side { grid-column: 2; }
+  /* The outlook sits under the 10-day; the side cards run beside both. */
+  html.v2 body.public-mode #public-shell { grid-auto-flow: row dense; }
+  html.v2 body #public-shell > .v2-out { grid-column: 1; }
+  html.v2 body #public-shell > .v2-side { grid-column: 2; grid-row: span 2; }
   html.v2 body #public-shell > .dwl-locsheet { grid-column: auto; }
   html.v2 body #public-shell .dwl-toggle.dwl-nav4 { justify-content: flex-start; margin: 4px 0 0 !important; max-width: none; }
   html.v2 body #public-shell .dwl-nav4 > * { flex: 0 0 auto; padding: 0 22px !important; }
@@ -436,11 +446,13 @@ html.v2 body.public-mode #public-shell .dwl-now-alerts .dwl-alert > summary { pa
 html.v2 body.public-mode #public-shell #public-hourly .public-hour > strong:first-of-type { font-size: 14px !important; font-weight: 650 !important; color: #e2ecf5 !important; }
 html.v2 body.public-mode #public-shell #public-hourly .public-hour-rain { display: block !important; min-height: 13px; font-size: 12px !important; }
 html.v2 body.public-mode #public-shell #public-hourly .public-hour-rain.v2-lowpop::after { content: '%'; }
-/* Outlook: the first paragraph in full (no mid-sentence cut); the chevron shows the rest */
+/* Outlook: headline and first sentence (no mid-sentence cut); the text or the chevron opens the rest */
 html.v2 body.public-mode #public-shell .v2-clamp:not(.v2-expanded) #public-discussion { display: block !important; -webkit-line-clamp: unset; overflow: visible; }
 html.v2 body.public-mode #public-shell .v2-out .v2-op { display: block; margin: 0 0 14px; }
 html.v2 body.public-mode #public-shell .v2-out .v2-op:last-child { margin-bottom: 0; }
 html.v2 body.public-mode #public-shell .v2-out.v2-clamp:not(.v2-expanded) .v2-op-more { display: none; }
+html.v2 body.public-mode #public-shell .v2-out.v2-has-more.v2-clamp:not(.v2-expanded) .v2-op:first-child { margin: 0; cursor: pointer; }
+html.v2 body.public-mode #public-shell .v2-out.v2-has-more.v2-clamp:not(.v2-expanded) .v2-op:first-child::after { content: ' Read more'; color: var(--v2-cyan-2); font-weight: 650; white-space: nowrap; }
 html.v2 body.public-mode #public-shell .v2-out:not(.v2-has-more) .v2-more { display: none !important; }
 /* Estimate test lives in the Lab in this preview */
 html.v2 body:not(.public-mode) main > #estimate-test { margin: 12px 0; }
