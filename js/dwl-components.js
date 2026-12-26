@@ -72,6 +72,18 @@
     return 'rgb(' + S[S.length - 1][1].join(',') + ')';
   }
 
+  // Daily rainfall, inches -> one solid color, on a fixed scale for every location and day (not intensity or warning level).
+  // A missing or invalid amount returns '' so the caller keeps its default color: unknown is not the same as dry.
+  var RAIN_STOPS = [[0, '#94A3B8'], [0.01, '#82C9F5'], [0.25, '#32CDE8'], [0.75, '#39D58B'], [1.5, '#E4DC48'], [2.5, '#FFA343'], [4, '#FF6262']].map(function (a) {
+    return [a[0], [1, 3, 5].map(function (i) { return parseInt(a[1].slice(i, i + 2), 16); })]; });
+  function rainColor(inches) {
+    if (typeof inches !== 'number' || !Number.isFinite(inches) || inches < 0) return '';
+    var S = RAIN_STOPS, x = Math.min(inches, S[S.length - 1][0]), k = 1;
+    while (x > S[k][0]) k++;
+    var a = S[k - 1], b = S[k], w = (x - a[0]) / (b[0] - a[0]);
+    return 'rgb(' + a[1].map(function (v, i) { return Math.round(v + (b[1][i] - v) * w); }).join(',') + ')';
+  }
+
   // WMO weather code -> transparent illustrated icon (weather-icons/v5/*.png).
   var ICON_LABEL = {
     sun: 'Sunny', mostlySun: 'Mostly sunny', partly: 'Partly cloudy', overcast: 'Cloudy', fog: 'Fog',
@@ -125,7 +137,7 @@
     var popN = parseFloat(o.pop), amtN = parseFloat(String(o.amount || '').replace(/[^0-9.]/g, ''));
     var dry = (!o.amount || (/^0?\.00/.test(String(o.amount).trim()) && amtN === 0)) && !(popN >= 20);
     var rainLine = !dry && (o.pop || o.amount)
-      ? '<div class="dwl-day-rain"><i class="dwl-day-drop" aria-hidden="true"></i>' + (o.pop ? '<span>' + esc(o.pop) + '</span>' : '') +
+      ? '<div class="dwl-day-rain"' + (rainColor(o.rainIn) ? ' style="--rain-amt:' + rainColor(o.rainIn) + '"' : '') + '><i class="dwl-day-drop" aria-hidden="true"></i>' + (o.pop ? '<span>' + esc(o.pop) + '</span>' : '') +
         (o.pop && o.amount ? '<span class="dwl-day-dot" aria-hidden="true">·</span>' : '') +
         (o.amount ? '<span class="dwl-day-amount">' + esc(o.amount) + '</span>' : '') + '</div>'
       : '';
@@ -398,11 +410,12 @@
     if (!r) return o;
     if (r.chance < 20 && r.amount < 0.025) {
       var c = r.cloud === null ? 50 : r.cloud;
-      o.pop = ''; o.amount = '';
+      o.pop = ''; o.amount = ''; o.rainIn = r.amount;
       var sk = skyFromCover(c, r.night);
       o.iconCode = sk.code; o.night = r.night; o.condition = sk.text;
     } else {
       o.pop = Math.max(20, r.chance) + '%';
+      o.rainIn = r.amount;
       // Same precision as the 36-hour rain bars (hundredths), so the two add up.
       o.amount = r.amount < 0.005 ? '0.00″' : r.amount < 0.01 ? '<0.01″' : r.amount.toFixed(2) + '″';
       o.iconCode = r.chance >= 60 ? 61 : 80;
@@ -500,7 +513,7 @@
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
-  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
+  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
     publishBlend: publishBlend, blendReady: blendReady, moragaBlend: moragaBlend };
 
   // Section tabs: highlight the tab for the section currently in view.
