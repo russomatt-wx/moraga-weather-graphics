@@ -824,12 +824,52 @@ html.v2 body #public-shell .v2-days .v2-daysmore + .dwl-score-link { margin-top:
 /* Every section header starts on the same left edge. */
 html.v2 body.public-mode #public-shell section.dwl-panel > .dwl-panel-h, html.v2 body.public-mode #public-shell section.dwl-panel .dwl-wear-head { padding-left: 0 !important; margin-left: 0 !important; }
 html.v2 body.public-mode #public-shell section.dwl-panel .dwl-ph-ic { margin: 0 !important; }
-/* The square v7 icons fill their column. On phones the icon moves left and the rain figures right, for clear air on both
-   sides of the icon; narrower phones also get a slightly smaller icon. */
+/* The square v7 icons fill their column. On phones the icon moves left for clear air on both sides; narrower phones also get a slightly smaller icon. */
 @media (max-width: 599px) {
   html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(-7px) !important; }
-  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(4px) !important; }
 }
 @media (max-width: 399px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(-3px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.18); } }
 @media (max-width: 385px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(3px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.06); } }
 @media (max-width: 370px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: translateX(1px) !important; } html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic img.dwl-icon { transform: scale(1.15); } }
+
+/* ---------- 10-day: calm palette ----------
+   Color only where it carries information: temperatures and the rain droplet. Everything else is neutral.
+   The panel redefines the shared tokens, so its rows, open day, buttons and links all follow. */
+html.v2 body #public-shell .dwl-panel.v2-days { --v2-cyan: #79C7E2; --v2-cyan-2: #79C7E2; --v2-text: #EDF2F7; --v2-text-2: #C5D2DF; --v2-muted: #8EA6BB;
+  --v2-line: rgba(142, 166, 187, .15); --v2-line-2: rgba(142, 166, 187, .2); --v2-edge: rgba(142, 166, 187, .28);
+  --d10-row: #152C40; --d10-inset: #0B1D2E; --d10-amt: #DCE5EF; --d10-dry: #8298AC;
+  background: #102538 !important; border-color: var(--v2-edge) !important; box-shadow: none !important; color: var(--v2-text); }
+html.v2 body #public-shell .dwl-panel.v2-days :is(.dwl-panel-h h2, .v2-dx-lbl, .v2-dx-tt b, .v2-m b) { color: var(--v2-text) !important; -webkit-text-fill-color: currentColor !important; }
+html.v2 body #public-shell .dwl-panel.v2-days[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip { color: var(--v2-muted) !important; }
+/* Rain summary */
+html.v2 body #public-shell .dwl-panel.v2-days .dwl-rainsum { background: var(--d10-inset) !important; border: 1px solid var(--v2-line) !important; box-shadow: none !important; }
+html.v2 body #public-shell .dwl-panel.v2-days .dwl-rainsum b { color: var(--v2-text); } html.v2 body #public-shell .dwl-panel.v2-days .dwl-rainsum small { color: var(--v2-muted); } html.v2 body #public-shell .dwl-panel.v2-days .dwl-rainsum strong { color: var(--d10-amt); }
+/* Rows */
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-d-day b { color: var(--v2-text) !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-d-day span { color: var(--v2-muted) !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > :is(.v2-d-hi, .v2-d-lo) { text-shadow: none !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 13.5px !important; font-weight: 500 !important; color: var(--v2-text-2) !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-dry .v2-d-pop { font-weight: 500 !important; color: var(--d10-dry) !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-amt { color: var(--d10-amt) !important; }
+html.v2 body #public-shell .dwl-panel.v2-days .v2-d-drop svg { filter: saturate(.8); } html.v2 body #public-shell .dwl-panel.v2-days .v2-d-dry .v2-d-drop { color: var(--d10-dry); } html.v2 body #public-shell .dwl-panel.v2-days .v2-d-dry .v2-d-drop svg { filter: none; }
+@media (max-width: 599px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 12.75px !important; } }
+@media (max-width: 370px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 11.5px !important; } }
+@media (hover: hover) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d:not(.is-open, .is-holiday):hover { background: rgba(142, 166, 187, .06) !important; } html.v2 body #public-shell .dwl-panel.v2-days .v2-daysmore:hover { background: rgba(142, 166, 187, .08); } }
+/* Holiday row: raised navy, slate edge, one muted label color (--hol, from DWL.markHolidays) */
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d.is-holiday { background: var(--d10-row) !important; border: 1px solid var(--v2-edge) !important; box-shadow: none !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .dwl-holiday { background: var(--hol, #3B5278) !important; border: 0 !important; color: var(--v2-text) !important; box-shadow: none !important; text-shadow: none !important; font-weight: 600 !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .dwl-holiday b { filter: saturate(.7); text-shadow: none !important; }
+/* Open day */
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d.is-open { background: var(--d10-row) !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d.is-open:not(.is-holiday) { box-shadow: inset 0 1px 0 var(--v2-edge), inset 1px 0 0 var(--v2-edge), inset -1px 0 0 var(--v2-edge) !important; }
+html.v2 body #public-shell .dwl-panel.v2-days .v2-dx-in { background: #12293C; }
+html.v2 body #public-shell .dwl-panel.v2-days :is(.v2-dx-card, .v2-dx-grid) { background: var(--d10-inset); border-color: var(--v2-line-2); }
+html.v2 body #public-shell .dwl-panel.v2-days :is(.v2-s-v.v2-vt, .v2-dx-hl b) { text-shadow: none !important; }
+html.v2 body #public-shell .dwl-panel.v2-days .v2-strip b.v2-vr { color: var(--v2-text-2); } html.v2 body #public-shell .dwl-panel.v2-days .v2-s-sub { color: var(--v2-text-2); font-weight: 500; }
+html.v2 body #public-shell .dwl-panel.v2-days .v2-strip[data-view="r"] .v2-s-sub { color: var(--d10-amt); }
+html.v2 body #public-shell .dwl-panel.v2-days .v2-drop { background: var(--v2-cyan); }
+/* The smaller chance shares the amount's baseline, and its narrower column leaves room for 12.50″ beside 105°. */
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-d-rain:not(.v2-d-dry) { align-items: baseline !important; }
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-drop { align-self: center; }
+@media (max-width: 599px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --c-pop: 39px !important; } }
+@media (max-width: 370px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --c-pop: 36px !important; } }

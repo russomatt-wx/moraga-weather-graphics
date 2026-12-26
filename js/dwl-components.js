@@ -72,6 +72,18 @@
     return 'rgb(' + S[S.length - 1][1].join(',') + ')';
   }
 
+  // The same palette for text on the 10-day card: about 22% less saturated, then lightened only as far as needed to stay
+  // readable (4.5:1 on the raised row, #152C40). Very hot and very cold colors are the ones that need it.
+  function tempTextColor(t) {
+    var c = (tempColorMap(t).match(/\d+/g) || []).map(Number);
+    if (c.length !== 3) return '#9fb6c8';
+    var lum = function (q) { q = q.map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * q[0] + .7152 * q[1] + .0722 * q[2]; };
+    var y = .213 * c[0] + .715 * c[1] + .072 * c[2], bg = lum([21, 44, 64]) + .05;
+    c = c.map(function (v) { return Math.min(255, (y + (v - y) * .78) * 1.06); });
+    for (var i = 0; i < 40 && (lum(c) + .05) / bg < 4.6; i++) c = c.map(function (v) { return v + (255 - v) * .03; });
+    return 'rgb(' + c.map(Math.round).join(',') + ')';
+  }
+
   // Daily rainfall, inches -> one solid color, on a fixed scale for every location and day (not intensity or warning level).
   // A missing or invalid amount returns '' so the caller keeps its default color: unknown is not the same as dry.
   var RAIN_STOPS = [[0, '#94A3B8'], [0.01, '#82C9F5'], [0.25, '#32CDE8'], [0.75, '#39D58B'], [1, '#E4DC48'], [2.5, '#FFA343'], [4, '#FF6262']].map(function (a) {
@@ -239,7 +251,7 @@
      (key), so re-rendering the cards keeps the reader's choice. */
   var expanded = {};
   // California state holidays (CalHR list, without Cesar Chavez Day and the day after Thanksgiving):
-  // [name, emoji, theme colour 1, theme colour 2] for a given year.
+  // [name, emoji, theme colour 1, theme colour 2, muted label colour, '#7E5230'] for a given year.
   function holidays(y) {
     var nth = function (m, wd, n) { var d = new Date(y, m, 1); var off = (wd - d.getDay() + 7) % 7; return new Date(y, m, 1 + off + 7 * (n - 1)); };
     var last = function (m, wd) { var d = new Date(y, m + 1, 0); return new Date(y, m, d.getDate() - ((d.getDay() - wd + 7) % 7)); };
@@ -247,15 +259,15 @@
       h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
       return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1); })();
     var list = [
-      [new Date(y, 0, 1), "New Year's Day", '🎉', '#ffd34d', '#c9d6e8'],
-      [nth(0, 1, 3), 'MLK Day', '✊', '#c9a227', '#7a5cff'],
-      [nth(1, 1, 3), "Presidents' Day", '🇺🇸', '#e0313f', '#3b6cff'],
-      [last(4, 1), 'Memorial Day', '🇺🇸', '#e0313f', '#3b6cff'],
-      [new Date(y, 6, 4), 'Independence Day', '🎆', '#e0313f', '#3b6cff'],
-      [nth(8, 1, 1), 'Labor Day', '🇺🇸', '#e0313f', '#3b6cff'],
-      [new Date(y, 10, 11), 'Veterans Day', '🇺🇸', '#e0313f', '#3b6cff'],
+      [new Date(y, 0, 1), "New Year's Day", '🎉', '#ffd34d', '#c9d6e8', '#6B6038'],
+      [nth(0, 1, 3), 'MLK Day', '✊', '#c9a227', '#7a5cff', '#574A78'],
+      [nth(1, 1, 3), "Presidents' Day", '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
+      [last(4, 1), 'Memorial Day', '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
+      [new Date(y, 6, 4), 'Independence Day', '🎆', '#e0313f', '#3b6cff', '#3B5278'],
+      [nth(8, 1, 1), 'Labor Day', '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
+      [new Date(y, 10, 11), 'Veterans Day', '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
       [nth(10, 4, 4), 'Thanksgiving', '🦃', '#f59e0b', '#b45309'],
-      [new Date(y, 11, 25), 'Christmas', '🎄', '#e0313f', '#22c55e'],
+      [new Date(y, 11, 25), 'Christmas', '🎄', '#e0313f', '#22c55e', '#803C46'],
     ];
     var out = {};
     list.forEach(function (h) { out[(h[0].getMonth() + 1) + '-' + h[0].getDate()] = h.slice(1); });
@@ -276,7 +288,7 @@
       var h = holidays(y)[(mon + 1) + '-' + day];
       if (!h) return;
       card.classList.add('is-holiday');
-      card.style.setProperty('--hol1', h[2]); card.style.setProperty('--hol2', h[3]);
+      card.style.setProperty('--hol1', h[2]); card.style.setProperty('--hol2', h[3]); card.style.setProperty('--hol', h[4]);
       card.insertAdjacentHTML('beforeend', '<span class="dwl-holiday"><b aria-hidden="true">' + h[1] + '</b>' + esc(h[0]) + '</span>');
     });
   }
@@ -499,8 +511,8 @@
     box.querySelector('b').textContent = dates.length + '-day rainfall';
     box.querySelector('small').textContent = d(dates[0]) + ' – ' + d(dates[dates.length - 1]);
     var total = box.querySelector('strong');
-    total.textContent = sum.toFixed(1) + '″';
-    total.style.color = rainColor(sum);
+    // The droplet carries the amount's color, on the same scale as the daily rows; the figure itself stays neutral.
+    total.innerHTML = '<svg class="dwl-rainsum-drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1.5 6.6 1.5 10.1a4.5 4.5 0 0 0 9 0C10.5 6.6 6 1 6 1z" fill="' + rainColor(sum) + '"/></svg>' + sum.toFixed(1) + '″';
   }
 
   // Fold the timing into a rain condition: 'Rain' → 'AM Rain', 'Chance of Rain' → 'PM Showers'.
@@ -593,7 +605,7 @@
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
-  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, headerIcon: headerIcon, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
+  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, tempTextColor: tempTextColor, headerIcon: headerIcon, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
     publishBlend: publishBlend, blendReady: blendReady, moragaBlend: moragaBlend };
 
   // Section tabs: highlight the tab for the section currently in view.
