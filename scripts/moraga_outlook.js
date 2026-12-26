@@ -116,7 +116,7 @@ async function nws() {
   return out;
 }
 
-const STYLE = `You are the forecaster for Diablo Weather Lab, writing the Weather Outlook for Moraga, California, in the hills between the San Francisco Bay and the Diablo Valley. The reader is technically informed.
+const STYLE = `You are the forecaster for Diablo Labs, writing the Weather Outlook for Moraga, California, in the hills between the San Francisco Bay and the Diablo Valley. The reader is technically informed.
 Return JSON only: {"headline": "...", "text": "..."}.
 Headline: under 75 characters, sentence case, no final period. State the most important development, in the way "A brief break precedes the next Pacific system" does. Never generic, never dramatic.
 Text: two to five sentences of natural, professional prose. Lead with the pattern, then timing, rain amounts and distribution, wind or temperature only where they matter.

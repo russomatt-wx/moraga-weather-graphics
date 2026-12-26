@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-blue; icon-glyph: cloud-sun;
 
-// Diablo Weather Lab — Scriptable widget
+// Diablo Labs — Scriptable widget
 // -----------------------------------------------------------------------------
 // Home Screen: small, medium and large. Lock Screen: inline, circular, rectangular.
 //
@@ -11,7 +11,7 @@
 //   moraga, system         same, but follow Light / Dark Mode instead of always dark
 // Leave Parameter empty for Moraga.
 //
-// Data: the Diablo Weather Lab widget feed, refreshed twice an hour from the site's Local page,
+// Data: the Diablo Labs widget feed, refreshed twice an hour from the site's Local page,
 // so the widget always shows the same numbers as the site. Tapping opens that location's page.
 // The last good data and the icons are saved on the phone, so the widget still shows something
 // (with its real age) when there's no connection.
@@ -233,7 +233,7 @@ function upcomingDays(feed, now) {
 async function header(w, loc, upd, family) {
   const row = hstack(w, 5);
   image(row, await loadImage('weather-icons/diablo-mark.png'), family === 'large' ? 28 : 23, family === 'large' ? 12 : 10);
-  if (family === 'large') text(row, 'DIABLO WEATHER LAB', 12, 'heavy', T.primary);
+  if (family === 'large') text(row, 'DIABLO LABS', 12, 'heavy', T.primary);
   else text(row, family === 'small' ? shortName(loc) : loc.name, 13, 'semibold', T.primary);
   if (family !== 'small') {
     row.addSpacer();
@@ -400,7 +400,7 @@ async function build(family) {
   w.url = (feed && feed.link) || SITE + '?city=' + encodeURIComponent(loc.key);
 
   if (!feed || !feed.current) {
-    text(w, 'Diablo Weather', 13, 'semibold', T.primary);
+    text(w, 'Diablo Labs', 13, 'semibold', T.primary);
     w.addSpacer();
     text(w, index && !findLocation(index, query) ? 'Unknown location “' + query + '”' : 'Forecast unavailable', 14, 'semibold', T.primary, { lines: 2 });
     text(w, index && !findLocation(index, query) ? 'Set the widget parameter to a location name, e.g. moraga.' : 'Will retry shortly. Tap to open the site.', 11, 'regular', T.secondary, { lines: 3 });

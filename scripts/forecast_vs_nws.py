@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score Diablo Weather Lab vs the National Weather Service on next-day highs and lows, per location.
+"""Score Diablo Labs vs the National Weather Service on next-day highs and lows, per location.
 
 Truth: NOAA URMA observed daily high/low at each location (verification/town_observed_noaa.json).
 Only days where both forecasts were saved and the observation is complete are scored, so the

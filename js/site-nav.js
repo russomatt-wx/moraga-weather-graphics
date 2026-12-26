@@ -1,4 +1,4 @@
-/* Diablo Weather Lab: the one site header (logo + Local · Map · Lab · Marine · Station), used on every page.
+/* Diablo Labs: the one site header (logo + Local · Map · Lab · Marine · Station), used on every page.
  *
  * Put  <div class="dsn-host" id="dwl-sitenav" data-page="local|map|lab|marine|station"></div>  where the header goes and load this
  * script right after it (synchronously, so the header is there before the page's own scripts run).
@@ -44,9 +44,9 @@
     tab('marine', 'Marine', 'Marine &amp; Surf', 'marine.html') +
     tab('station', 'Station', 'My Station, KCAMORAG71', 'station.html') + '</nav>';
   var brand = compact ? '' :
-    '<a class="dsn-brand" href="index.html#local" aria-label="Diablo Weather Lab home">' +
+    '<a class="dsn-brand" href="index.html#local" aria-label="Diablo Labs home">' +
     MARK.replace(/-SFX/g, '-' + (host.id || 'dsn')) +
-    '<span class="dsn-wm"><span>Diablo</span><span>Weather Lab</span></span></a>' +
+    '<span class="dsn-wm">Diablo Labs</span></a>' +
     '<div class="dsn-tag">Hyperlocal Weather Intelligence</div>';
   host.className = 'dsn-host dsn' + (compact ? ' dsn-compact' : '');
   host.setAttribute('role', 'banner');

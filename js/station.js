@@ -1,4 +1,4 @@
-/* Diablo Weather Lab: the Station page (station.html).
+/* Diablo Labs: the Station page (station.html).
  *
  * Sources, newest reading wins, each value keeps its own timestamp:
  *   worker /station/day     5-minute history today plus the latest reading, all instruments (Weather Underground)

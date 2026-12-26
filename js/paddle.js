@@ -1,4 +1,4 @@
-/* Diablo Weather Lab — Paddle conditions page. Renders paddle_conditions.json (hourly workflow). */
+/* Diablo Labs — Paddle conditions page. Renders paddle_conditions.json (hourly workflow). */
 (function () {
   'use strict';
   const AREAS = ['SF Coast', 'Marin', 'Peninsula Coast', 'SF Bay'];

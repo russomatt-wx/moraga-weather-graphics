@@ -1,6 +1,6 @@
 # Modeling principles
 
-Notes that guide how Diablo Weather Lab combines forecast models. Read before changing any blend.
+Notes that guide how Diablo Labs combines forecast models. Read before changing any blend.
 
 ## 1. Do not average what does not average (Jensen's inequality)
 

@@ -1,4 +1,4 @@
-// Save tomorrow's high/low exactly as the Diablo Weather Lab app shows it, for every location.
+// Save tomorrow's high/low exactly as the Diablo Labs app shows it, for every location.
 // Opens the local copy of the site in a headless browser (one page per location) and reads the
 // second row of the 10-day forecast. Writes verification/dwl_forecast_archive.json:
 //   {location_id: {YYYY-MM-DD: {high_f, low_f, issued}}}

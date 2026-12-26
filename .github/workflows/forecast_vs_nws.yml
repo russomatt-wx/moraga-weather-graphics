@@ -1,5 +1,5 @@
 name: Forecast vs NWS (archive + score)
-# Each evening: save NWS's and Diablo Weather Lab's forecast for tomorrow at all locations, then score
+# Each evening: save NWS's and Diablo Labs's forecast for tomorrow at all locations, then score
 # every completed day against NOAA's observed highs/lows. Results: verification/forecast_vs_nws.json.
 on:
   schedule:
@@ -20,7 +20,7 @@ jobs:
         with: { node-version: '20' }
       - name: Save NWS forecasts
         run: python scripts/nws_forecast_archive.py
-      - name: Save Diablo Weather Lab forecasts (as the app shows them)
+      - name: Save Diablo Labs forecasts (as the app shows them)
         run: |
           npm install --no-save playwright@1.48.2
           npx playwright install --with-deps chromium

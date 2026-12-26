@@ -1,4 +1,4 @@
-/* Diablo Weather Lab — Regional Lab (Forecast Lab).
+/* Diablo Labs — Regional Lab (Forecast Lab).
    Moraga's chart set (temperature guidance, ensemble spread, 14-day rainfall, upper air) for each regional
    site, drawn in one consistent style from the data files the chart jobs publish
    (moraga_*.json for Moraga, lab/{id}_*.json for the others) plus live hourly model temperatures,

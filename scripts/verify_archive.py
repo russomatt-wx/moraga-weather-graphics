@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Forecast-and-truth archive: the training data for Diablo Weather Lab's own forecast corrections.
+"""Forecast-and-truth archive: the training data for Diablo Labs's own forecast corrections.
 
 Two things are saved, both on fixed grids over the map's California box:
 

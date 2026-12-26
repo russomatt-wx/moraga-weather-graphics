@@ -83,5 +83,5 @@ if(!process.env.OPENAI_API_KEY)throw Error('OPENAI_API_KEY is required to produc
 let gpt=0;if(process.env.OPENAI_API_KEY){const keys=Object.keys(outlooks);await mapLimit(keys,4,async k=>{const r=await chatgptOutlook(outlooks[k],facts[k]);if(r){outlooks[k]=r;gpt++;}});if(gpt!==keys.length)throw Error('Only '+gpt+'/'+keys.length+' outlooks met the 100–150-word editorial standard; refusing incomplete publication');
 console.log('ChatGPT generated '+gpt+'/'+keys.length+' outlooks at 100–150 words each.');}
 const stamp=now.toISOString(),label=new Intl.DateTimeFormat('en-US',{timeZone:tz,month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(now);
-fs.writeFileSync(path.join(__dirname,'../weather_outlooks.json'),JSON.stringify({schema_version:1,generated_utc:stamp,source_label:'Diablo Weather Lab · Updated '+label,writer:gpt?'chatgpt':'built-in',horizon_days:7,outlooks},null,2)+'\n');
+fs.writeFileSync(path.join(__dirname,'../weather_outlooks.json'),JSON.stringify({schema_version:1,generated_utc:stamp,source_label:'Diablo Labs · Updated '+label,writer:gpt?'chatgpt':'built-in',horizon_days:7,outlooks},null,2)+'\n');
 console.log('Generated local outlooks for '+ok+'/'+locations.length+' locations.');})().catch(e=>{console.error(e);process.exit(1);});

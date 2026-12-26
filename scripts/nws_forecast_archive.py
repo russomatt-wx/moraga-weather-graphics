@@ -2,7 +2,7 @@
 """Archive the National Weather Service's forecast for tomorrow at every location (free, public domain).
 
 Run each evening. Saves tomorrow's daytime high and tonight's low (the low that ends tomorrow morning)
-from the NWS point forecast, so the accuracy report can compare NWS with Diablo Weather Lab.
+from the NWS point forecast, so the accuracy report can compare NWS with Diablo Labs.
 
 Writes verification/nws_forecast_archive.json: {location_id: {YYYY-MM-DD: {high_f, low_f, issued}}}
 """

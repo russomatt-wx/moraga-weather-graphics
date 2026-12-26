@@ -1,4 +1,4 @@
-/* Diablo Weather Lab — estimate test results (verification/nowcast_log.json). Whole-degree comparisons. */
+/* Diablo Labs — estimate test results (verification/nowcast_log.json). Whole-degree comparisons. */
 (function () {
   'use strict';
   const TOWNS = (window.DWL_LOCATIONS || []).map((l) => [l.id, l.short]);

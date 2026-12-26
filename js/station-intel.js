@@ -1,4 +1,4 @@
-/* Diablo Weather Lab: Atmospheric Intelligence.
+/* Diablo Labs: Atmospheric Intelligence.
  *
  * Turns the station's own observations into a short discussion. Rules only: no AI service, no API calls, no cost,
  * and the same observations always give the same words. Runs in the browser and in Node (tests).

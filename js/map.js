@@ -1,4 +1,4 @@
-/* Diablo Weather Lab — Weather Map (map.html).
+/* Diablo Labs — Weather Map (map.html).
    Data: map-data/norcal_temp.json, built every 30 minutes by scripts/temp_map.py from NOAA's RTMA rapid
    update analysis (2.5 km temperature / feels like; 5 km dew point, wind, gusts, cloud, visibility, land mask).
    Live readings: the site's worker /observations?city=<id>, cached per phone as dwl-obs-<id>. */
