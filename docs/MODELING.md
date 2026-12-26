@@ -33,6 +33,11 @@ National blends (NBM) are tuned for the whole country and can fail in complex te
 
 NBM may be scored as one candidate, never adopted as the base forecast without beating our own blend locally.
 
+**Being scored for next-day highs and lows** (scripts/short_range_archive.py, shown on the report card): HRRR, NBM and RRFS, each alone and
+mixed evenly with the forecast shown. Adopt one only with a clear gain on days it was not chosen on, including fog days, and only with the
+owner's approval. First look, Nov 23 - Dec 24, 2026 (highs): even NWS + HRRR missed by 1.45 before and 1.44 after Dec 10, against 1.66 for the
+forecast shown after Dec 10. On the Dec 10 fog day HRRR missed by 2.8 where NWS and ours missed by over 7. HRRR did not help lows.
+
 ## 3. Where the site stands (December 2026 audit)
 
 Already consistent with the above:

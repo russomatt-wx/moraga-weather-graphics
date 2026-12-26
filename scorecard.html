@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom')}catch(e){}</script>
 <title>Forecast Report Card | Diablo Labs</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Labs"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=28"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=28"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=28">
 <meta name="description" content="How accurate our next-day forecasts have been, checked every day against NOAA observations and compared with the National Weather Service.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261226g">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261226h">
 
 
 
@@ -34,6 +34,7 @@
 </div>
 
 <div class="sc-hero" id="sc-hero"></div>
+<div class="sc-card sc-overall" id="sc-overall"></div>
 <div class="sc-tiles" id="sc-tiles"></div>
 
 <h2 class="pad-sec-h">Day by day</h2>
@@ -42,17 +43,28 @@
 
 <h2 class="pad-sec-h">By location</h2>
 <div class="sc-card">
- <p class="sc-cap" id="sc-latest-cap">Latest scored day: forecast vs what happened.</p>
- <input type="search" id="sc-search" class="sc-search" placeholder="Search locations" aria-label="Search locations" autocomplete="off">
- <div class="est-table-wrap"><table class="sc-table" id="sc-table"><thead><tr><th>Location</th><th>Actual</th><th>Ours</th><th>NWS</th></tr></thead><tbody><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
- <p class="sc-cap">High / low in °F. <b class="ok">Green</b> = within 3° of what happened. 30-day record = days our forecast was closer – days NWS was closer (ties not counted).</p>
+ <p class="sc-cap" id="sc-loc-cap"></p>
+ <div class="rl-tabs sc-view" role="tablist" aria-label="What the table shows" id="sc-view">
+  <button type="button" role="tab" data-view="avg" aria-selected="true">Average miss</button>
+  <button type="button" role="tab" data-view="latest" aria-selected="false">Latest day</button>
+ </div>
+ <div class="sc-tools"><input type="search" id="sc-search" class="sc-search" placeholder="Search locations" aria-label="Search locations" autocomplete="off">
+ <select id="sc-sort" class="sc-search" aria-label="Sort locations"><option value="worst">Largest miss</option><option value="best">Smallest miss</option><option value="edge">Biggest lead</option><option value="name">By name</option></select></div>
+ <div class="est-table-wrap"><table class="sc-table" id="sc-table"><thead></thead><tbody><tr><td>Loading…</td></tr></tbody></table></div>
+ <p class="sc-cap" id="sc-loc-key"></p>
 </div>
+
+<div id="sc-testing" hidden><h2 class="pad-sec-h">Being tested</h2>
+<div class="sc-card"><p class="sc-cap" id="sc-test-cap"></p>
+ <div class="est-table-wrap"><table class="sc-table" id="sc-test-table"><thead><tr><th>Next-day highs</th><th>Alone</th><th>Mixed with ours</th><th>Ours now</th></tr></thead><tbody></tbody></table></div>
+ <p class="sc-cap">Average miss in °F on the same days. None of these change the forecast you see; one is added only if it keeps proving better.</p></div></div>
 
 <section class="pad-notes">
  <h2>How we score</h2>
  <p><b>What's compared:</b> the next-day high and low exactly as this site showed them the evening before, against the National Weather Service point forecast for the same location saved at the same time.</p>
  <p><b>Truth:</b> NOAA's observed temperature analysis (URMA, a 2.5 km grid built from quality-controlled observations), so every location is checked the same way. It reads milder than a backyard station's extremes, so for Moraga, where we have our own station (KCAMORAG71), we check against the station instead: Moraga's valley runs 4–8° warmer on afternoons and 4–8° colder at night than the grid shows.</p>
  <p><b>Dec 10 upgrade:</b> on Dec 10 we began blending the National Weather Service forecast into ours, weighted by how each source has done at each location. Days before that used our model blend alone, and NWS was usually closer on highs then. Both periods are shown.</p>
+ <p><b>Overall score:</b> the average miss of every high and every low at every location, all counted equally.</p>
  <p><b>Closer:</b> a day counts as ours when our high and low together were closer to what happened than NWS's. Both forecasts are whole degrees, so many days tie.</p>
 </section>
 </div>
@@ -74,7 +86,7 @@ function hero(){
   '<p class="sc-hero-sub">'+(dec?'Our forecast was closer at <b>'+s.wins+'</b> location-days, NWS at <b>'+s.losses+'</b>, and <b>'+s.ties+'</b> tied, '+label[win]()+'.':'Every forecast tied '+label[win]()+'.')+'</p>'+
   '<div class="sc-split" aria-hidden="true"><i class="w" style="flex:'+s.wins+'"></i><i class="t" style="flex:'+s.ties+'"></i><i class="l" style="flex:'+s.losses+'"></i></div>'+
   '<div class="sc-split-key"><span>Ours closer</span><span>Tie</span><span>NWS closer</span></div>';
- var tile=function(t,a,b,fmt,lowerBetter){var better=lowerBetter?a<b:a>b,same=Math.abs(a-b)<(fmt===pct?.005:.05);return '<div class="sc-tile"><small>'+t+'</small><div class="sc-pair"><div class="'+(same?'':better?'win':'')+'"><b>'+fmt(a)+'</b><span>Ours</span></div><div class="'+(same?'':better?'':'win')+'"><b>'+fmt(b)+'</b><span>NWS</span></div></div></div>'};
+ var tile=function(t,a,b,fmt,lowerBetter){var better=lowerBetter?a<b:a>b,same=fmt(a)===fmt(b);return '<div class="sc-tile"><small>'+t+'</small><div class="sc-pair"><div class="'+(same?'':better?'win':'')+'"><b>'+fmt(a)+'</b><span>Ours</span></div><div class="'+(same?'':better?'':'win')+'"><b>'+fmt(b)+'</b><span>NWS</span></div></div></div>'};
  $('sc-tiles').innerHTML=tile('Average miss · highs',s.dwl_high,s.nws_high,f1,true)+tile('Average miss · lows',s.dwl_low,s.nws_low,f1,true)+tile('Within 3° of actual',s.dwl_within3,s.nws_within3,pct,false);
 }
 function chart(){
@@ -89,25 +101,54 @@ function chart(){
  g+=line('nws','#94a3b8')+line('dwl','#4ade9a');
  $('sc-chart').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" class="sc-svg" role="img" aria-label="Daily average forecast miss, ours versus NWS">'+g+'</svg>';
 }
+function overall(){
+ var s=data.windows[win],o=$('sc-overall');o.hidden=!s;if(!s)return;
+ var d=s.nws_all-s.dwl_all,p=s.nws_all?Math.round(Math.abs(d)/s.nws_all*100):0,n=data.locations.filter(function(l){return l[win]}).length;
+ o.innerHTML='<small>Overall score · all '+n+' locations combined</small><div class="sc-pair"><div class="'+(d>0&&f1(s.dwl_all)!==f1(s.nws_all)?'win':'')+'"><b>'+f1(s.dwl_all)+'</b><span>Our average miss</span></div><div class="'+(d<0&&f1(s.dwl_all)!==f1(s.nws_all)?'win':'')+'"><b>'+f1(s.nws_all)+'</b><span>NWS average miss</span></div></div>'+
+  '<p>'+(p<1?'Level with NWS':'<b>'+p+'% '+(d>0?'smaller':'larger')+' miss than NWS</b>')+' across '+(2*s.location_days).toLocaleString('en-US')+' highs and lows '+label[win]()+'.</p>';
+}
+var view='avg';
+function lean(s){var w=function(b,n){return Math.abs(b)>=1?n+' run '+f1(Math.abs(b))+' too '+(b>0?'warm':'cool'):''};return [w(s.dwl_high_bias,'Highs'),w(s.dwl_low_bias,'Lows')].filter(Boolean).join(' · ')}
 function table(){
- var q=($('sc-search').value||'').toLowerCase().trim(),ok=function(f,o){return Math.abs(f-o)<=3?'ok':'miss'};
- var rows=data.locations.slice().sort(function(a,b){return ((a.area||'')+a.name).localeCompare((b.area||'')+b.name)}).filter(function(l){return !q||(l.name+' '+l.area+' '+l.region).toLowerCase().indexOf(q)>=0});
- $('sc-table').querySelector('tbody').innerHTML=rows.map(function(l){var t=l.latest,s=l.last30,dec=s.wins-s.losses;
-  return '<tr><th scope="row">'+esc(l.name)+(l.area&&l.area!==l.name?'<small>'+esc(l.area)+'</small>':'')+(l.truth?'<small>Checked against '+esc(l.truth)+'</small>':'')+'<small class="rec '+(dec>0?'up':dec<0?'down':'')+'">30 days: '+s.wins+'–'+s.losses+'</small></th>'+
+ var q=($('sc-search').value||'').toLowerCase().trim(),by=$('sc-sort').value,ok=function(f,o){return Math.abs(f-o)<=3?'ok':'miss'};
+ var avg=view==='avg',nm=function(l){return (l.area||'')+l.name};
+ var size=function(l){var t=l.latest;return avg?l[win].dwl_all:(Math.abs(t.dwl_high-t.obs_high)+Math.abs(t.dwl_low-t.obs_low))/2},theirs=function(l){var t=l.latest;return avg?l[win].nws_all:(Math.abs(t.nws_high-t.obs_high)+(t.nws_low==null?0:Math.abs(t.nws_low-t.obs_low)))/2};
+ var rows=data.locations.filter(function(l){return (!avg||l[win])&&(!q||(l.name+' '+l.area+' '+l.region).toLowerCase().indexOf(q)>=0)}).sort(function(a,b){
+  var d=by==='worst'?size(b)-size(a):by==='best'?size(a)-size(b):by==='edge'?(theirs(b)-size(b))-(theirs(a)-size(a)):0;return d||nm(a).localeCompare(nm(b))});
+ var pair=function(a,b){return '<td class="sc-m"><b class="'+(b>a&&f1(a)!==f1(b)?'win':'')+'">'+f1(a)+'</b><small>NWS '+f1(b)+'</small></td>'};
+ var name=function(l,x){return '<th scope="row">'+esc(l.name)+(l.area&&l.area!==l.name?'<small>'+esc(l.area)+'</small>':'')+(l.truth?'<small>Checked against '+esc(l.truth)+'</small>':'')+x+'</th>'};
+ var none='<tr><td colspan="4">No matching location.</td></tr>',tb=$('sc-table');
+ $('sc-loc-cap').textContent=avg?'Average miss at each location '+label[win]()+'. Smaller is better.':'Forecast for '+wd(data.latest_date)+' (made the evening before) vs what happened.';
+ $('sc-loc-key').innerHTML=avg?'<b class="ok">Green</b> = smaller miss than NWS. The record is days our forecast was closer – days NWS was closer (ties not counted).':'High / low in °F. <b class="ok">Green</b> = within 3° of what happened.';
+ if(avg){
+  var s=data.windows[win];
+  tb.tHead.innerHTML='<tr><th>Location</th><th>Highs</th><th>Lows</th><th>Overall</th></tr>';
+  tb.tBodies[0].innerHTML=(q||!s?'':'<tr class="sc-all"><th scope="row">All locations</th>'+pair(s.dwl_high,s.nws_high)+pair(s.dwl_low,s.nws_low)+pair(s.dwl_all,s.nws_all)+'</tr>')+
+   (rows.map(function(l){var s=l[win],k=lean(s),dec=s.wins-s.losses;return '<tr>'+name(l,(k?'<small class="sc-lean">'+k+'</small>':'')+'<small class="rec '+(dec>0?'up':'')+'">Record '+s.wins+'–'+s.losses+'</small>')+pair(s.dwl_high,s.nws_high)+pair(s.dwl_low,s.nws_low)+pair(s.dwl_all,s.nws_all)+'</tr>'}).join('')||none);
+ }else{
+  tb.tHead.innerHTML='<tr><th>Location</th><th>Actual</th><th>Ours</th><th>NWS</th></tr>';
+  tb.tBodies[0].innerHTML=rows.map(function(l){var t=l.latest;return '<tr>'+name(l,'')+
    '<td>'+Math.round(t.obs_high)+'° / '+Math.round(t.obs_low)+'°</td>'+
    '<td><span class="'+ok(t.dwl_high,t.obs_high)+'">'+t.dwl_high+'°</span> / <span class="'+ok(t.dwl_low,t.obs_low)+'">'+t.dwl_low+'°</span></td>'+
-   '<td><span class="'+ok(t.nws_high,t.obs_high)+'">'+t.nws_high+'°</span> / <span class="'+(t.nws_low==null?'':ok(t.nws_low,t.obs_low))+'">'+(t.nws_low==null?'—':t.nws_low+'°')+'</span></td>'+'</tr>'}).join('')||'<tr><td colspan="4">No matching location.</td></tr>';
+   '<td><span class="'+ok(t.nws_high,t.obs_high)+'">'+t.nws_high+'°</span> / <span class="'+(t.nws_low==null?'':ok(t.nws_low,t.obs_low))+'">'+(t.nws_low==null?'—':t.nws_low+'°')+'</span></td></tr>'}).join('')||none;
+ }
+}
+function testing(){
+ var t=data.testing||[],N={HRRR:'NOAA high-resolution, 3 km',RRFS:'NOAA next generation, 3 km',NBM:'NOAA National Blend'};if(!t.some(function(m){return m.days}))return;
+ $('sc-testing').hidden=false;$('sc-test-cap').textContent='Short-range models we score in the background, compared with our current forecast on the same days (up to the last 30, none before the Dec 10 upgrade).';
+ $('sc-test-table').tBodies[0].innerHTML=t.map(function(m){var c=function(v){return '<td class="sc-m"><b class="'+(m.shown_high>v&&f1(v)!==f1(m.shown_high)?'win':'')+'">'+f1(v)+'</b></td>'};
+  return '<tr><th scope="row">'+m.model+'<small>'+N[m.model]+'</small><small>'+(m.days===1?'1 day':m.days+' days')+' scored</small></th>'+(m.days<5?'<td colspan="3">Collecting data</td>':c(m.model_high)+c(m.mix_high)+'<td class="sc-m"><b>'+f1(m.shown_high)+'</b></td>')+'</tr>'}).join('');
 }
 function render(){
  document.querySelectorAll('#sc-period [data-win]').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.win===win))});
- hero();
+ hero();overall();table();
 }
 $('sc-period').addEventListener('click',function(e){var b=e.target.closest('[data-win]');if(!b)return;win=b.dataset.win;render()});
-$('sc-search').addEventListener('input',table);
+$('sc-search').addEventListener('input',table);$('sc-sort').addEventListener('change',table);
+$('sc-view').addEventListener('click',function(e){var b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;this.querySelectorAll('[data-view]').forEach(function(x){x.setAttribute('aria-selected',String(x===b))});table()});
 fetch('verification/scorecard.json?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
  data=j;$('sc-updated').textContent='Latest scored day: '+wd(j.latest_date)+' · '+j.locations.length+' locations';
- $('sc-latest-cap').textContent='Forecast for '+wd(j.latest_date)+' (made the evening before) vs what happened.';
- render();chart();table();
+ render();chart();testing();
 }).catch(function(){$('sc-updated').textContent='The report card is temporarily unavailable.'});
 })();
 </script>

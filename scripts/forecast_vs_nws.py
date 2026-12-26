@@ -98,11 +98,31 @@ def summarize(rows):
     ours = [a + b for a, b in zip(dh, dl)]
     theirs = [a + b for a, b in zip(nh, nl)]
     r2 = lambda x: round(x, 2)
+    bias = lambda k, o: r2(sum(r[k] - r[o] for r in rows) / n)
     return {"location_days": n, "days": len({r["date"] for r in rows}),
+            # Every high and low together: the one overall number.
+            "dwl_all": r2(sum(ours) / (2 * n)), "nws_all": r2(sum(theirs) / (2 * n)),
+            "dwl_high_bias": bias("dwl_high", "obs_high"), "dwl_low_bias": bias("dwl_low", "obs_low"),
             "dwl_high": r2(sum(dh) / n), "nws_high": r2(sum(nh) / n), "dwl_low": r2(sum(dl) / n), "nws_low": r2(sum(nl) / n),
             "dwl_within3": r2(sum(1 for e in dh + dl if e <= 3) / (2 * n)), "nws_within3": r2(sum(1 for e in nh + nl if e <= 3) / (2 * n)),
             "wins": sum(1 for a, b in zip(ours, theirs) if a < b), "losses": sum(1 for a, b in zip(ours, theirs) if a > b),
             "ties": sum(1 for a, b in zip(ours, theirs) if a == b)}
+
+
+def candidates(rows):
+    """Models being tested (verification/short_range_archive.json): their own misses, and what an even mix with
+    the forecast shown would have missed, always on the same location-days as the forecast shown.
+    Days before the Dec 10 upgrade are left out: they would flatter every candidate."""
+    arch, out = load("short_range_archive.json"), []
+    for m in ("HRRR", "RRFS", "NBM"):
+        got = [(r, arch.get(r["loc"], {}).get(r["date"], {}).get(m)) for r in rows]
+        got = [(r, v) for r, v in got if v]
+        n = len(got)
+        avg = lambda f: round(sum(f(r, v) for r, v in got) / n, 2)
+        out.append({"model": m, "location_days": n, "days": len({r["date"] for r, _ in got}), **({} if not n else {
+            f"{who}_{p}": avg(lambda r, v, i=i, p=p, f=f: abs(f(r[f"dwl_{p}"], v[i]) - r[f"obs_{p}"]))
+            for i, p in enumerate(("high", "low")) for who, f in (("shown", lambda a, b: a), ("model", lambda a, b: b), ("mix", lambda a, b: (a + b) / 2))})})
+    return out
 
 
 def write_scorecard(by_town, names):
@@ -136,9 +156,11 @@ def write_scorecard(by_town, names):
         if not s:
             continue
         last = max(rs, key=lambda r: r["date"])
+        since = lambda k: [r for r in rs if r["date"] in set(dates[-k:])]
         l = locs.get(t, {})
         places.append({"id": t, "key": l.get("key"), "name": l.get("neighborhood") or names.get(t, t), "area": l.get("area"), "region": l.get("region"),
-                       "last30": s, "latest": {k: last[k] for k in ("date", "obs_high", "obs_low", "dwl_high", "dwl_low", "nws_high", "nws_low")},
+                       "last30": s, "yesterday": summarize(since(1)), "last7": summarize(since(7)),
+                       "since_upgrade": summarize([r for r in rs if r["date"] >= UPGRADE_DATE]), "latest": {k: last[k] for k in ("date", "obs_high", "obs_low", "dwl_high", "dwl_low", "nws_high", "nws_low")},
                        "truth": STATION_TRUTH_NOTE.get(t)})
     card = {"generated_utc": datetime.now(timezone.utc).isoformat(timespec="minutes"),
             "truth": "NOAA URMA observed daily high and low at each location (Moraga: our own station)",
@@ -147,7 +169,7 @@ def write_scorecard(by_town, names):
             "upgrade_date": UPGRADE_DATE, "latest_date": dates[-1],
             "windows": {"yesterday": summarize(win(1)), "last7": summarize(win(7)), "last30": summarize(win(30)),
                         "since_upgrade": summarize([r for r in rows if r["date"] >= UPGRADE_DATE])},
-            "daily": daily, "locations": places}
+            "daily": daily, "testing": candidates([r for r in win(30) if r["date"] >= UPGRADE_DATE]), "locations": places}
     (V / "scorecard.json").write_text(json.dumps(card, separators=(",", ":")) + "\n")
 
 

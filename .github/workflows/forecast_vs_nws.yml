@@ -20,6 +20,11 @@ jobs:
         with: { node-version: '20' }
       - name: Save NWS forecasts
         run: python scripts/nws_forecast_archive.py
+      - name: Save the short-range models being tested (scoring only)
+        continue-on-error: true
+        run: |
+          pip install -q eccodes numpy
+          python scripts/short_range_archive.py
       - name: Save Diablo Labs forecasts (as the app shows them)
         run: |
           npm install --no-save playwright@1.48.2
@@ -33,6 +38,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add verification/nws_forecast_archive.json verification/dwl_forecast_archive.json verification/forecast_vs_nws.json verification/scorecard.json
+          git add verification/short_range_archive.json verification/nws_forecast_archive.json verification/dwl_forecast_archive.json verification/forecast_vs_nws.json verification/scorecard.json
           git commit -m "Forecast vs NWS: archive and score [skip ci]" || exit 0
           for i in 1 2 3 4; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 6; done

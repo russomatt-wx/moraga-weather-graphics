@@ -2710,3 +2710,19 @@ html[data-theme="light"]:not(.v2) .dwl-hic { filter: brightness(.72) saturate(1.
 img.dwl-icon { filter: none !important; transform: scale(1.3); }
 #public-shell .dwl-now-icon img.dwl-icon { filter: none !important; transform: scale(1.33); }
 html[data-theme="light"] img.dwl-icon, html[data-theme="light"] #public-shell .dwl-now-icon img.dwl-icon { filter: contrast(1.06) drop-shadow(0 2px 4px rgba(20, 60, 100, .35)) !important; }
+
+/* Report card: overall score, per-location misses, models being tested */
+.sc-overall { max-width: 520px; margin: 0 auto 12px; border-color: rgba(74, 222, 154, .34); text-align: center; }
+.sc-overall > small { display: block; margin-bottom: 8px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.sc-overall .sc-pair b { font-size: 38px; line-height: 1.1; } .sc-overall .sc-pair span { font-size: 13px; }
+.sc-overall p { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.sc-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .sc-tools select { width: auto; max-width: 150px; }
+.sc-page .sc-view { margin: 0 0 10px; }
+.sc-table .sc-m b { display: block; font: 700 16px/1.2 var(--font-ui); color: var(--text); } .sc-table .sc-m b.win { color: #4ade9a; }
+.sc-table .sc-m small { font-size: 11.5px; color: var(--muted); }
+.sc-table .sc-all th, .sc-table .sc-all td { background: rgba(74, 222, 154, .08); font-weight: 700; }
+.sc-table tbody th small.sc-lean { color: #fbbf24; }
+#sc-test-table thead th { white-space: normal; vertical-align: bottom; }
+html[data-theme="light"] .sc-table .sc-m b.win { color: #15803d; } html[data-theme="light"] .sc-table tbody th small.sc-lean { color: #b45309; }
+@media (max-width: 599px) { .sc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sc-tiles .sc-tile:nth-child(3) { grid-column: 1 / -1; } }
+@media (max-width: 370px) { .sc-page .sc-card { padding: 12px 10px; } .sc-table th, .sc-table td { padding: 9px 3px; } .sc-table .sc-m b { font-size: 14.5px; } .sc-table .sc-m small { font-size: 10.5px; } .sc-table thead th { font-size: 10px; letter-spacing: .02em; } }
