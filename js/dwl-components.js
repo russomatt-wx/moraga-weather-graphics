@@ -450,16 +450,16 @@
     }
     return o;
   }
-  /* What a rainy day's rain will be like, from hour-by-hour model rain (never from the daily total or the chance alone).
+  /* What a rainy day's rain will be like, from hour-by-hour model rain. The daily total counts only for a very wet day.
      Each model is judged on its own hours, then the middle of the models is used: averaging the hours first would
      smear storms that models time differently into long, weak rain.
-       heavy    peak hour >= 0.30 in (the NWS and WMO line for heavy rain)
+       heavy    peak hour >= 0.30 in (the NWS and WMO line for heavy rain), or a day showing 2 in or more
        drizzle  peak hour < 0.04 in
        showers  no wet spell longer than 3 hours, or a chance under 60%; steady otherwise
        storm    the live hourly forecast has thunder in at least 2 hours
        sun      only when daytime cloud cover averages under 70%
      Fewer than 2 models, or models that are mostly dry that day: the existing icon stays. */
-  var RAIN_ICON = { wetHour: 0.01, heavyPeak: 0.30, drizzlePeak: 0.04, showerRun: 3, showerChance: 60, sunBelowCloud: 70, stormHours: 2, minModels: 2 };
+  var RAIN_ICON = { wetHour: 0.01, heavyPeak: 0.30, heavyDay: 2, drizzlePeak: 0.04, showerRun: 3, showerChance: 60, sunBelowCloud: 70, stormHours: 2, minModels: 2 };
   function median(v) { v = v.slice().sort(function (a, b) { return a - b; }); var n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : NaN; }
   function rainIcon(o, hc, date, hourly) {
     var c = o && o.iconCode;
@@ -485,11 +485,12 @@
       peaks.push(peak); wets.push(wet); runs.push(best);
       if (cl.length) clouds.push(cl.reduce(function (a, b) { return a + b; }, 0) / cl.length);
     });
-    if (peaks.length < RAIN_ICON.minModels || median(wets) < 1) return o;
+    var shown = parseFloat(o.amount), veryWet = (Number.isFinite(shown) ? shown : num(o.rainIn)) >= RAIN_ICON.heavyDay; // the amount on the card
+    if (peaks.length < RAIN_ICON.minModels || median(wets) < 1) { if (veryWet) o.iconCode = 65; return o; }
     var p = median(peaks), pop = parseFloat(o.pop);
     var showers = median(runs) <= RAIN_ICON.showerRun || pop < RAIN_ICON.showerChance;
     var sun = clouds.length > 0 && median(clouds) < RAIN_ICON.sunBelowCloud;
-    if (p >= RAIN_ICON.heavyPeak) o.iconCode = showers ? (sun ? 82.25 : 82.5) : 65;
+    if (p >= RAIN_ICON.heavyPeak || veryWet) o.iconCode = showers ? (sun ? 82.25 : 82.5) : 65;
     else if (showers && sun) o.iconCode = 80;
     else if (p < RAIN_ICON.drizzlePeak) o.iconCode = 51;
     else o.iconCode = showers ? 80.5 : 61;
