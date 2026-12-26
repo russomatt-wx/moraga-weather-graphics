@@ -849,12 +849,10 @@ html.v2 body #public-shell .dwl-panel.v2-days .dwl-rainsum b { color: var(--v2-t
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-d-day b { color: var(--v2-text) !important; }
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-d-day span { color: var(--v2-muted) !important; }
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > :is(.v2-d-hi, .v2-d-lo) { text-shadow: none !important; }
-html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 13.5px !important; font-weight: 500 !important; color: var(--v2-text-2) !important; }
+/* Chance and amount are one pair: same size, weight and color. */
+html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d :is(.v2-d-pop, .v2-d-amt) { font: 500 var(--rain-fs, 15px)/1.2 var(--font-ui), sans-serif !important; letter-spacing: 0 !important; color: var(--d10-amt) !important; }
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-dry .v2-d-pop { font-weight: 500 !important; color: var(--d10-dry) !important; }
-html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-amt { color: var(--d10-amt) !important; }
 html.v2 body #public-shell .dwl-panel.v2-days .v2-d-drop svg { filter: saturate(.8); } html.v2 body #public-shell .dwl-panel.v2-days .v2-d-dry .v2-d-drop { color: var(--d10-dry); } html.v2 body #public-shell .dwl-panel.v2-days .v2-d-dry .v2-d-drop svg { filter: none; }
-@media (max-width: 599px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 12.75px !important; } }
-@media (max-width: 370px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-pop { font-size: 11.5px !important; } }
 @media (hover: hover) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d:not(.is-open, .is-holiday):hover { background: rgba(142, 166, 187, .06) !important; } html.v2 body #public-shell .dwl-panel.v2-days .v2-daysmore:hover { background: rgba(142, 166, 187, .08); } }
 /* Holiday row: raised navy, slate edge, one muted label color (--hol, from DWL.markHolidays) */
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d.is-holiday { background: var(--d10-row) !important; border: 1px solid var(--v2-edge) !important; box-shadow: none !important; }
@@ -869,11 +867,11 @@ html.v2 body #public-shell .dwl-panel.v2-days :is(.v2-s-v.v2-vt, .v2-dx-hl b) { 
 html.v2 body #public-shell .dwl-panel.v2-days .v2-strip b.v2-vr { color: var(--v2-text-2); } html.v2 body #public-shell .dwl-panel.v2-days .v2-s-sub { color: var(--v2-text-2); font-weight: 500; }
 html.v2 body #public-shell .dwl-panel.v2-days .v2-strip[data-view="r"] .v2-s-sub { color: var(--d10-amt); }
 html.v2 body #public-shell .dwl-panel.v2-days .v2-drop { background: var(--v2-cyan); }
-/* The smaller chance shares the amount's baseline, and its narrower column leaves room for 12.50″ beside 105°. */
+/* On phones the pair sits midway between the icon and the high (--rain-x). Columns are fixed, so every row lines up; 12.50″ still fits beside 105°. */
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-d-rain:not(.v2-d-dry) { align-items: baseline !important; }
 html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d .v2-d-drop { align-self: center; }
-@media (max-width: 599px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --c-pop: 39px !important; } }
-@media (max-width: 370px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --c-pop: 36px !important; } }
+@media (max-width: 599px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --rain-fs: 13.5px; --rain-x: 8px; --c-pop: 39px !important; } html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(var(--rain-x)) !important; } }
+@media (max-width: 370px) { html.v2 body.public-mode #public-shell .v2-days .dwl-days > .dwl-day.v2-d { --rain-fs: 12px; --rain-x: 2px; --c-pop: 36px !important; } }
 /* The other cards: no glows, soft-white chances, a white outlook headline. Alerts keep their amber, without the halo. */
 html.v2 body #public-shell #public-hourly .public-hour-temp { filter: none !important; }
 html.v2 body #public-shell #public-hourly .public-hour-rain { color: var(--v2-text-2) !important; font-weight: 600 !important; }
