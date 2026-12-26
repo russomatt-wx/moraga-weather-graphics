@@ -45,7 +45,7 @@ def compose(n,spots,s,src=None):
     """Drops from `src` under the cloud of `n`. spots: (x across the cloud 0..1, y below it, which drop)."""
     cl,core,cut,D=parts(n);D=parts(src)[3] if src else D
     D=[q[1] for q in sorted(D,key=lambda q:-(q[1][...,3]).sum())]          # the fullest drops first
-    P=60;cl=np.pad(cl,((0,P),(0,0),(0,0)));xs=np.where(core)[1];x0,w=xs.min(),xs.max()-xs.min()
+    P=150;cl=np.pad(cl,((0,P),(0,0),(0,0)));xs=np.where(core)[1];x0,w=xs.min(),xs.max()-xs.min()
     H,W=cl.shape[:2];o=np.zeros_like(cl)
     for u,y,j in spots:
         d=D[j%min(4,len(D))];o=over(o,put(H,W,d,x0+u*w-d.shape[1]*s/2,cut-10+y,s))
@@ -62,7 +62,12 @@ r,rc=pm('rain');h,hc=pm('heavyRain')
 O['nightShowers']=st(behind(r,rc,1,.27,.27,.62));O['heavyShowers']=st(behind(h,hc,0,.31,R*.95,.45));O['nightHeavyShowers']=st(behind(h,hc,1,.27,.27,.62))
 O['drizzle']=st(compose('lightRain',[(.26,6,0),(.42,34,1),(.56,6,2),(.73,32,0)],.62,'rain'))
 O['showersNoSun']=st(compose('rain',[(.17,2,0),(.29,26,1),(.68,2,2),(.80,28,0)],1.05))
-O['heavyShowersNoSun']=st(compose('heavyRain',[(.11,0,0),(.19,30,1),(.275,0,2),(.355,34,3),(.60,0,1),(.68,32,0),(.765,0,3),(.845,30,2)],1.0,'rain'))
+def heavy_showers():
+    m=compose('rain',[(.10,0,0),(.185,42,1),(.27,2,2),(.355,46,3),(.61,0,1),(.695,44,0),(.78,2,3),(.865,40,2)],1.12)
+    H=m.shape[0];ys=np.where(m[...,3].max(1)>.5)[0][0];t=np.clip((np.arange(H)-ys)/170,0,1)[:,None,None]
+    white=(m[...,2:3]-m[...,0:1])<.35*m[...,3:];white[np.where(pm('rain')[1])[0].max()-4:]=False                 # the cloud only: a darker base, the lit top kept
+    m[...,:3]*=np.where(white,1-.34*t,1);return m
+O['heavyShowersNoSun']=st(heavy_showers())
 SC={'fullMoon':.80,'newMoon':.80,'lightning':.86,'freezing':.84,'hot':.90,'cold':.90,'clearNight':.88,'alert':.88}
 shutil.rmtree('out',ignore_errors=True);os.makedirs('out')
 for n,m in O.items():
