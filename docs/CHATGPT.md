@@ -5,7 +5,7 @@ No paid API, no extra GitHub Actions workflow, and publishing an outlook starts 
 
 | | Repository | Branch | Path |
 |---|---|---|---|
-| **Read** | `russomatt-wx/moraga-weather-graphics` | `forecast-package` | `forecast-package.json` (all 57 locations, about 0.5 MB) |
+| **Read** | `russomatt-wx/moraga-weather-graphics` | `forecast-package` | `forecast-package.json` (all 58 locations, about 0.5 MB) |
 | Read, smaller pieces | same | `forecast-package` | `index.json`, `regional.json`, `regions/<group>.json` (up to 7 locations, about 60 KB each) |
 | **Write** | same | `chatgpt-outlooks` | `weather-outlooks.json` |
 | Result of the last check | same | `forecast-package` | `outlook-check.json` |
@@ -20,7 +20,7 @@ Raw links: `https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphi
 | What | When |
 |---|---|
 | New 10-day forecast, Moraga | about every 3 hours |
-| New 10-day forecast, other 56 locations | three times a day, usually finished by 5 AM, 1 PM and 7:30 PM (GitHub can run late) |
+| New 10-day forecast, other 57 locations | three times a day, usually finished by 5 AM, 1 PM and 7:30 PM (GitHub can run late) |
 | Next-24-hour forecast | about hourly |
 | Forecast package | checked every 30 minutes; rebuilt after a new forecast and at least about every 2 hours |
 | **Suggested ChatGPT runs** | **5:30 AM and 7:45 PM**; add 1:15 PM when a storm is near |
