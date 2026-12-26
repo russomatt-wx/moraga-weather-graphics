@@ -120,6 +120,11 @@
       (isNight ? ' onerror="this.onerror=null;this.src=this.src.replace(\'/night/\',\'/\')"' : '') + '>';
   }
 
+  // Section header icons (icons/header/*.svg, made by scripts/make_header_icons.py). Decorative: the title beside them says it.
+  function headerIcon(name, size, cls) {
+    return '<img class="dwl-hic' + (cls ? ' ' + cls : '') + '" src="icons/header/' + name + '.svg?v=1" alt="" width="' + (size || 24) + '" height="' + (size || 24) + '" decoding="async">';
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -486,7 +491,7 @@
     var d = function (x) { return new Date(x + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
     if (!box) {
       box = document.createElement('div'); box.className = 'dwl-rainsum';
-      box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.2S3.6 9.6 3.6 13.6a5.4 5.4 0 0 0 10.8 0C14.4 9.6 9 3.2 9 3.2Z" fill="currentColor"/><path d="M17.6 11.4s-3 3.7-3 6a3 3 0 0 0 6 0c0-2.3-3-6-3-6Z" fill="currentColor" opacity=".6"/></svg><span><b></b><small></small></span><strong></strong>';
+      box.innerHTML = headerIcon('rain', 22) + '<span><b></b><small></small></span><strong></strong>';
       var head = host.previousElementSibling;
       host.parentElement.insertBefore(box, head && head.classList.contains('v2-d-head') ? head : host);
     }
@@ -585,7 +590,7 @@
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
-  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
+  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, headerIcon: headerIcon, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
     publishBlend: publishBlend, blendReady: blendReady, moragaBlend: moragaBlend };
 
   // Section tabs: highlight the tab for the section currently in view.

@@ -31,6 +31,8 @@
   var addDays = function (d, n) { return new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); };
   var dname = function (d, o) { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, o || { month: 'short', day: 'numeric' })); };
   var midnight = function (d) { var t = Date.parse(d + 'T08:00:00Z') / 6e4; return Date.parse(d + 'T00:00:00Z') / 6e4 - C.offset(t); };
+  // Main sections carry the site's header icons (icons/header); the small readings keep the plain line icons.
+  var hic = function (n) { return '<img class="hic" src="icons/header/' + n + '.svg?v=1" alt="" width="24" height="24">'; };
   var icon = function (p) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; };
   var IC = {
     station: '<path d="M12 13v8M9 21h6M7.8 14.2a6 6 0 0 1 0-8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 17a10 10 0 0 1 0-14M19 3a10 10 0 0 1 0 14"/><circle cx="12" cy="10" r="1.6"/>', forecast: '<path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.1 4.5 4.5 0 0 0 7 18ZM15 3.5v1M20.5 6l-.8.6M21.5 11h-1"/>',
@@ -116,7 +118,8 @@
   function tendency() { var c = current(), a = c ? S.rows.filter(function (r) { return Math.abs(r.t - (c.t - 180)) <= 15 && ok(r.press); }) : []; return a.length && ok(c.press) ? c.press - a.reduce(function (x, r) { return x + r.press; }, 0) / a.length : null; }
 
   /* ---- pieces ---- */
-  var hd = function (ic, t, right, tag) { tag = tag || 'h2'; return '<div class="hd">' + icon(IC[ic]) + '<' + tag + '>' + t + '</' + tag + '>' + (right ? '<span class="cap">' + right + '</span>' : '') + '</div>'; };
+  var HIC = { rain: 'rain', station: 'station' };
+  var hd = function (ic, t, right, tag) { tag = tag || 'h2'; return '<div class="hd">' + (HIC[ic] ? hic(HIC[ic]) : icon(IC[ic])) + '<' + tag + '>' + t + '</' + tag + '>' + (right ? '<span class="cap">' + right + '</span>' : '') + '</div>'; };
   var kv = function (list) { return '<dl class="kv">' + list.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>'; };
   var ago = function (t) { return nowMin() - t < 1200 && dayKey(t) === dayKey(nowMin()) ? C.time(t) : C.fmt(t, { month: 'short', day: 'numeric' }) + ', ' + C.time(t); };
   var zone = function (t) { return C.fmt(t, { timeZoneName: 'short' }).split(' ').pop(); };
@@ -134,7 +137,7 @@
     var log = S.brief.log.filter(function (x) { return x.written < b.written; }).slice(-8).reverse();
     var upto = ago(b.through || b.checked), wind = b.evidence.filter(function (e) { return !/, 3 h$/.test(e.label); }), three = b.evidence.filter(function (e) { return /, 3 h$/.test(e.label); });
     var line = function (e) { return '<div><dt>' + e.label.replace(/, 3 h$/, '').replace('Temp', 'Temperature') + '</dt><dd>' + e.value + '</dd></div>'; };
-    return '<article class="card brief"><div class="hd">' + icon(IC.pulse) + '<h2>Atmospheric Intelligence</h2></div><p class="sub">Moraga | Current Conditions' + (b.change ? '<span class="chg">' + b.change + ' change</span>' : '') + '</p><div class="cols"><div><p class="prose">' + esc(b.text) + '</p>' +
+    return '<article class="card brief"><div class="hd">' + hic('atmosphere') + '<h2>Atmospheric Intelligence</h2></div><p class="sub">Moraga | Current Conditions' + (b.change ? '<span class="chg">' + b.change + ' change</span>' : '') + '</p><div class="cols"><div><p class="prose">' + esc(b.text) + '</p>' +
       '<p class="cap foot">' + (b.written ? 'Written ' + ago(b.written) + (b.figures - b.written >= 10 ? ', figures updated ' + ago(b.figures) + ',' : '') + ' from station observations.' : 'From station observations.') + (S.analysisLate ? ' Newer history has not arrived yet.' : '') + '</p></div>' +
       (b.evidence.length ? '<section class="ev"><h3>Change over three hours, to ' + upto + '</h3><dl>' + three.concat(wind).map(line).join('') + '</dl></section>' : '') + '</div>' +
       (log.length ? '<details class="more"><summary>Earlier discussions<span>' + log.length + '</span></summary><ol class="log">' + log.map(function (x) { return '<li><time>' + (dayKey(x.written) === dayKey(nowMin()) ? '' : C.fmt(x.written, { weekday: 'long' }) + ', ') + C.time(x.written) + '</time>' + esc(x.text) + '</li>'; }).join('') + '</ol></details>' : '') + '</article>';
@@ -167,7 +170,7 @@
     var o = S.outlook; if (!o || !o.text) return '';
     var w = Math.floor(Date.parse(o.written_utc) / 6e4), old = nowMin() - w > 18 * 60, D = o.digest, open = true; try { open = localStorage.getItem('dwl-outlook-open') !== '0'; } catch (e) { /* default open */ }
     var run = D ? Math.floor(Date.parse(D.sources.rain_and_temperature) / 6e4) : null;
-    return '<details class="card outlook" id="outlook"' + (open ? ' open' : '') + '><summary><div class="hd">' + icon(IC.outlook) + '<h2>Weather Outlook</h2><span class="chev"></span></div><h3>' + esc(o.headline) + '</h3></summary><div class="cols"><div><p class="prose">' + esc(o.text) + '</p><p class="cap foot' + (old ? ' stale' : '') + '">' + (old ? 'Older discussion, written ' : 'Written ') + ago(w) + (run ? ' from guidance retrieved ' + ago(run) : '') + '.</p></div>' +
+    return '<details class="card outlook" id="outlook"' + (open ? ' open' : '') + '><summary><div class="hd">' + hic('outlook') + '<h2>Weather Outlook</h2><span class="chev"></span></div><h3>' + esc(o.headline) + '</h3></summary><div class="cols"><div><p class="prose">' + esc(o.text) + '</p><p class="cap foot' + (old ? ' stale' : '') + '">' + (old ? 'Older discussion, written ' : 'Written ') + ago(w) + (run ? ' from guidance retrieved ' + ago(run) : '') + '.</p></div>' +
       (D ? '<details class="more" id="basis"' + (window.innerWidth >= 900 ? ' open' : '') + '><summary>Guidance behind this discussion</summary><div id="ob"></div><p class="note">Bars show the blended rain amount for each day; tap one for the model range. Blend of ' + D.sources.models.map(esc).join(', ') + '. ' + (o.nws_discussion_utc ? 'NWS Bay Area discussion of ' + ago(Math.floor(Date.parse(o.nws_discussion_utc) / 6e4)) + ' was used as reference. ' : '') + 'Written by ' + (o.writer === 'rules' ? 'the built-in rules' : esc(o.writer)) + '. The text is rewritten when storm timing, rain, wind or temperature guidance shifts meaningfully.</p></details>' : '') + '</div></details>';
   }
   function drawBasis() { var el = $('ob'), D = S.outlook && S.outlook.digest; if (!el || !D) return; C.bars(el, { h: 170, label: 'Blended rain by day', color: COL.rain, values: true, name: 'Expected', labelWidth: 34, items: D.days.map(function (d) { return { label: dname(d.date, { weekday: 'short' }), title: dname(d.date, { weekday: 'long', month: 'short', day: 'numeric' }), v: d.rain, extra: 'Models range ' + d.model_low.toFixed(2) + ' to ' + d.model_high.toFixed(2) + ' in' }; }) }); }
