@@ -1,50 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Diablo Labs app icon: the header mark (cloud and sunrise arc over faceted peaks) on the site's night navy.
-       No filters, so cairosvg (generate-app-icons workflow) renders it the same as browsers. -->
+  <!-- Diablo Labs app icon: the header mark (js/site-nav.js) on the site's night navy. No filters, so cairosvg
+       (generate-app-icons workflow) renders it the same as browsers. The mark stays inside Android's safe circle. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#06315a"/>
-      <stop offset=".55" stop-color="#031a30"/>
-      <stop offset="1" stop-color="#020b17"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="512" cy="820" r="560" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 760) scale(1 .62) translate(0 -760)">
-      <stop offset="0" stop-color="#14b4ec" stop-opacity=".62"/>
-      <stop offset=".45" stop-color="#0b78b4" stop-opacity=".25"/>
-      <stop offset="1" stop-color="#0b78b4" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="halo" cx="512" cy="430" r="380" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#19dcf6" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#19dcf6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8cf6ff"/>
-      <stop offset="1" stop-color="#0aa8de"/>
-    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c3a63"/><stop offset=".55" stop-color="#05203c"/><stop offset="1" stop-color="#020c1a"/></linearGradient>
+    <radialGradient id="glow" cx="600" cy="560" r="470" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#19c8f6" stop-opacity=".30"/><stop offset=".5" stop-color="#1296d6" stop-opacity=".10"/><stop offset="1" stop-color="#1296d6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9cfe2"/><stop offset=".5" stop-color="#4f80a3"/><stop offset="1" stop-color="#0f4068"/></linearGradient>
+    <linearGradient id="lt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#6cf0ff"/><stop offset="1" stop-color="#d2fdff"/></linearGradient>
+    <linearGradient id="dk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ee6ff"/><stop offset="1" stop-color="#00c4f5"/></linearGradient>
   </defs>
-
   <rect width="1024" height="1024" fill="url(#bg)"/>
   <rect width="1024" height="1024" fill="url(#glow)"/>
-  <rect width="1024" height="1024" fill="url(#halo)"/>
-
-  <!-- distant ridge with a glowing rim, as in the site header -->
-  <path d="M0 950 L70 920 L128 936 L204 892 L262 914 L352 858 L428 898 L492 878 L574 920 L648 890 L742 930 L812 904 L896 938 L956 920 L1024 946 V1024 H0 Z" fill="#031426"/>
-  <path d="M0 950 L70 920 L128 936 L204 892 L262 914 L352 858 L428 898 L492 878 L574 920 L648 890 L742 930 L812 904 L896 938 L956 920 L1024 946" fill="none" stroke="#19dcf6" stroke-opacity=".14" stroke-width="22" stroke-linejoin="round"/>
-  <path d="M0 950 L70 920 L128 936 L204 892 L262 914 L352 858 L428 898 L492 878 L574 920 L648 890 L742 930 L812 904 L896 938 L956 920 L1024 946" fill="none" stroke="#3fe3ff" stroke-opacity=".85" stroke-width="4" stroke-linejoin="round"/>
-
-  <!-- the mark (same geometry as the header logo, viewBox 160x90) -->
-  <g transform="translate(66 330) scale(5.6)">
-<defs>
-<linearGradient id="lt-ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4feff"/><stop offset="1" stop-color="#8fe6ff"/></linearGradient>
-<linearGradient id="dk-ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd6f7"/><stop offset="1" stop-color="#0a9fd6"/></linearGradient>
-<linearGradient id="arc-ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe9ff"/><stop offset="1" stop-color="#1ab8ee"/></linearGradient>
-<radialGradient id="cl-ic" gradientUnits="userSpaceOnUse" cx="52" cy="13" r="36" gradientTransform="translate(52 13) scale(1 .62) translate(-52 -13)"><stop offset="0" stop-color="#3f5064"/><stop offset=".5" stop-color="#617286"/><stop offset=".8" stop-color="#a9b7c7"/><stop offset="1" stop-color="#f2f6fb"/></radialGradient>
-<linearGradient id="hi-ic" gradientUnits="userSpaceOnUse" x1="60" y1="-12" x2="56" y2="10"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
-</defs>
-<path d="M84.75 8.33A37.02 37.02 0 0 1 141 46.77" fill="none" stroke="#19dcf6" stroke-opacity=".14" stroke-width="9" stroke-linecap="round"/>
-<path d="M84.75 8.33A37.02 37.02 0 0 1 141 46.77" fill="none" stroke="url(#arc-ic)" stroke-width="4" stroke-linecap="round"/>
-<path d="M2 80 58 30 58 50Z" fill="url(#lt-ic)"/>
-<path d="M58 30 80 47 80 65 58 50Z" fill="#79dcf8"/>
-<path d="M80 47 110 17 108 40 80 65Z" fill="url(#lt-ic)"/>
-<path d="M110 17 158 80 108 40Z" fill="url(#dk-ic)"/><path d="M73 23.5A10.9 10.9 0 0 0 70.41 2.01A15 15 0 0 0 40.64 3.27A10.9 10.9 0 0 0 35 23.5Z" fill="none" stroke="#bfefff" stroke-opacity=".10" stroke-width="9" stroke-linejoin="round"/><path d="M73 23.5A10.9 10.9 0 0 0 70.41 2.01A15 15 0 0 0 40.64 3.27A10.9 10.9 0 0 0 35 23.5Z" fill="none" stroke="#dff7ff" stroke-opacity=".22" stroke-width="5.5" stroke-linejoin="round"/><defs><linearGradient id="cf-ic" gradientUnits="userSpaceOnUse" x1="0" y1="-11" x2="0" y2="24"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#dde6f3"/><stop offset=".7" stop-color="#8ea5c3"/><stop offset="1" stop-color="#4f6f97"/></linearGradient><linearGradient id="bolt-ic" gradientUnits="userSpaceOnUse" x1="56" y1="23" x2="81" y2="55"><stop offset="0" stop-color="#f4feff"/><stop offset=".55" stop-color="#bff2ff"/><stop offset="1" stop-color="#79dcf8"/></linearGradient></defs><path d="M73 23.5A10.9 10.9 0 0 0 70.41 2.01A15 15 0 0 0 40.64 3.27A10.9 10.9 0 0 0 35 23.5Z" fill="url(#cf-ic)"/><path d="M73 23.5A10.9 10.9 0 0 0 70.41 2.01A15 15 0 0 0 40.64 3.27A10.9 10.9 0 0 0 35 23.5Z" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round"/><path d="M47.4 24.4L54 24.4L50 30.8L53.4 30.8L44.2 41.6L47.6 33.8L44.6 33.8Z" fill="none" stroke="#8ee9ff" stroke-opacity=".45" stroke-width="2.6" stroke-linejoin="round"/><path d="M47.4 24.4L54 24.4L50 30.8L53.4 30.8L44.2 41.6L47.6 33.8L44.6 33.8Z" fill="url(#bolt-ic)"/>
+  <g transform="translate(512 520) scale(.72) translate(-588 -392)">
+    <path d="M621 202A279 279 0 0 1 1006 532" fill="none" stroke="#00defd" stroke-width="28"/>
+    <path d="M80 703 435 400 431 517Z" fill="url(#lt)"/>
+    <path d="M435 400 565 495V620L431 517Z" fill="url(#dk)"/>
+    <path d="M565 495 771 292V446L565 620Z" fill="url(#lt)"/>
+    <path d="M771 292 1097 695 771 446Z" fill="url(#dk)"/>
+    <path d="M280 322a74 74 0 1 1 18-146 114 114 0 0 1 221 6 70 70 0 1 1 13 140Z" fill="url(#cl)" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
+    <path d="M317 367 267 438M390 367 354 410" fill="none" stroke="#ffffff" stroke-width="27" stroke-linecap="round"/>
   </g>
 </svg>
