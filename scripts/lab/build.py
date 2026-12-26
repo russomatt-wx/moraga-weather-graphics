@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT, UTC, PT = Path(__file__).resolve().parents[2], timezone.utc, ZoneInfo("America/Los_Angeles")
-COMPARE_H, KEEP = [6, 12, 18, 24, 48], 20
+COMPARE_H, KEEP, RUN_FORMAT = [6, 12, 18, 24, 48], 20, 2
 UPPER = {"h500": ("500 mb heights and vorticity", "gfs_h500_vorticity"), "t850": ("850 mb temperature and wind", "gfs_t850_wind"),
          "jet300": ("300 mb jet stream", "gfs_jet300"), "ivt": ("Moisture transport (IVT)", "gfs_ivt")}
 # Smallest total change worth calling a trend, and how each run-to-run figure is read from a run.
@@ -24,6 +24,9 @@ METRICS = {"bay_height_dam": (3, lambda s: s["h500"]["height_dam"]["Bay Area"]),
            "bay_ivt": (100, lambda s: s["ivt"]["bay"]), "norcal_coast_max_ivt": (100, lambda s: s["ivt"]["norcal_coast_max"]),
            "bay_pwat_in": (0.15, lambda s: s["pwat"]["inches"]["Bay Area"]), "bay_pressure_mb": (3, lambda s: s["mslp"]["mb"]["Bay Area"]),
            "california_jet_kt": (15, lambda s: s["jet300"]["california_max_kt"])}
+# Both models carry these every 6 hours. Two values closer than the first figure count as agreement.
+SERIES = {"bay_height_dam": (3, METRICS["bay_height_dam"][1]), "bay_temp850_c": (2, METRICS["bay_temp_c"][1]), "bay_ivt": (100, METRICS["bay_ivt"][1]), "norcal_coast_max_ivt": (150, METRICS["norcal_coast_max_ivt"][1]),
+          "plume_latitude_at_coast": (2, lambda s: s["ivt"]["coast_axis_lat"]), "bay_pwat_in": (0.15, METRICS["bay_pwat_in"][1]), "bay_pressure_mb": (3, METRICS["bay_pressure_mb"][1]), "california_jet_kt": (15, METRICS["california_jet_kt"][1])}
 CHART_METRICS = {"h500": ["bay_height_dam"], "t850": ["bay_temp_c"], "jet300": ["california_jet_kt"], "ivt": ["bay_ivt", "norcal_coast_max_ivt"], "pwat": ["bay_pwat_in"], "mslp": ["bay_pressure_mb"]}
 
 
@@ -70,10 +73,21 @@ def run_file(out, c):
     return out / "runs" / f"{c:%Y%m%d%H}.json"
 
 
+def usable(out, c):
+    """A stored run in the current format, or None."""
+    x = read(run_file(out, c))
+    return x if x and x.get("format") == RUN_FORMAT else None
+
+
+def table(times):
+    """{metric: {valid time: value}} at 6-hourly times."""
+    return {m: {k: f(s) for k, s in sorted(times.items()) if when(k).hour % 6 == 0} for m, (_, f) in SERIES.items()}
+
+
 def wanted(out, cycle, charts):
     """Runs still to download, and (run, valid time) maps still to read at the maps' own 0.25 degree grid."""
-    runs = [c for c in [cycle] + [cycle - timedelta(hours=h) for h in COMPARE_H] if not run_file(out, c).exists()]
-    fine = (read(run_file(out, cycle), {}) or {}).get("fine", {})
+    runs = [c for c in [cycle] + [cycle - timedelta(hours=h) for h in COMPARE_H] if not usable(out, c)]
+    fine = (usable(out, cycle) or {}).get("fine", {})
     maps = sorted({(run or cycle, v) for _, _, _, run, v in charts.values()} - {(when(k.split("|")[0]), when(k.split("|")[1])) for k in fine})
     return runs, [m for m in maps if 0 <= (m[1] - m[0]).total_seconds() <= 120 * 3600]
 
@@ -174,6 +188,29 @@ def local_charts(root, now):
     return out
 
 
+def second_model(cur, ec, runs, now, root):
+    """GFS beside an independent model, what drives the weather, the recent GFS analyses, and Moraga's rain chances."""
+    keep = lambda t: {m: {k: v for k, v in x.items() if when(k) >= now - timedelta(hours=6)} for m, x in t.items()}
+    g, e = keep(table(cur["times"])), keep(table(ec["times"])) if ec else {}
+    apart = {m: [local(when(k)) for k in x if k in e.get(m, {}) and x[k] is not None and e[m][k] is not None and abs(x[k] - e[m][k]) >= SERIES[m][0]] for m, x in g.items()}
+    past = {}
+    for c, r in runs:  # hour zero of each run: the closest thing to an observation of these fields
+        for m, x in table({stamp(c): r["times"][stamp(c)]}).items():
+            past.setdefault(m, {}).update(x)
+    # The GFS run that started with the ECMWF run: shows whether a gap comes from the model or only from newer data.
+    twin = next((r for c, r in runs if ec and c == when(ec["run_utc"]) and c != when(cur["run_utc"])), None)
+    lows = lambda t: {local(when(k)): [{"utc": k, "mb": x["mb"], "where": x["where"]} for x in s["mslp"]["lows"] if 30 <= x["lat"] <= 50 and -145 <= x["lon"] <= -118] for k, s in sorted(t.items()) if when(k).hour % 6 == 0 and when(k) >= now - timedelta(hours=6)}
+    lows = lambda t, f=lows: {k: v for k, v in f(t).items() if v}
+    o, days = read(root / "moraga_outlook.json", {}) or {}, {}
+    if o.get("written_utc") and when(o["written_utc"]) > now - timedelta(hours=12):
+        days = {x["day"] + " " + x["date"][5:]: {"chance_measurable_pct": x.get("chance"), "chance_half_inch_pct": x.get("half_inch_chance")} for x in (o.get("digest") or {}).get("days", [])}
+    return {"drivers": {local(when(k)): {"utc": k, **x} for k, x in sorted(cur.get("drivers", {}).items()) if when(k) >= now - timedelta(hours=6)},
+            "model_series": {"GFS": g, "ECMWF": e, "ecmwf_run": ec and ec["run_utc"], "ecmwf_older_by_hours": ec and round((when(cur["run_utc"]) - when(ec["run_utc"])).total_seconds() / 3600), "agree_within": {m: x[0] for m, x in SERIES.items()}, "times_apart": apart if ec else {},
+                             "GFS_run_that_started_with_ecmwf": keep(table(twin["times"])) if twin else {}},
+            "surface_lows_near_coast": {"GFS": lows(cur["times"]), "ECMWF": lows(ec["times"]) if ec else {}, **({"GFS_run_that_started_with_ecmwf": lows(twin["times"])} if twin else {})},
+            "moisture_episodes_norcal_ecmwf": [x for x in moisture_episodes(ec["times"]) if when(x["end_utc"]) >= now] if ec else [], "gfs_analyses": past, "rain_chances_moraga": days}
+
+
 def build(out, root=ROOT, now=None, fetch=True):
     now = now or datetime.now(UTC)
     cycle, charts = displayed(root)
@@ -184,7 +221,7 @@ def build(out, root=ROOT, now=None, fetch=True):
         import fields as F
         for c in runs_missing:
             try:
-                run_file(out, c).write_text(json.dumps({"model": "GFS 1.0 degree", "run_utc": stamp(c), "times": F.gfs_run(c)}, separators=(",", ":")))
+                run_file(out, c).write_text(json.dumps({"format": RUN_FORMAT, "model": "GFS 1.0 degree", "run_utc": stamp(c), "times": F.gfs_run(c)}, separators=(",", ":")))
                 print("read", stamp(c))
             except Exception as exc:
                 if c == cycle:
@@ -202,12 +239,32 @@ def build(out, root=ROOT, now=None, fetch=True):
                 cur["gefs"] = F.gefs_run(cycle)
             except Exception as exc:
                 quality["problems"].append(f"GEFS unavailable ({type(exc).__name__})")
+        if "drivers" not in cur:
+            try:
+                cur["drivers"] = F.driver_run(cycle)
+            except Exception as exc:
+                quality["problems"].append(f"drivers unavailable ({type(exc).__name__})")
+        try:
+            c = F.ecmwf_latest(now)
+            if c and not (out / "ecmwf" / f"{c:%Y%m%d%H}.json").exists():
+                (out / "ecmwf").mkdir(exist_ok=True)
+                (out / "ecmwf" / f"{c:%Y%m%d%H}.json").write_text(json.dumps({"model": "ECMWF 0.25 degree, every fourth point", "run_utc": stamp(c), "times": F.ecmwf_run(c)}, separators=(",", ":")))
+        except Exception as exc:
+            quality["problems"].append(f"newest ECMWF unavailable ({type(exc).__name__})")
         run_file(out, cycle).write_text(json.dumps(cur, separators=(",", ":")))
     files = sorted((out / "runs").glob("*.json"))
     for p in files[:-KEEP]:
         p.unlink()
-    runs = [(when(r["run_utc"]), r) for r in (read(p) for p in files[-KEEP:]) if r]
+    runs = [(when(r["run_utc"]), r) for r in (read(p) for p in files[-KEEP:]) if r and r.get("format") == RUN_FORMAT]
     cur = next(r for c, r in runs if c == cycle)
+    ec_files = sorted((out / "ecmwf").glob("*.json"))
+    for p in ec_files[:-6]:
+        p.unlink()
+    ec = read(ec_files[-1]) if ec_files else None
+    if ec and when(ec["run_utc"]) < now - timedelta(hours=30):
+        ec = None
+    if not ec:
+        quality["problems"].append("no recent ECMWF run: say nothing about agreement between models")
 
     items = {}
     for cid, (key, title, img, run, v) in charts.items():
@@ -249,9 +306,13 @@ def build(out, root=ROOT, now=None, fetch=True):
            "yesterday_moraga": {"date": day.get("target_local_date"), "rows": [{k: x.get(k) for k in ("label", "high_f", "low_f")} for x in day.get("rows", []) if x.get("high_f") is not None]},
            "verification": {"overall": vs.get("overall"), "note": "Next-day highs and lows only, all locations. Not evidence about upper-air skill or that one model is best."},
            "limits": ["IVT uses six levels from 1000 to 300 mb, as the map does; it is an estimate.", "No climatology for heights, IVT or precipitable water: never say unusual, record, or above or below normal for them.",
-                      "850 mb temperature is about a mile up; never convert it to a surface temperature.", "High precipitable water is moisture available, not rain.", "Only GFS covers IVT, the jet and precipitable water here, so there is no second model to agree or disagree.",
+                      "850 mb temperature is about a mile up; never convert it to a surface temperature.", "High precipitable water is moisture available, not rain.", "runs_compared and run_to_run are one model (GFS) repeating itself: consistency, not agreement. Agreement means GFS against ECMWF in model_series.",
+                      "drivers are GFS averages over Northern California (36.5-40N, 121-125W) on a 1 degree grid: name a process only while it is listed as active. They do not resolve hills, the marine layer's exact depth or fog.",
+                      "When ecmwf_run is older than gfs_run, check GFS_run_that_started_with_ecmwf before calling a gap a disagreement between models: it may only be newer data, and the text must say so.",
+                      "A plume_latitude_at_coast of 32 means 32N or farther south. It is the strongest moisture transport on 124W.",
                       "Sea-level pressure over the Rockies and Great Basin is adjusted from high ground and can read too high in cold air.", "Satellite, fronts and CPC images have no numbers in this package: do not describe them."],
            "nws_discussion": "regional.json on the forecast-package branch (reference only)", "quality": quality}
+    pkg.update(second_model(cur, ec, runs, now, root))
     if quality["problems"]:
         quality["status"] = "partial"
     (out / "package.json").write_text(json.dumps(pkg, indent=1, ensure_ascii=False) + "\n")

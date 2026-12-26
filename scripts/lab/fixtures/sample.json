@@ -1,96 +1,144 @@
 {
  "schema_version": 1,
- "package_id": "57f75a290646dc78",
- "generated_at": "2026-12-26T17:14:05Z",
- "writer": "sample",
+ "package_id": "a657f9952fb1aa77",
+ "generated_at": "2026-12-26T18:01:34Z",
  "synoptic_intelligence": {
-  "headline": "A brief Sunday break before a longer wet stretch",
-  "analysis": "Today's front is the leading edge of an active Pacific pattern, and it leaves the Bay Area this evening. IVT near the Bay drops from 578 this morning to about 13 by late tonight, and precipitable water falls below 0.4 inches. Heights recover to about 572 dam on Sunday, giving Northern California a dry day between systems.\n\nThe break is short because a deep trough is moving toward the coast. It is about 1,200 miles offshore early Sunday and within 400 miles by Monday morning, when Bay Area heights fall to 555 dam and rain returns. A stronger push of moisture follows from Tuesday into Wednesday. The GFS brings IVT above 600 to the Bay Area late Tuesday, and the plume is long and persistent enough to qualify as an atmospheric river. The coast north of the Bay sees the higher values, near 900.\n\nRecent GFS runs agree on the sequence better than on the details, and each one keeps Tuesday's plume. Rain totals are the larger question, since models differ by more than an inch on Tuesday. Next is whether the plume settles over the Bay Area or stays aimed at the North Coast. The GFS alone supplies the moisture transport here, so that placement has no second model behind it yet. Beyond Thursday, the ensemble spread widens and individual days carry less weight.",
+  "headline": "Three Pacific waves, and the last one may stall",
+  "analysis": "A strong Pacific jet is steering a train of troughs into California, spaced so closely that each dry interval is really the front side of the next storm. Saturday's front clears the Bay by evening. The ridge that follows on Sunday forms because another trough is already deepening offshore.\n\nThe next two systems work differently. Monday's is driven from above: heights fall sharply, colder air pours in, and the freezing level drops to around 5,000 feet, which favors Sierra snow and a quick finish in the Bay Area. Midweek is driven by moisture. From Tuesday into Wednesday, a plume long and persistent enough to count as an atmospheric river meets strengthening southwest winds, and warm advection lifts the freezing level back above 8,000 feet. That flow strikes the coastal ranges almost squarely, so upslope lift should magnify totals in the hills while valleys to their lee see less.\n\nThe GFS and ECMWF both bring that plume into the Bay on Tuesday. On Wednesday they part ways: the latest GFS spins up a second low along the front and holds the moisture in place, while the ECMWF lets it slide south. The ECMWF is 12 hours older, and the GFS run from that same hour let the plume go too, so newer data may explain the gap. Whether that low forms, and how close it tracks, will decide who gets the heaviest rain.",
   "source_ids": [
    "h500_f036",
+   "t850_f036",
+   "jet300_f036",
    "ivt_f036",
-   "pwat_f012",
    "rain_14day",
-   "pacific_surface"
+   "upper_air_10day"
+  ]
+ },
+ "working_hypothesis": {
+  "id": "2026-12-26-wednesday-wave",
+  "title": "A second low stalls Wednesday's plume over the Bay",
+  "statement": "A new low will form along Wednesday's front and hold the moisture plume over the Bay Area through the afternoon.",
+  "mechanism": "A low developing on a front turns the winds ahead of it more southerly and slows the front's advance, which keeps the same corridor of moisture and upslope flow over the same hills.",
+  "strengthen": "The ECMWF develops the low too, pulling Bay pressure to 996 mb or lower, and vapor transport stays above 600 kg/m/s from late Wednesday morning into the afternoon.",
+  "weaken": "New GFS runs lose the low, or Bay transport falls below 450 kg/m/s by afternoon as the front moves on.",
+  "tests": [
+   {
+    "metric": "bay_ivt",
+    "from": "2026-12-30T18:00Z",
+    "to": "2026-12-31T00:00Z",
+    "stat": "min",
+    "supports": [
+     ">=",
+     600
+    ],
+    "opposes": [
+     "<",
+     450
+    ]
+   },
+   {
+    "metric": "bay_pressure_mb",
+    "from": "2026-12-31T00:00Z",
+    "to": "2026-12-31T00:00Z",
+    "stat": "mean",
+    "supports": [
+     "<=",
+     996
+    ],
+    "opposes": [
+     ">=",
+     1002
+    ]
+   }
   ]
  },
  "charts": {
   "h500_f036": {
-   "analysis": "The Bay Area sits between storms early Sunday, with 500 mb heights near 569 dam and a deep trough centered about 1,200 miles to the west. The closed low inside it bottoms out near 514 dam. Heights fall off quickly toward the north, from 569 dam over the Bay to about 563 dam on the North Coast, so the storm track is still close by. This gap is brief because the trough is moving toward California, not stalling offshore. The last five runs differ by only a few tenths of a dam here.",
+   "headline": "Sunday's ridge is only a pause between waves",
+   "analysis": "Heights over the Bay Area climb to about 571 dam by Sunday afternoon, but the ridge responsible is shallow and already on its way inland. It owes its existence to the deep trough about 900 miles offshore: southerly flow ahead of a trough carries warmer air north, and heights rise where it goes. That same trough, anchored by a 511 dam closed low, then ends the dry spell it helped create. The GFS and ECMWF place the ridge over the Bay almost identically, so its brevity is one of the better-supported parts of this forecast.",
    "model": "GFS",
-   "model_run": "2026-12-26T00:00Z",
-   "valid_time": "2026-12-27T12:00Z",
-   "fingerprint": "91d879b85959",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "7ba52c1b9329",
    "source_ids": [
-    "h500_f036"
+    "h500_f036",
+    "upper_air_10day"
    ]
   },
   "t850_f036": {
-   "analysis": "Colder air has settled in behind the departing front. Early Sunday, temperatures at 850 mb, roughly a mile up, range from about 4°C over the Bay Area to 0°C on the North Coast and -3°C near Lake Tahoe. The south stays milder, near 10°C over Los Angeles. The wind over the Bay at that level is light, about 11 knots from the southeast, which points to a quiet interval and little push of new air. The next change should come from the Pacific trough, not from this air mass.",
+   "headline": "Warm air returns aloft well ahead of the next rain",
+   "analysis": "Southerly flow about a mile up pulls milder air back over Northern California on Sunday, lifting the 850 mb temperature over the Bay to about 8°C. This warm advection is the first sign of the next system, well ahead of its rain. Because the warming is stronger aloft than near the ground, it stabilizes the lowest layer and limits how deeply that layer can mix. Cool, damp air left by Saturday's rain could therefore linger in sheltered valleys while the ridges turn milder. The warming fades once the front arrives and colder Pacific air follows it.",
    "model": "GFS",
-   "model_run": "2026-12-26T00:00Z",
-   "valid_time": "2026-12-27T12:00Z",
-   "fingerprint": "67204680bd15",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "af6b441f4a84",
    "source_ids": [
     "t850_f036"
    ]
   },
   "jet300_f036": {
-   "analysis": "The strongest part of the jet is far offshore early Sunday, near 156 knots about 1,800 miles northwest of San Francisco. A weaker branch, close to 108 knots, crosses Southern California, leaving the Bay Area between the two with about 74 knots overhead. That position favors a break here. The offshore core matters more for what follows, since it is feeding the trough that approaches California next. Recent runs place the California branch within a few knots of one another.",
+   "headline": "A stronger Pacific jet is loading the next trough",
+   "analysis": "The most important wind on this map is about 1,800 miles to the northwest, where the jet reaches roughly 180 knots on the back side of the offshore trough. Fast flow in that position tends to drive a trough deeper and farther south, which gives the next system real dynamic support as it nears the Bay Area. Divergence aloft is already spreading over Northern California on Sunday afternoon, but the air below is still too dry for that lift to produce much.",
    "model": "GFS",
-   "model_run": "2026-12-26T00:00Z",
-   "valid_time": "2026-12-27T12:00Z",
-   "fingerprint": "29b6ed9b11e2",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "3a0c02a95c58",
    "source_ids": [
     "jet300_f036"
    ]
   },
   "ivt_f036": {
-   "analysis": "Moisture transport over the Bay Area nearly shuts off early Sunday, with IVT of only about 20 units. The next plume is already organized offshore, peaking near 924 about 800 miles west of San Francisco. It does not yet touch the Northern California coast on this map. The coast's next spell of stronger transport begins Sunday afternoon, and it runs into Monday with a lower peak at the coast than the offshore maximum suggests. Bay Area values stay below those farther north.",
+   "headline": "The next plume is long but still aimed well north",
+   "analysis": "A corridor of vapor more than 2,000 miles long now brushes the far North Coast, yet the Bay Area sits outside it, with transport of only about 70 kg/m/s. The steering flow explains the gap. With the trough still well offshore, the strongest winds run nearly parallel to the coast and carry moisture toward the Pacific Northwest. As the trough moves east, the flow should turn toward the land and the plume should swing south through the Bay on Monday. That passage looks quick, which favors a burst of rain over a long soaking.",
    "model": "GFS",
-   "model_run": "2026-12-26T00:00Z",
-   "valid_time": "2026-12-27T12:00Z",
-   "fingerprint": "ab6ad99712b9",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "76601e2904ab",
    "source_ids": [
-    "ivt_f036"
+    "ivt_f036",
+    "h500_f036"
    ]
   },
   "pwat_f012": {
-   "analysis": "A narrow ribbon of moist air crosses the Bay Area early this afternoon, with precipitable water of 1.07 inches here and 1.03 inches in Sacramento. The edge behind it is sharp. Eureka has already dropped to 0.58 inches as drier air follows the front. That contrast marks how quickly the column dries once the ribbon moves south and east. Runs over the past day have raised the Bay Area value by about a quarter inch, so the moisture arriving is deeper than first projected.",
+   "headline": "Dry air sweeps in behind the front, and quickly",
+   "analysis": "By late Saturday evening the deep moisture has been pushed south of the Bay, and the column here holds only about a third of an inch of water. Sinking air behind the front does much of that work, warming and drying the middle atmosphere while the lowest levels stay damp from the day's rain. That layering matters locally. Where skies clear above wet ground the surface cools fast, so sheltered East Bay and Delta valleys may see patchy fog, although this model grid is too coarse to place it.",
    "model": "GFS",
-   "model_run": "2026-12-26T00:00Z",
-   "valid_time": "2026-12-26T21:00Z",
-   "fingerprint": "46a2a62a2cdd",
+   "model_run": "2026-12-26T06:00Z",
+   "valid_time": "2026-12-27T06:00Z",
+   "fingerprint": "b800025d9ae4",
    "source_ids": [
     "pwat_f012"
    ]
   },
   "pwat_f036": {
-   "analysis": "Much drier air covers Northern California Sunday afternoon. Precipitable water is down to 0.43 inches over the Bay Area and 0.10 inches near Lake Tahoe, well under half of what crosses the region a day earlier. The next moist corridor is still offshore, with a peak of 1.06 inches about 800 miles west of San Francisco. Its arrival, together with lift from the approaching trough, will decide when rain returns. The moisture alone does not settle that.",
+   "headline": "Moisture waits offshore for a trough to move it",
+   "analysis": "The air over Northern California remains dry late Sunday, but a reservoir of more than an inch sits about 500 miles to the southwest. Precipitable water measures what is available, not what falls. The missing ingredient is organized lift, along with a wind to carry that moisture ashore. Both arrive with the approaching trough, when southerly flow strengthens and rising motion spreads across the coast. Until then, a very dry layer in the middle atmosphere should evaporate much of the first light rain before it reaches the ground.",
    "model": "GFS",
-   "model_run": "2026-12-26T00:00Z",
-   "valid_time": "2026-12-27T21:00Z",
-   "fingerprint": "1aaa60e4b980",
+   "model_run": "2026-12-26T06:00Z",
+   "valid_time": "2026-12-28T06:00Z",
+   "fingerprint": "127eecb92e5c",
    "source_ids": [
     "pwat_f036"
    ]
   },
   "pacific_surface": {
-   "analysis": "A powerful 952 mb low is spinning about 900 miles northwest of San Francisco, while high pressure holds over the interior West. The Bay Area is near 1020 mb, about 6 mb higher than Eureka, so the pressure pattern still favors southerly flow ahead of the front. Thickness drops from 549 dam over the Bay to 541 dam on the North Coast, which marks the colder air following behind. Two more lows are lined up farther west, and they are the source of next week's storms.",
+   "headline": "A deep northern low drives the front through the Bay",
+   "analysis": "The engine of Saturday's rain is far away: a 955 mb low about 1,000 miles to the northwest, with its trailing front crossing Northern California. High pressure over the interior West tightens the gradient between them and keeps winds southerly ahead of the front. Those winds meet the coastal hills and the Sierra nearly head on, and that upslope flow squeezes out more rain on south- and southwest-facing slopes than in the valleys behind them. The sharp drop in thickness toward Eureka marks the cooler air that follows by evening.",
    "model": "GFS",
    "model_run": null,
    "valid_time": "2026-12-26T18:00Z",
-   "fingerprint": "3a4fc385f5f8",
+   "fingerprint": "4a895bfdd137",
    "source_ids": [
     "pacific_surface"
    ]
   },
   "rain_14day": {
-   "analysis": "After a dry Sunday, every model brings rain back Monday, and measurable rain is close to certain in the ensemble each day through Thursday. Amounts are less settled. For Tuesday the GFS, ICON and GEM show 1.8 to 2.1 inches, while the ECMWF has 0.45 inches. On Wednesday most guidance clusters between 1.5 and 2.2 inches, and the GEM's 4.1 inches stands alone. Days with this much spread are better read as a wet stretch than as exact daily totals. The signal weakens after Friday.",
+   "headline": "Rain is nearly certain midweek, but its timing is unsettled",
+   "analysis": "Moraga has close to a 90 percent chance of at least half an inch on Wednesday, so the open question is when the heaviest rain falls, not whether it does. The spread has a physical cause: how quickly the front moves through. The GFS and GEM put their largest totals on Wednesday, with the GEM near 4 inches. The ECMWF saves its largest, about 2 inches, for Thursday. Because the models stack their rain on different days, a multi-day total is more trustworthy here than any single day's number.",
    "model": "Several models",
    "model_run": null,
    "valid_time": null,
-   "fingerprint": "13b8301857eb",
+   "fingerprint": "30577129ccdc",
    "source_ids": [
     "rain_14day"
    ]

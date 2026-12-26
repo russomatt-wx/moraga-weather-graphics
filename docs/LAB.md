@@ -4,7 +4,8 @@ Numbers first, then words. The Lab's charts are turned into one small package of
 session, not an API) writes from that package only; a checker rejects anything the numbers do not support. Nothing here
 changes a forecast, a weight or a bias correction.
 
-**Status: phase 1.** The package, run history and checker exist. Nothing is written on a schedule or shown on the site yet.
+**Status: phase 1.** The package, run history and checker exist. Phase 1b adds
+physical drivers, a second model and working hypotheses. Nothing is written on a schedule or shown on the site yet.
 
 | Piece | Where |
 |---|---|
@@ -12,29 +13,67 @@ changes a forecast, a weight or a bias correction.
 | Package builder | `scripts/lab/build.py`, last step of `.github/workflows/widget_feed.yml` |
 | Package and run history | `lab-data` branch: `package.json`, `runs/<cycle>.json` (last 20 runs) |
 | Checker | `scripts/lab/check.py package.json analyses.json` |
+| Hypothesis scoring | `scripts/lab/hypotheses.py package.json hypotheses.json` |
+| Publisher | `scripts/lab/publish.py package.json draft.json <dir>`; `--what-to-write` lists what changed |
 | Tests | `python scripts/lab/test.py` |
 
 ## Package
 - `charts`: one entry per Lab chart, with the **run and valid time of the image on the site**, `data`, `run_to_run`, `write`
   and `fingerprint`. `write: false` means do not write about it: the map's valid time has passed, or its data is old.
-- `bay_area_timeline` (six-hourly, 5 days), `moisture_episodes_norcal`, `run_to_run_by_day`, `gefs_bay_area` (ensemble mean and
-  standard deviation), `verification`, `limits`, `quality`.
+- `drivers`: every 6 hours, the processes over Northern California (850 mb temperature advection, vertical motion, divergence aloft,
+  vorticity advection, terrain-facing wind, stability, freezing level), with those strong enough to name listed in `active`.
+- `model_series`: GFS and ECMWF side by side every 6 hours, `times_apart`, and the GFS run that started with the ECMWF run.
+- `surface_lows_near_coast`, `gfs_analyses` (hour zero of recent runs), `rain_chances_moraga`, `bay_area_timeline`,
+  `moisture_episodes_norcal` (and `_ecmwf`), `run_to_run_by_day`, `gefs_bay_area`, `verification`, `limits`, `quality`.
 - `package_id` changes when any chart, its data or the code changes.
 
 ## Method
-- GFS from NOAA's public AWS archive. The maps' own times are read at 0.25 degrees, the maps' grid. Runs are compared with each other at
-  1 degree, always like with like (1 degree clips peaks by about 10%).
+- GFS from NOAA's public AWS archive; ECMWF open data (CC BY 4.0, credit ECMWF) from its Google Cloud mirror, 00Z and 12Z. The maps' own
+  times are read at 0.25 degrees, the maps' grid. Runs and models are compared at 1 degree, like with like (1 degree clips peaks by about 10%).
+- **Consistency is not agreement.** `run_to_run` is one model repeating itself. Agreement means GFS and ECMWF within `agree_within`.
+  ECMWF is often the older run, so a gap may only be newer data; `GFS_run_that_started_with_ecmwf` shows which.
 - IVT: trapezoidal integral over 1000, 925, 850, 700, 500 and 300 mb, as on the map. An estimate, not the full column.
 - Trend: at least four runs within 24 hours, every change the same way, and a total that matters (3 dam, 2 C, 100 IVT, 0.15 in, 3 mb, 15 kt).
 - Atmospheric river wording: IVT of 250 or more reaching the Northern California coast (36-42N, east of 126W) in a plume at least
   1250 miles long and twice as long as wide, for 12 hours or more.
 - The 10-day upper-air chart's GFS line comes from Open-Meteo. When it strays more than 3 C from NOAA's file, the package says so and drops it.
 
-## Analyses
-`{schema_version: 1, package_id, generated_at, synoptic_intelligence: {headline, analysis, source_ids}, charts: {id: {analysis, model, model_run, valid_time, fingerprint, source_ids}}}`
+## Writing
+The reader should learn what the atmosphere is doing, why, how it is changing, and what would change our minds. The voice is an experienced
+research meteorologist explaining the atmosphere: no chart description, no consumer forecast, no drama.
 
-Chart text 60-100 words, synoptic 150-250. `scripts/lab/fixtures/sample.json` is a full example that passes.
+- **Charts (60-100 words, at most 7 figures).** A headline that states the finding. Then the physical reason, using a few figures as evidence.
+  Then, where the drivers support it, what that means near the ground: terrain, marine influence, valleys, mixing. Never a list of places.
+- **Synoptic Intelligence (150-250 words, at most 10 figures).** Lead with the dominant story, explain what drives it, follow its evolution, and
+  end on the forecast question that matters most.
+- **Working Hypothesis (60-140 words in all).** The most consequential open question, stated so it can be wrong: `title`, `statement`,
+  `mechanism`, `strengthen`, `weaken`, and one to three `tests`. Keep the open one while it is still the best question.
+- Round to what the forecast can support: whole dam, knots, mb and degrees; IVT to the nearest 10, in kg/m/s, with the unit.
+- Name a process only while `drivers` lists it as active. Say "may" for anything the grid cannot resolve, such as fog or a rain shadow.
+- Do not describe cloud or sunshine from upper-air data. Give a probability where the package has one.
+- Compare the draft with `drivers`, `model_series` and `surface_lows_near_coast` once more before publishing. The checker cannot see everything.
+
+## Hypotheses
+Each test names a quantity in `model_series`, a window, a statistic, and thresholds that support or oppose it. The code, not the writer, sets the status:
+
+| Status | While the window is open | After it closes (GFS analyses, final) |
+|---|---|---|
+| supported | GFS and ECMWF both meet every test | the analyses met every test |
+| weakened | the models have moved against it since the last look, and have not come back | - |
+| contradicted | both models oppose it | the analyses opposed a test |
+| unresolved | anything else, including one model alone | in between, or too few analyses |
+
+A new hypothesis is refused if both models already support or oppose it. `hypotheses.json` keeps every one with its full history; statements and tests
+cannot be edited later. The analyses are GFS hour-zero fields, the closest thing to an observation of these quantities, not a direct measurement.
+
+## Files and cost
+`lab-intelligence.json`: `{schema_version, package_id, generated_at, synoptic_intelligence: {headline, analysis, source_ids}, working_hypothesis,
+earlier_hypotheses, charts: {id: {headline, analysis, model, model_run, valid_time, fingerprint, generated_at, source_ids}}}`
+
+Only charts whose fingerprint changed are rewritten; the rest carry over with their own time. A chart that fails the checks is left out. If the synoptic
+part or the hypothesis fails, nothing is published and the last good edition stays, with its own time. No paid API is called.
+`scripts/lab/fixtures/sample.json` is a full example that passes.
 
 ## Limits
-No climatology for heights, IVT or precipitable water. GFS only for IVT, jet and precipitable water. Satellite, fronts and CPC charts are
+No climatology for heights, IVT or precipitable water. Drivers are GFS only, averaged over Northern California on a 1 degree grid: they do not resolve hills, fog or the marine layer's depth. Satellite, fronts and CPC charts are
 images without numbers and get no text. The Pacific surface chart does not record its run.

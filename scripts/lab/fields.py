@@ -1,4 +1,5 @@
-"""GFS and GEFS fields as numbers, from NOAA's public archives on AWS (free, public domain).
+"""GFS, GEFS and ECMWF fields as numbers, from public archives: NOAA on AWS (public domain) and ECMWF open data on
+Google Cloud (CC BY 4.0, credit ECMWF).
 
 One model run becomes a small summary: for each valid time, the features a forecaster would read off the Lab's
 maps (heights, 850 mb temperature, jet, moisture transport, precipitable water, sea-level pressure). The full
@@ -14,6 +15,7 @@ import numpy as np
 
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{d:%Y%m%d}/{d:%H}/atmos/gfs.t{d:%H}z.pgrb2.{res}.f{h:03d}"
 GEFS = "https://noaa-gefs-pds.s3.amazonaws.com/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/{kind}.t{d:%H}z.pgrb2a.0p50.f{h:03d}"
+ECMWF = "https://storage.googleapis.com/ecmwf-open-data/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-{h}h-oper-fc"
 STEPS = list(range(0, 73, 3)) + list(range(78, 121, 6))
 ENS_STEPS = list(range(24, 241, 24))
 IVT_LEVELS = [1000, 925, 850, 700, 500, 300]  # the same six levels as the Lab's IVT map
@@ -21,6 +23,12 @@ COLUMN = "entire atmosphere (considered as a single layer)"
 WANT = [("PRMSL", "mean sea level"), ("HGT", "500 mb"), ("HGT", "1000 mb"), ("TMP", "850 mb"), ("PWAT", COLUMN)] + \
        [(v, f"{p} mb") for v in ("UGRD", "VGRD", "SPFH") for p in IVT_LEVELS]
 ENS_WANT = [("PRMSL", "mean sea level"), ("HGT", "500 mb"), ("TMP", "850 mb"), ("PWAT", COLUMN)]
+# What drives the weather over Northern California: temperature advection, lift, divergence aloft, stability, terrain-facing wind.
+DRIVER_WANT = [("HGT", "850 mb"), ("HGT", "500 mb"), ("HGT", "0C isotherm"), ("VVEL", "700 mb"), ("ABSV", "500 mb"), ("CAPE", "surface"), ("HPBL", "surface"),
+               ("TMP", "2 m above ground"), ("TMP", "1000 mb"), ("TMP", "925 mb"), ("TMP", "850 mb"), ("TMP", "500 mb"), ("RH", "925 mb"), ("RH", "850 mb"), ("RH", "700 mb"),
+               ("UGRD", "10 m above ground"), ("VGRD", "10 m above ground")] + [(v, f"{p} mb") for v in ("UGRD", "VGRD") for p in (925, 850, 500, 300)]
+DRIVER_STEPS = list(range(0, 121, 6))
+EC_NAMES = {"msl": "PRMSL", "gh": "HGT", "t": "TMP", "tcwv": "PWAT", "u": "UGRD", "v": "VGRD", "q": "SPFH"}
 BOX = dict(north=65.0, south=15.0, west=-180.0, east=-100.0)
 BAY = (37.8, -122.2)
 POINTS = {"Bay Area": BAY, "North Coast (Eureka)": (40.8, -124.2), "Redding": (40.6, -122.4), "Sacramento": (38.6, -121.5),
@@ -80,11 +88,15 @@ def load(url, want):
     missing = [w for w in want if w not in out]
     if missing:
         raise ValueError(f"missing fields {missing}")
+    sane(out)
+    return out, lats, lons
+
+
+def sane(out):
     for (v, _), g in out.items():
-        lo, hi = {"PRMSL": (85000, 110000), "HGT": (-1500, 6300), "TMP": (190, 330), "PWAT": (0, 100), "SPFH": (-0.001, 0.04)}.get(v, (-150, 150))
+        lo, hi = {"PRMSL": (85000, 110000), "HGT": (-1500, 8000), "TMP": (190, 330), "PWAT": (0, 100), "SPFH": (-0.001, 0.04), "CAPE": (0, 12000), "HPBL": (0, 9000)}.get(v, (-150, 150))
         if not np.isfinite(g).all() or g.min() < lo or g.max() > hi:
             raise ValueError(f"{v} out of range")
-    return out, lats, lons
 
 
 # ---- places -------------------------------------------------------------------------------------------------------
@@ -193,6 +205,44 @@ def moisture_flux(f):
     return trap(q * u), trap(q * v)
 
 
+def coast_axis(ivt, lats, lons):
+    """Where the plume crosses the West Coast: the latitude of the strongest IVT on 124W, 32-50N. None when it is under 250."""
+    j = np.where((lats >= 32) & (lats <= 50))[0]
+    c = ivt[j, np.argmin(abs(lons + 124))]
+    return round(float(lats[j[np.argmax(c)]]), 1) if c.max() >= 250 else None
+
+
+def drivers(f, lats, lons):
+    """Why the weather changes: signs and sizes of the processes over Northern California, from one GFS file."""
+    a, d = 6.371e6, math.radians(lons[1] - lons[0])
+    dx, dy = a * np.cos(np.radians(lats))[:, None] * d, a * d
+    ddx, ddy = lambda g: np.gradient(g, axis=1) / dx, lambda g: -np.gradient(g, axis=0) / dy
+    w = lambda p: (f[("UGRD", p)], f[("VGRD", p)])
+    box = lambda g: float(g[np.ix_((lats >= 36.5) & (lats <= 40), (lons >= -125) & (lons <= -121))].mean())
+    val = lambda g, p=BAY: at(g, lats, lons, p)
+    T = {k: f[("TMP", k)] for k in ("2 m above ground", "1000 mb", "925 mb", "850 mb", "500 mb")}
+    (u8, v8), (u5, v5), (u3, v3), (u1, v1) = w("850 mb"), w("500 mb"), w("300 mb"), w("10 m above ground")
+    vort, sac = f[("ABSV", "500 mb")], POINTS["Sacramento"]
+    bu, bv = val(u8), val(v8)
+    # The coastal hills and the Sierra run northwest to southeast, so wind from about 235 degrees meets them head on.
+    up = -(bu * math.sin(math.radians(235)) + bv * math.cos(math.radians(235))) * KT
+    o = {"temp_advection_850_c_per_6h": round(box(-(u8 * ddx(T["850 mb"]) + v8 * ddy(T["850 mb"]))) * 21600, 1),
+         "vertical_motion_700_pa_s": round(box(f[("VVEL", "700 mb")]), 2), "divergence_300_per_1e5s": round(box(ddx(u3) + ddy(v3)) * 1e5, 1),
+         "vorticity_advection_500_1e9": round(box(-(u5 * ddx(vort) + v5 * ddy(vort))) * 1e9, 1),
+         "bay_wind_850_kt": round(math.hypot(bu, bv) * KT), "bay_wind_850_from": compass(from_dir(bu, bv)), "upslope_850_kt": round(up),
+         "freezing_level_ft": int(round(val(f[("HGT", "0C isotherm")]) * 3.28084, -2)), "boundary_layer_ft": int(round(val(f[("HPBL", "surface")]) * 3.28084, -2)),
+         "rh_925_pct": round(val(f[("RH", "925 mb")])), "rh_700_pct": round(val(f[("RH", "700 mb")])),
+         "lapse_850_500_c_per_km": round(val(T["850 mb"] - T["500 mb"]) / val(f[("HGT", "500 mb")] - f[("HGT", "850 mb")]) * 1000, 1), "cape_j_kg": round(box(f[("CAPE", "surface")])),
+         "bay_925_minus_1000_temp_c": round(val(T["925 mb"] - T["1000 mb"]), 1), "bay_850_minus_925_temp_c": round(val(T["850 mb"] - T["925 mb"]), 1),
+         "sacramento_925_minus_surface_temp_c": round(val(T["925 mb"] - T["2 m above ground"], sac), 1), "sacramento_surface_wind_kt": round(math.hypot(val(u1, sac), val(v1, sac)) * KT)}
+    x = [("warm_advection", o["temp_advection_850_c_per_6h"] >= 0.5), ("cold_advection", o["temp_advection_850_c_per_6h"] <= -0.5), ("ascent", o["vertical_motion_700_pa_s"] <= -0.1),
+         ("subsidence", o["vertical_motion_700_pa_s"] >= 0.05), ("divergence_aloft", o["divergence_300_per_1e5s"] >= 1), ("convergence_aloft", o["divergence_300_per_1e5s"] <= -1),
+         ("positive_vorticity_advection", o["vorticity_advection_500_1e9"] >= 1), ("upslope_flow", up >= 15), ("downslope_flow", up <= -10),
+         ("inversion", max(o["bay_925_minus_1000_temp_c"], o["bay_850_minus_925_temp_c"]) >= 1), ("valley_inversion", o["sacramento_925_minus_surface_temp_c"] >= 2 and o["sacramento_surface_wind_kt"] <= 6),
+         ("instability", o["cape_j_kg"] >= 100 or o["lapse_850_500_c_per_km"] >= 6.8)]
+    return {**o, "active": [n for n, yes in x if yes]}
+
+
 def summarize(f, lats, lons):
     """The features of one valid time, in the units the maps use."""
     z, t = f[("HGT", "500 mb")], f[("TMP", "850 mb")] - 273.15
@@ -217,7 +267,7 @@ def summarize(f, lats, lons):
     c, cw = peak(ivt, lats, lons, 36, 42, -126, -121)
     bu, bv = val(iu, BAY), val(iv, BAY)
     out["ivt"] = {"map_max": round(m), "map_max_at": w, "norcal_coast_max": round(c), "norcal_coast_max_at": cw, "bay": round(math.hypot(bu, bv)), "bay_flow_from": compass(from_dir(bu, bv)),
-                  "plume_250_reaching_norcal": plume(ivt, lats, lons, (36, 41, -126, -121))}
+                  "coast_axis_lat": coast_axis(ivt, lats, lons), "plume_250_reaching_norcal": plume(ivt, lats, lons, (36, 41, -126, -121))}
     m, w = peak(pw, lats, lons, 30, 45, -150, -122)
     out["pwat"] = {"inches": {n: round(val(pw, p), 2) for n, p in POINTS.items()}, "pacific_max_30_to_45n_in": round(m, 2), "pacific_max_at": w}
     out["mslp"] = {"thickness_dam": {n: round((val(z, p) - val(f[("HGT", "1000 mb")], p)) / 10) for n, p in POINTS.items()},
@@ -234,6 +284,40 @@ def gfs_run(cycle, steps=STEPS, res="1p00", workers=16):
     """{valid time: features} for one run. Raises unless every step is there."""
     def one(h):
         return stamp(cycle + timedelta(hours=h)), summarize(*load(GFS.format(d=cycle, h=h, res=res), WANT))
+    with ThreadPoolExecutor(workers) as pool:
+        return dict(pool.map(one, steps))
+
+
+def driver_run(cycle, workers=16):
+    with ThreadPoolExecutor(workers) as pool:
+        return dict(pool.map(lambda h: (stamp(cycle + timedelta(hours=h)), drivers(*load(GFS.format(d=cycle, h=h, res="1p00"), DRIVER_WANT))), DRIVER_STEPS))
+
+
+def ecmwf_latest(now):
+    """The newest 00Z or 12Z ECMWF run whose day-5 file is out."""
+    c = now.replace(hour=now.hour // 12 * 12, minute=0, second=0, microsecond=0)
+    for k in range(4):
+        if exists(ECMWF.format(d=c, h=120) + ".index"):
+            return c
+        c -= timedelta(hours=12)
+
+
+def ecmwf_run(cycle, steps=DRIVER_STEPS, workers=8):
+    """As gfs_run, from ECMWF's own model, on every fourth point so both models are compared on a 1 degree grid."""
+    import json
+
+    def one(h):
+        url, out = ECMWF.format(d=cycle, h=h), {}
+        for x in map(json.loads, get(url + ".index").decode().strip().split("\n")):
+            p = x["param"]
+            key = (EC_NAMES.get(p), {"msl": "mean sea level", "tcwv": COLUMN}.get(p, f"{x.get('levelist')} mb"))
+            if key in WANT and key not in out:
+                g, la, lo = decode(get(url + ".grib2", {"Range": f"bytes={x['_offset']}-{x['_offset'] + x['_length'] - 1}"}))
+                out[key], lats, lons = g[::4, ::4], la[::4], lo[::4]
+        if len(out) != len(WANT):
+            raise ValueError("ECMWF fields missing")
+        sane(out)
+        return stamp(cycle + timedelta(hours=h)), summarize(out, lats, lons)
     with ThreadPoolExecutor(workers) as pool:
         return dict(pool.map(one, steps))
 
