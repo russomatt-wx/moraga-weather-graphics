@@ -1106,10 +1106,15 @@ async function loadChatGPTOutlooks(){
  return chatgptOutlooks;
 }
 // Gemini-written Weather Outlook for every location (public/weather-discussion.json, twice a day by a GitHub Action).
-let geminiDiscussion=null,geminiChecked=0,moragaOutlook=null;
-async function loadGeminiDiscussion(){
- if(Date.now()-geminiChecked<5*60*1000)return geminiDiscussion;
- geminiChecked=Date.now();
+let geminiDiscussion=null,geminiChecked=0,moragaOutlook=null,editorialOutlooks=null; // editorialOutlooks: public/editorial-outlooks.json (docs/EDITORIAL.md)
+// Callers during a load share it: drawing before every feed is in would show a backup outlook in place of the current one.
+let outlookLoad=null;
+function loadGeminiDiscussion(){
+ if(outlookLoad&&Date.now()-geminiChecked<5*60*1000)return outlookLoad;
+ geminiChecked=Date.now();return outlookLoad=loadOutlookFeeds();
+}
+async function loadOutlookFeeds(){
+ try{const m=await fetch('public/editorial-outlooks.json?t='+Date.now(),{cache:'no-store'});editorialOutlooks=m.ok?await m.json():null;}catch(e){editorialOutlooks=null;}
  try{const m=await fetch('moraga_outlook.json?t='+Date.now(),{cache:'no-store'});moragaOutlook=m.ok?await m.json():null;}catch(e){moragaOutlook=null;}
  try{
   const r=await fetch('public/weather-discussion.json?t='+Date.now(),{cache:'no-store'});
@@ -1159,7 +1164,13 @@ async function getNwsDiscussion(){
 let outlookAlerts={city:null,events:[]};
 let lastOutlook=null,liveOutlook=-1; // liveOutlook: request id whose live-model outlook is shown
 function nwsWeatherOutlook(afd,d,h){
- // The Gemini outlook for this location comes first while it's under 16 hours old.
+ // The editorial outlook comes first while it is current: written from this forecast and under 16 hours old.
+ const eo=editorialOutlooks?.locations?.[DWL_LOC[city]?.outlook_key||city],eAt=Date.parse(eo?.generated_at||'');
+ if(eo&&eo.status==='current'&&typeof eo.full_narrative==='string'&&eo.full_narrative&&eAt<Date.now()+300000&&Date.now()-eAt<16*3600000){
+  set('public-outlook-source','Diablo Weather Lab · Updated '+new Date(eAt).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
+  set('public-outlook-headline',eo.headline);return eo.full_narrative;
+ }
+ // Then the Gemini outlook for this location, while it's under 16 hours old.
  const gEntry=geminiDiscussion?.locations?.[DWL_LOC[city]?.outlook_key||city],gAt=Date.parse(gEntry?.updated_at||'');
  if(gEntry&&typeof gEntry.discussion==='string'&&Number.isFinite(gAt)&&gAt<Date.now()+5*60*1000&&Date.now()-gAt<16*3600000){
   const g=splitDiscussion(gEntry.discussion);
