@@ -492,6 +492,24 @@
     return o;
   }
 
+  /* A likely trace (60%+ chance, under 0.05 in) is not a steady-rain day. When most models are dry, rainIcon has no rain
+     hours to judge by and leaves the steady-rain icon; use sun with light rain, or drizzle under a gray daytime sky. */
+  function traceIcon(o, date, hourly) {
+    if (!o || o.today || o.iconCode !== 61 || !(o.rainIn < 0.05)) return o;
+    var c = daytimeCloud(hourly, date);
+    o.iconCode = Number.isFinite(c) && c < RAIN_ICON.sunBelowCloud ? 80 : 51;
+    return o;
+  }
+  // Average cloud cover, 9 AM-4 PM; NaN when fewer than 6 of those hours are there.
+  function daytimeCloud(hourly, date) {
+    var c = [];
+    ((hourly && hourly.cloud_cover && hourly.time) || []).forEach(function (t, i) {
+      var h = +t.slice(11, 13), v = hourly.cloud_cover[i];
+      if (t.slice(0, 10) === date && h >= 9 && h <= 16 && v !== null && Number.isFinite(Number(v))) c.push(Number(v));
+    });
+    return c.length < 6 ? NaN : c.reduce(function (x, y) { return x + y; }, 0) / c.length;
+  }
+
   /* Rain total for the days shown, above the 10-day rows. amounts = the rows' own unrounded inches (today: what is left
      of the day). Shown only from RAIN_SUMMARY.minInches up, and only when every day has an amount. */
   var RAIN_SUMMARY = { minInches: 0.5, minDays: 7 };
@@ -605,7 +623,7 @@
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
-  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, tempTextColor: tempTextColor, headerIcon: headerIcon, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
+  window.DWL = { traceIcon: traceIcon, daytimeCloud: daytimeCloud, skyFromCover: skyFromCover, titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, tempTextColor: tempTextColor, headerIcon: headerIcon, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, daySkyFromHourly: daySkyFromHourly,
     publishBlend: publishBlend, blendReady: blendReady, moragaBlend: moragaBlend };
 
   // Section tabs: highlight the tab for the section currently in view.
