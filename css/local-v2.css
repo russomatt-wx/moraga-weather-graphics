@@ -71,9 +71,10 @@ html.v2 body #public-shell .dwl-ph-ic svg path, html.v2 body #public-shell .dwl-
 html.v2 body #public-shell .dwl-ph-tag, html.v2 body #public-shell .dwl-wear-badge { display: none !important; }
 html.v2 body #public-shell .v2-h36 .dwl-ph-ic, html.v2 body #public-shell .v2-days .dwl-ph-ic,
 html.v2 body #public-shell .v2-h36 .dwl-ai-chip, html.v2 body #public-shell .v2-h36 .dwl-panel-sub, html.v2 body #public-shell .v2-days .dwl-panel-sub { display: none !important; }
-html.v2 body #public-shell .v2-days .dwl-ai-chip { margin-left: auto !important; padding: 5px 12px !important; border-radius: 999px !important; border: 1px solid var(--v2-edge) !important; background: rgba(54, 201, 234, .1) !important;
-  color: var(--v2-cyan-2) !important; font: 600 12px/1 var(--font-ui), sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; box-shadow: none !important; }
-html.v2 body #public-shell .v2-days .dwl-ai-chip svg { display: none !important; }
+/* How the forecast is made: a quiet credit beside the title, not a button. */
+html.v2 body #public-shell .dwl-panel.v2-days[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip { display: inline-flex !important; align-items: center; gap: 5px !important; margin: 0 4px 0 auto !important; padding: 0 !important; border: 0 !important; background: none !important; overflow: visible !important;
+  color: #8FB0CC !important; font: 500 11.5px/1 var(--font-ui), sans-serif !important; letter-spacing: .01em !important; text-transform: none !important; text-shadow: none !important; box-shadow: none !important; white-space: nowrap; }
+html.v2 body #public-shell .dwl-panel.v2-days[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip svg.dwl-chip-ic { display: block !important; width: 14px !important; height: 14px !important; color: inherit !important; filter: none !important; }
 html.v2 .v2-hbtn { margin-left: auto; width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; cursor: pointer; border-radius: 8px !important; min-height: 0 !important; }
 html.v2 .v2-hchev { width: 8px; height: 8px; border-right: 2px solid var(--v2-text-2); border-bottom: 2px solid var(--v2-text-2); transform: rotate(-45deg); transition: transform .2s ease; }
 html.v2 .v2-more .v2-hchev { transform: rotate(45deg); margin-top: -4px; }
@@ -601,7 +602,6 @@ html.v2 body #public-shell .dwl-now-temp { filter: drop-shadow(0 2px 6px rgba(0,
   html.v2 .v2-d-rain { grid-template-columns: 34px minmax(0, 1fr); column-gap: 4px; }
   html.v2 .v2-d-pop { font-size: 12px; } html.v2 .v2-d-amt { font-size: 12.5px; }
   html.v2 .v2-d-hi { font-size: 16.5px; } html.v2 .v2-d-lo { font-size: 15px; }
-  html.v2 .v2-days .dwl-ai-chip { display: none !important; }
   html.v2 .v2-dx-over { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
   html.v2 .v2-dx-hl { grid-column: 2; }
   html.v2 .v2-dx-tt b { white-space: nowrap; }
@@ -677,28 +677,15 @@ html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-
 
 /* Holiday rows: border and glow in the holiday's own colours (--hol1/--hol2 from DWL.markHolidays), with its tag. */
 html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-holiday {
-  border: 1.5px solid transparent !important; border-radius: 14px !important; margin: 14px -8px 8px !important; padding: 8px calc(10px - 1.5px) 6px !important;
+  border: 1px solid transparent !important; border-radius: 14px !important; margin: 14px -8px 8px !important; padding: 8px calc(7px + var(--row-x)) 6px !important;
   background:
-    linear-gradient(100deg, color-mix(in srgb, var(--hol1) 16%, #0c2236), color-mix(in srgb, var(--hol2) 12%, #0c2236)) padding-box,
+    linear-gradient(100deg, color-mix(in srgb, var(--hol1) 10%, #0c2236), color-mix(in srgb, var(--hol2) 7%, #0c2236)) padding-box,
     linear-gradient(100deg, var(--hol1), var(--hol2)) border-box !important;
-  box-shadow: 0 0 14px -4px var(--hol1), 0 0 18px -8px var(--hol2) !important; overflow: visible !important; }
-html.v2 body #public-shell .v2-days .dwl-holiday { top: -10px; right: 34px; }
+  box-shadow: 0 0 10px -4px color-mix(in srgb, var(--hol1) 50%, transparent) !important; overflow: visible !important; }
+html.v2 body #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .dwl-holiday { letter-spacing: .06em !important; box-shadow: none !important; }
 @media (min-width: 600px) {
   html.v2 .v2-d-head { grid-template-columns: 108px 46px minmax(0, 1fr) 126px 40px minmax(60px, 110px) 44px 14px !important; }
   html.v2 body #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: 108px 46px minmax(0, 1fr) 126px 40px minmax(60px, 110px) 44px 14px !important; }
-}
-/* 10-day on phones: icon and rain sit further left, away from the high/low (there is room after the day name). */
-@media (max-width: 599px) {
-  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic,
-  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(-12px) !important; }
-}
-@media (max-width: 389px) {
-  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic,
-  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(-6px) !important; }
-}
-@media (max-width: 370px) {
-  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic,
-  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(-2px) !important; }
 }
 @media (min-width: 371px) and (max-width: 389px) {
   html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day b { font-size: 16px !important; }
@@ -712,8 +699,8 @@ html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { fo
 
 /* Open day: the outline sits 8px outside the columns (like the holiday row), so the day name and low
    don't touch it; padding grows by the same 8px so every column stays aligned with the closed rows. */
-html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open { margin-left: -8px !important; margin-right: -8px !important; padding-left: 10px !important; padding-right: 10px !important; }
-html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open.is-holiday { padding-left: calc(10px - 1.5px) !important; padding-right: calc(10px - 1.5px) !important; }
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open { margin-left: -8px !important; margin-right: -8px !important; padding-left: calc(8px + var(--row-x)) !important; padding-right: calc(8px + var(--row-x)) !important; }
+html.v2 body #public-shell .dwl-days > .dwl-day.v2-d.is-open.is-holiday { padding-left: calc(7px + var(--row-x)) !important; padding-right: calc(7px + var(--row-x)) !important; }
 html.v2 .v2-dx-in { margin-left: -8px; margin-right: -8px; }
 
 /* Alerts line: a longer message wraps inside the pill instead of being cut off at the edge */
@@ -784,3 +771,39 @@ html.v2 body #public-shell .dwl-locsheet .public-location-choice[aria-pressed="t
 /* The list only moves up and down, and never drags the sheet or the page behind it along. */
 html.v2 body #public-shell .dwl-locsheet-panel { overflow: hidden; }
 html.v2 body #public-shell .dwl-locsheet .public-locations { overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; }
+
+/* ---------- 10-day columns: one fixed grid, the same on dry, wet, holiday and open rows ----------
+   day | icon | chance (right) · drop (centered) · amount (left) | high (right) | low (right) | chevron.
+   Widths hold 100%, <0.05″, 12.50″ and 105° / -12°, so nothing moves when values change. */
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { --row-x: 4px; --c-pop: 46px; --c-drop: 18px; --c-amt: 56px; --c-gap: 6px; padding-left: var(--row-x) !important; padding-right: var(--row-x) !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: none !important; grid-template-columns: var(--c-pop) var(--c-drop) var(--c-amt) !important; column-gap: var(--c-gap) !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-ic { transform: none !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d :is(.v2-d-day span, .v2-d-pop, .v2-d-amt, .v2-d-hi, .v2-d-lo) { font-variant-numeric: tabular-nums !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > :is(.v2-d-hi, .v2-d-lo) { justify-self: end !important; text-align: right; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-chev { align-self: center; justify-self: center; margin-top: 0; }
+@media (min-width: 600px) {
+  html.v2 .v2-d-head, html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { grid-template-columns: 112px 50px minmax(0, 1fr) 132px 42px minmax(36px, 72px) 50px 14px !important; }
+}
+@media (max-width: 599px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { --row-x: 2px; --c-pop: 41px; --c-drop: 13px; --c-amt: 50px; --c-gap: 5px;
+    grid-template-areas: "day ic rain hi lo chev" !important; grid-template-columns: minmax(0, 1fr) 42px 114px 44px 37px 10px !important; column-gap: 4px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi { grid-area: hi !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-lo { grid-area: lo !important; }
+}
+@media (max-width: 370px) {
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d { --c-pop: 35px; --c-drop: 11px; --c-amt: 43px; --c-gap: 3px;
+    grid-template-columns: minmax(0, 1fr) 30px 95px 36px 31px 8px !important; column-gap: 2px !important; }
+  html.v2 body.public-mode #public-shell .dwl-panel .dwl-days > .dwl-day.v2-d .v2-d-ic .dwl-icon { width: 30px !important; height: 24px !important; }
+  html.v2 .v2-d-ic .dwl-icon[src*="/overcast.png"], html.v2 .v2-d-ic .dwl-icon[src*="/cloudy.png"] { transform: none !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day span { font-size: 11.5px !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-day b { font-size: 14.5px !important; }
+  html.v2 body #public-shell .dwl-panel.v2-days[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip { font-size: 10.5px !important; letter-spacing: 0 !important; margin-right: 0 !important; }
+  html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-hi { font-size: 15.5px !important; }
+  html.v2 body #public-shell .dwl-panel.v2-days[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip svg.dwl-chip-ic { display: none !important; }
+}
+/* Holiday and open rows reach 8px further out on both sides; their padding gives the 8px back to the columns. */
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d.is-open { padding-left: calc(8px + var(--row-x)) !important; padding-right: calc(8px + var(--row-x)) !important; }
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d.is-holiday { padding-left: calc(7px + var(--row-x)) !important; padding-right: calc(7px + var(--row-x)) !important; }
+html.v2 body #public-shell .v2-days .dwl-rainsum { margin-top: 10px; }
+/* The full-width clouds would touch the date at their old enlargement. */
+html.v2 .v2-d-ic .dwl-icon[src*="/overcast.png"] { transform: scale(1.06); }

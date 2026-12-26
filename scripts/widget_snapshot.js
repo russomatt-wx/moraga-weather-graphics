@@ -20,7 +20,9 @@ function readPage() {
   const iconOf = img => {
     const src = img?.getAttribute('src') || '';
     const m = src.match(/weather-icons\/v5\/(night\/)?([A-Za-z]+)\.png/);
-    return m ? { icon: m[2], night: !!m[1] } : { icon: null, night: false };
+    // Widgets already on phones only know the original names.
+    const known = { showersCloud: 'rain', heavyShowers: 'heavyRain', heavyShowersSun: 'showersSun' };
+    return m ? { icon: known[m[2]] || m[2], night: !!m[1] } : { icon: null, night: false };
   };
   const hours = [...document.querySelectorAll('#public-hourly .public-hour')].filter(c => !c.classList.contains('is-sun')).map(c => {
     const r = c.querySelector('.public-hour-rain')?.textContent || '';

@@ -2681,3 +2681,16 @@ html[data-theme="light"] #public-shell .dwl-map-link { background: #fff; border-
 /* 10-day rain amount and droplet: the day's rainfall color (DWL.rainColor); the chance keeps its own color */
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-amt"] .dwl-day-amount { color: var(--rain-amt) !important; }
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-amt"] .dwl-day-drop { background: var(--rain-amt) !important; }
+
+/* 10-day rainfall total (DWL.rainSummary): one quiet line above the rows, only in wet stretches */
+#public-shell .dwl-rainsum { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 48px; margin: 2px 0 10px; padding: 6px 14px 6px 12px; border-radius: 12px;
+  background: rgba(3, 13, 24, .42); color: #5FD6F7; }
+#public-shell .dwl-rainsum svg { flex: none; width: 20px; height: 20px; }
+#public-shell .dwl-rainsum span { display: grid; gap: 2px; min-width: 0; }
+#public-shell .dwl-rainsum b { font: 600 14.5px/1.15 var(--font-ui), sans-serif; color: #fff; }
+#public-shell .dwl-rainsum small { font: 500 12px/1.15 var(--font-ui), sans-serif; color: #8FB0CC; font-variant-numeric: tabular-nums; }
+#public-shell .dwl-rainsum strong { margin-left: auto; font: 600 23px/1 var(--font-ui), sans-serif; color: #5FD6F7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum { background: #eaf3fa; color: #0a7fb8; }
+html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum b { color: #12314a; }
+html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum small { color: #4c6a83; }
+html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum strong { color: #0a7fb8; }

@@ -88,7 +88,8 @@
   var ICON_LABEL = {
     sun: 'Sunny', mostlySun: 'Mostly sunny', partly: 'Partly cloudy', overcast: 'Cloudy', fog: 'Fog',
     storm: 'Thunderstorms', showersSun: 'Showers', showers: 'Showers', rain: 'Rain', heavyRain: 'Heavy rain',
-    drizzle: 'Drizzle', cloudy: 'Mostly cloudy', slightRain: 'Light rain', chance: 'Chance of rain', clearing: 'Clearing', snow: 'Snow'
+    drizzle: 'Drizzle', cloudy: 'Mostly cloudy', slightRain: 'Light rain', chance: 'Chance of rain', clearing: 'Clearing', snow: 'Snow',
+    showersCloud: 'Showers', heavyShowers: 'Heavy showers', heavyShowersSun: 'Heavy showers'
   };
   function iconName(code) {
     if (code === 0) return 'sun';
@@ -98,6 +99,10 @@
     if (code === 3) return 'overcast';
     if (code === 45 || code === 48) return 'fog';
     if (code >= 95) return 'storm';
+    // Codes with a fraction are ours, not WMO's: showers without sun, and heavy showers with or without it (see rainIcon).
+    if (code === 80.5) return 'showersCloud';
+    if (code === 82.25) return 'heavyShowersSun';
+    if (code === 82.5) return 'heavyShowers';
     if (code >= 80 && code <= 82) return 'showersSun';
     if (code === 65 || code === 67) return 'heavyRain';
     if (code >= 61 && code <= 67) return 'rain';
@@ -106,12 +111,12 @@
     return 'mostlySun';
   }
   // Icons containing a sun have night versions (moon) in weather-icons/v5/night/.
-  var NIGHT = { sun: 1, mostlySun: 1, partly: 1, clearing: 1, cloudy: 1, showersSun: 1, slightRain: 1, chance: 1, showers: 1, storm: 1, snow: 1 };
-  var NIGHT_LABEL = { sun: 'Clear', mostlySun: 'Mostly clear', partly: 'Partly cloudy', clearing: 'Clearing', showersSun: 'Showers', slightRain: 'Showers', cloudy: 'Mostly cloudy', chance: 'Chance of rain', showers: 'Showers', storm: 'Thunderstorms', snow: 'Snow' };
+  var NIGHT = { sun: 1, mostlySun: 1, partly: 1, clearing: 1, cloudy: 1, showersSun: 1, slightRain: 1, chance: 1, showers: 1, storm: 1, snow: 1, heavyShowersSun: 1 };
+  var NIGHT_LABEL = { sun: 'Clear', mostlySun: 'Mostly clear', partly: 'Partly cloudy', clearing: 'Clearing', showersSun: 'Showers', slightRain: 'Showers', cloudy: 'Mostly cloudy', chance: 'Chance of rain', showers: 'Showers', storm: 'Thunderstorms', snow: 'Snow', heavyShowersSun: 'Heavy showers' };
   function icon(code, extraClass, night) {
     var name = iconName(code), isNight = !!night && NIGHT[name];
     return '<img class="dwl-icon' + (extraClass ? ' ' + extraClass : '') + '" src="weather-icons/v5/' + (isNight ? 'night/' : '') + name +
-      '.png?v=9" alt="' + (isNight ? NIGHT_LABEL[name] : ICON_LABEL[name]) + '" width="72" height="54"' +
+      '.png?v=10" alt="' + (isNight ? NIGHT_LABEL[name] : ICON_LABEL[name]) + '" width="72" height="54"' +
       (isNight ? ' onerror="this.onerror=null;this.src=this.src.replace(\'/night/\',\'/\')"' : '') + '>';
   }
 
@@ -423,6 +428,73 @@
     }
     return o;
   }
+  /* What a rainy day's rain will be like, from hour-by-hour model rain (never from the daily total or the chance alone).
+     Each model is judged on its own hours, then the middle of the models is used: averaging the hours first would
+     smear storms that models time differently into long, weak rain.
+       heavy    peak hour >= 0.30 in (the NWS and WMO line for heavy rain)
+       drizzle  peak hour < 0.04 in
+       showers  no wet spell longer than 3 hours, or a chance under 60%; steady otherwise
+       storm    the live hourly forecast has thunder in at least 2 hours
+       sun      only when daytime cloud cover averages under 70%
+     Fewer than 2 models, or models that are mostly dry that day: the existing icon stays. */
+  var RAIN_ICON = { wetHour: 0.01, heavyPeak: 0.30, drizzlePeak: 0.04, showerRun: 3, showerChance: 60, sunBelowCloud: 70, stormHours: 2, minModels: 2 };
+  function median(v) { v = v.slice().sort(function (a, b) { return a - b; }); var n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : NaN; }
+  function rainIcon(o, hc, date, hourly) {
+    var c = o && o.iconCode;
+    if (!((c >= 51 && c <= 67) || (c >= 80 && c <= 82))) return o;
+    var from = o.today ? laHour() : 0, num = function (v) { return v === null || v === undefined || v === '' ? NaN : Number(v); };
+    if (hourly && hourly.time && hourly.weather_code) {
+      var thunder = hourly.time.filter(function (t, i) { return t.slice(0, 10) === date && +t.slice(11, 13) >= from && num(hourly.weather_code[i]) >= 95; }).length;
+      if (thunder >= RAIN_ICON.stormHours) { o.iconCode = 95; return o; }
+    }
+    var peaks = [], wets = [], runs = [], clouds = [];
+    Object.keys(hc || {}).forEach(function (name) {
+      var s = hc[name]; if (!s || !s.time) return;
+      var hours = 0, wet = 0, run = 0, best = 0, peak = 0, cl = [];
+      s.time.forEach(function (t, i) {
+        var h = +t.slice(11, 13); if (t.slice(0, 10) !== date || h < from) return;
+        var v = num(s.precipitation_mm && s.precipitation_mm[i]), k = num(s.cloud_cover_pct && s.cloud_cover_pct[i]); // field name says mm; the values are inches
+        if (Number.isFinite(k) && ((h >= 8 && h <= 17) || from >= 17)) cl.push(k);
+        if (!Number.isFinite(v)) return;
+        hours++; peak = Math.max(peak, v);
+        if (v >= RAIN_ICON.wetHour) { wet++; best = Math.max(best, ++run); } else run = 0;
+      });
+      if (hours < (24 - from) * 0.75) return;
+      peaks.push(peak); wets.push(wet); runs.push(best);
+      if (cl.length) clouds.push(cl.reduce(function (a, b) { return a + b; }, 0) / cl.length);
+    });
+    if (peaks.length < RAIN_ICON.minModels || median(wets) < 1) return o;
+    var p = median(peaks), pop = parseFloat(o.pop);
+    var showers = median(runs) <= RAIN_ICON.showerRun || pop < RAIN_ICON.showerChance;
+    var sun = clouds.length > 0 && median(clouds) < RAIN_ICON.sunBelowCloud;
+    if (p >= RAIN_ICON.heavyPeak) o.iconCode = showers ? (sun ? 82.25 : 82.5) : 65;
+    else if (showers && sun) o.iconCode = 80;
+    else if (p < RAIN_ICON.drizzlePeak) o.iconCode = 51;
+    else o.iconCode = showers ? 80.5 : 61;
+    return o;
+  }
+
+  /* Rain total for the days shown, above the 10-day rows. amounts = the rows' own unrounded inches (today: what is left
+     of the day). Shown only from RAIN_SUMMARY.minInches up, and only when every day has an amount. */
+  var RAIN_SUMMARY = { minInches: 0.5, minDays: 7 };
+  function rainSummary(host, dates, amounts) {
+    if (!host || !host.parentElement) return;
+    var box = host.parentElement.querySelector('.dwl-rainsum');
+    var ok = dates && amounts && dates.length >= RAIN_SUMMARY.minDays && amounts.length === dates.length && amounts.every(function (v) { return typeof v === 'number' && Number.isFinite(v) && v >= 0; });
+    var sum = ok ? amounts.reduce(function (a, b) { return a + b; }, 0) : 0;
+    if (!ok || sum < RAIN_SUMMARY.minInches) { if (box) box.remove(); return; }
+    var d = function (x) { return new Date(x + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    if (!box) {
+      box = document.createElement('div'); box.className = 'dwl-rainsum';
+      box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.2S3.6 9.6 3.6 13.6a5.4 5.4 0 0 0 10.8 0C14.4 9.6 9 3.2 9 3.2Z" fill="currentColor"/><path d="M17.6 11.4s-3 3.7-3 6a3 3 0 0 0 6 0c0-2.3-3-6-3-6Z" fill="currentColor" opacity=".6"/></svg><span><b></b><small></small></span><strong></strong>';
+      var head = host.previousElementSibling;
+      host.parentElement.insertBefore(box, head && head.classList.contains('v2-d-head') ? head : host);
+    }
+    box.querySelector('b').textContent = dates.length + '-day rainfall';
+    box.querySelector('small').textContent = d(dates[0]) + ' – ' + d(dates[dates.length - 1]);
+    box.querySelector('strong').textContent = '~' + sum.toFixed(1) + '″';
+  }
+
   // Fold the timing into a rain condition: 'Rain' → 'AM Rain', 'Chance of Rain' → 'PM Showers'.
   // Timing words (AM/PM/Evening...) are no longer shown on day cards; the condition stays plain.
   function timedCondition(cond, prefix) {
@@ -513,7 +585,7 @@
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
-  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
+  window.DWL = { titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, skyFromCover: skyFromCover, daySkyFromHourly: daySkyFromHourly,
     publishBlend: publishBlend, blendReady: blendReady, moragaBlend: moragaBlend };
 
   // Section tabs: highlight the tab for the section currently in view.
