@@ -1,0 +1,317 @@
+{
+ "schema_version": 1,
+ "package_id": "38af063700056ed2",
+ "generated_at": "2026-12-26T18:27:06Z",
+ "synoptic_intelligence": {
+  "headline": "Moisture and terrain take over from upper-air dynamics by midweek",
+  "analysis": "A strong Pacific jet keeps rebuilding troughs offshore faster than ridges can form between them, and the character of each storm depends on what that jet supplies. Saturday's front clears the Bay by evening, and sinking air behind it quickly dries the middle atmosphere. The lull is short because the next trough is only about 900 miles offshore by Sunday afternoon.\n\nMonday belongs to the upper air. Bay heights fall to about 545 dam, divergence aloft strengthens, and the freezing level lowers to near 5,000 feet by afternoon. That is enough lift to make good use of a modest vapor supply, and enough cooling to bring snow lower in the Sierra.\n\nFrom Tuesday the balance shifts. Warm advection persists for more than a day as an atmospheric river turns toward Northern California. By Wednesday wind a mile above the Bay reaches about 60 knots and meets the coastal ranges nearly head on, concentrating rain on windward slopes while lee valleys may receive much less.\n\nWhat remains open is how long that corridor holds. The latest GFS deepens a low about 500 miles to the northwest on Wednesday afternoon and keeps vapor transport near 940 kg/m/s over the Bay. The ECMWF, started 12 hours earlier, has already let the strongest transport leave the Bay by then, as did the GFS run from that same hour. Newer data may explain the gap, but one run is thin support. The central question is whether that low slows the front or merely accompanies it.",
+  "source_ids": [
+   "h500_f036",
+   "jet300_f036",
+   "ivt_f036",
+   "upper_air_10day",
+   "rain_14day"
+  ]
+ },
+ "working_hypothesis": {
+  "id": "2026-12-26-front-slows-midweek",
+  "title": "An offshore low slows Wednesday's front and prolongs the plume",
+  "statement": "A deepening low northwest of the Bay will slow Wednesday's front enough to keep strong moisture transport over the Bay Area through 4 PM.",
+  "mechanism": "As the low deepens, pressure falls ahead of the front and the wind along it turns more nearly parallel to the boundary. The front then advances slowly, and moist flow keeps rising over the same windward slopes.",
+  "strengthen": "The next ECMWF run lowers Bay pressure to 996 mb or less on Wednesday and holds transport above 650 kg/m/s at 4 PM.",
+  "weaken": "The GFS returns to a faster front, with Bay pressure staying above 1001 mb and transport below 450 kg/m/s by late afternoon.",
+  "tests": [
+   {
+    "metric": "bay_ivt",
+    "from": "2026-12-31T00:00Z",
+    "to": "2026-12-31T00:00Z",
+    "stat": "mean",
+    "supports": [
+     ">=",
+     650
+    ],
+    "opposes": [
+     "<",
+     450
+    ]
+   },
+   {
+    "metric": "bay_pressure_mb",
+    "from": "2026-12-30T18:00Z",
+    "to": "2026-12-31T00:00Z",
+    "stat": "min",
+    "supports": [
+     "<=",
+     996
+    ],
+    "opposes": [
+     ">=",
+     1001
+    ]
+   }
+  ],
+  "created_at": "2026-12-26T18:05:27Z",
+  "status": "unresolved",
+  "basis": "forecasts",
+  "settled": false,
+  "decided_at": "2026-12-31T00:00Z"
+ },
+ "charts": {
+  "h500_f012": {
+   "headline": "The first wave leaves only a shallow dip in heights",
+   "analysis": "Heights over the Bay Area slip to about 564 dam on Saturday afternoon, a modest dip for a front that carried so much moisture. The reason is distance: the 507 dam closed low behind it sits about 1,100 miles to the north, so California feels only the southern edge of its circulation. The vorticity advection that helped lift the morning's rain has already reversed, and the lift is fading with it. Heights recover overnight, but another trough is already organized about 1,600 miles to the west, and the flow between the two gives the recovery little time to mature.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-27T00:00Z",
+   "fingerprint": "229731137a31",
+   "source_ids": [
+    "h500_f012"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "500 mb heights and vorticity",
+   "valid_local": "Saturday 4 PM"
+  },
+  "h500_f036": {
+   "headline": "The deeper trough is closing in beneath a brief ridge",
+   "analysis": "The 571 dam heights over the Bay on Sunday afternoon say less about the days ahead than the trough about 900 miles to the west. That trough is broad and anchored by a closed low near 511 dam, so its influence extends through a deep layer. The ridge ahead of it is narrow and already centered inland, which leaves nothing to block the trough's approach. The GFS lowers Bay heights to near 545 dam by Monday afternoon. A fall that rapid usually accompanies organized ascent, and it lets the next front rely on dynamics more than on abundant moisture.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "7ba52c1b9329",
+   "source_ids": [
+    "h500_f036"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "500 mb heights and vorticity",
+   "valid_local": "Sunday 4 PM"
+  },
+  "t850_f012": {
+   "headline": "Cooler Pacific air arrives gently behind the front",
+   "analysis": "The air about a mile up is close to 4°C over the Bay and near -1°C at Eureka, so the front marks a real change of air mass. Yet the cold advection is weak, because the wind has already eased to about 23 knots and turned westerly, leaving less push behind the boundary. The freezing level lowers only to around 7,000 feet. What follows near the ground may matter more than the cooling itself. With slack wind and shallow mixing overnight, damp air from the day's rain can settle into inland valleys, where patchy fog may form.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-27T00:00Z",
+   "fingerprint": "6d2563f3f9c1",
+   "source_ids": [
+    "t850_f012"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "850 mb temperature and wind",
+   "valid_local": "Saturday 4 PM"
+  },
+  "t850_f036": {
+   "headline": "A warm layer a mile up limits mixing in the valleys",
+   "analysis": "Southerly flow ahead of the next trough has raised the 850 mb temperature over the Bay to about 8°C on Sunday afternoon. The air at that level is now slightly warmer than the air half a mile below it, a stable arrangement that suppresses vertical mixing. The model's mixed layer is only about 1,000 feet deep, and wind in the Sacramento Valley is nearly calm. Hilltops may therefore feel the milder air first while sheltered basins hold on to cooler, damper air. Warm advection continues overnight, so stronger wind, not daytime heating, is the likelier way to erode that layer.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "af6b441f4a84",
+   "source_ids": [
+    "t850_f036"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "850 mb temperature and wind",
+   "valid_local": "Sunday 4 PM"
+  },
+  "jet300_f012": {
+   "headline": "Upper-level support departs along with the front",
+   "analysis": "Divergence aloft is still helping air rise over Northern California on Saturday afternoon, but the jet that supplies it is moving inland. Its strongest local winds, near 114 knots, now lie about 300 miles to the northeast, compared with 88 knots over the Bay. Within hours the pattern overhead flips to convergence aloft, which forces air downward and shuts off the deeper rain. The more consequential jet is upstream, where winds reach about 150 knots some 1,300 miles to the west. Energy there feeds the trough that ends the coming lull.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-27T00:00Z",
+   "fingerprint": "f44d1c3a579d",
+   "source_ids": [
+    "jet300_f012"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "300 mb jet stream",
+   "valid_local": "Saturday 4 PM"
+  },
+  "jet300_f036": {
+   "headline": "Slack wind over the Bay hides a stronger jet upstream",
+   "analysis": "Only about 53 knots of wind blows at jet level over the Bay on Sunday afternoon, a sign that the ridge has pushed the main current aside. Upstream the picture is very different: the core about 1,800 miles to the northwest is near 184 knots, and a branch of about 114 knots already lies 500 miles off the coast. As that branch swings toward land, divergence aloft strengthens over Northern California and peaks for this system by Monday morning. The timing matters because the lift then arrives together with the moisture, instead of ahead of it.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "3a0c02a95c58",
+   "source_ids": [
+    "jet300_f036"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "300 mb jet stream",
+   "valid_local": "Sunday 4 PM"
+  },
+  "ivt_f012": {
+   "headline": "The first plume has narrowed and slipped south",
+   "analysis": "Moisture transport over the Bay has dropped to about 220 kg/m/s on Saturday afternoon, less than half its morning value. The front has pushed the core of the plume down the coast, where transport still reaches about 480 kg/m/s roughly 110 miles to the south. What remains is a thin ribbon, about 90 miles wide, too short and narrow to keep feeding rain once the lift departs. The westerly flow still meets the coastal ranges, so windward slopes may be the last places to dry out. A much stronger concentration of vapor remains far out over the Pacific.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-27T00:00Z",
+   "fingerprint": "6064efc96e3e",
+   "source_ids": [
+    "ivt_f012"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Moisture transport (IVT)",
+   "valid_local": "Saturday 4 PM"
+  },
+  "ivt_f036": {
+   "headline": "A long, broad plume still runs parallel to the coast",
+   "analysis": "The next plume stretches about 2,100 miles and is nearly 470 miles wide, yet it delivers only about 70 kg/m/s to the Bay on Sunday afternoon. Its flow is southerly, so the vapor slides past California and gives the coastal hills little upslope wind. The approaching trough changes that by turning the flow toward land and driving the plume southward through the Bay on Monday. How much moisture survives the trip is less settled. The ECMWF carries about 550 kg/m/s into the Bay on Monday morning, well above the GFS, and the GFS run from the same starting hour was also lower.",
+   "model": "GFS",
+   "model_run": "2026-12-26T12:00Z",
+   "valid_time": "2026-12-28T00:00Z",
+   "fingerprint": "76601e2904ab",
+   "source_ids": [
+    "ivt_f036",
+    "h500_f036"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Moisture transport (IVT)",
+   "valid_local": "Sunday 4 PM"
+  },
+  "pwat_f012": {
+   "headline": "The middle atmosphere dries out faster than the surface",
+   "analysis": "Only about 0.3 inches of water remains in the column over the Bay late Saturday evening, but the drying is far from uniform. Sinking air has cut relative humidity near 700 mb to about 4 percent, while air in the lowest half mile is still near 70 percent. Rain-dampened ground feeds that shallow layer, and light wind does little to stir it. The front's deeper moisture survives mainly toward Fresno, with about 0.8 inches. Overnight cooling beneath such dry air can be efficient, so sheltered valleys may see fog even as the ridges above them stay dry.",
+   "model": "GFS",
+   "model_run": "2026-12-26T06:00Z",
+   "valid_time": "2026-12-27T06:00Z",
+   "fingerprint": "b800025d9ae4",
+   "source_ids": [
+    "pwat_f012"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Precipitable water",
+   "valid_local": "Saturday 10 PM"
+  },
+  "pwat_f036": {
+   "headline": "The low levels moisten first while dry air lingers above",
+   "analysis": "The Bay's column holds just 0.45 inches of water late Sunday, and most of it is close to the ground. Southerly wind has brought the lowest half mile to about 90 percent relative humidity, while the air near 700 mb remains extremely dry at about 3 percent. Early rain falling into that gap may evaporate, which cools and moistens the layer before much reaches the surface. A richer supply, about 1.2 inches, waits some 500 miles to the southwest. Deep ascent ahead of the trough is what closes the gap by Monday morning.",
+   "model": "GFS",
+   "model_run": "2026-12-26T06:00Z",
+   "valid_time": "2026-12-28T06:00Z",
+   "fingerprint": "127eecb92e5c",
+   "source_ids": [
+    "pwat_f036"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Precipitable water",
+   "valid_local": "Sunday 10 PM"
+  },
+  "pacific_surface": {
+   "headline": "A broad pressure contrast, not a nearby low, drives the wind",
+   "analysis": "No storm center is close to California on Saturday morning, and Bay pressure is only down to about 1020 mb. The wind comes from the contrast between a 955 mb low about 1,000 miles to the northwest and high pressure over the interior West, although adjusting pressure from high ground to sea level may exaggerate the high. Air squeezed between them flows from the southwest at about 46 knots a mile above the Bay. Nearly all of that motion is directed into the coastal ranges and the Sierra, so upslope lift adds to the front's own.",
+   "model": "GFS",
+   "model_run": null,
+   "valid_time": "2026-12-26T18:00Z",
+   "fingerprint": "4a895bfdd137",
+   "source_ids": [
+    "pacific_surface"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Pacific surface pressure and thickness",
+   "valid_local": "Saturday 10 AM"
+  },
+  "rain_14day": {
+   "headline": "Similar moisture on Tuesday produces very different rain totals",
+   "analysis": "Tuesday exposes how much rain depends on more than moisture supply. The GFS and ECMWF bring nearly equal vapor to the Bay that afternoon, yet the GFS run yields about 2.1 inches in Moraga and the ECMWF only 0.5. Differences in lift, in how each model represents the hills, and in when the steadiest rain begins may all contribute. The ensembles still put the chance of at least half an inch near 82 percent on Tuesday and 89 percent on Wednesday. A wet midweek is therefore on firmer ground than any one run's daily amount.",
+   "model": "Several models",
+   "model_run": null,
+   "valid_time": null,
+   "fingerprint": "30577129ccdc",
+   "source_ids": [
+    "rain_14day"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "14-day rainfall by model (Moraga)",
+   "source_time": "2026-12-26T17:40:50.099421+00:00"
+  },
+  "ensemble_temperature": {
+   "headline": "Midweek warming shows up more at night than by day",
+   "analysis": "Median lows in Moraga climb from the low to mid 40s on Tuesday to about 52°F on Wednesday in both ensembles, while the highs gain noticeably less. Southerly wind explains the imbalance. Warm advection, nearly saturated air and steady mixing all keep the surface from cooling overnight, but they add little to the afternoon. The ensembles separate behind the system: Friday's median high is about 52°F in the GEFS and 48°F in the ECMWF ensemble. Their temperatures a mile up are similar that day, so the gap may reflect how each model treats the surface, not a colder storm.",
+   "model": "GEFS and ECMWF ensembles",
+   "model_run": null,
+   "valid_time": null,
+   "fingerprint": "090bd8f9d5b4",
+   "source_ids": [
+    "ensemble_temperature"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Ensemble temperature range (Moraga)",
+   "source_time": "2026-12-26T14:20:05.330054+00:00"
+  },
+  "extended_11_16": {
+   "headline": "The second week favors more rain without fixing its timing",
+   "analysis": "Between roughly half and three quarters of the ensemble members produce rain on each day of this period, which points to a storm track that remains open to California. It does not identify a particular storm. Small errors in the spacing of Pacific waves grow quickly at this range, so members can share an active pattern and still disagree about which days are wet. Temperatures tell a compatible story: median highs hold between 51 and 53°F, with most members between 48 and 57°F. That narrow range is consistent with recurring marine air, since the ocean tempers both warm and cold extremes.",
+   "model": "GEFS and ECMWF ensembles",
+   "model_run": null,
+   "valid_time": null,
+   "fingerprint": "dd669ba3303a",
+   "source_ids": [
+    "extended_11_16"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Days 11-16 ensemble forecast (Moraga)",
+   "source_time": "2026-12-26T18:00:14.672379+00:00"
+  },
+  "upper_air_10day": {
+   "headline": "Heights step downward through New Year's Day, then rebound",
+   "analysis": "Each trough in this sequence leaves the next one a lower starting point. Noon heights in the ECMWF fall from about 573 dam on Sunday to near 538 dam on Friday because new troughs arrive before the ridges between them can build. On Thursday the GEFS ensemble mean is about 541 dam, while the ECMWF ensemble mean is near 550, a gap that reflects how soon the colder trough moves in. Both ensemble means recover to about 562 dam or higher by the following Sunday, yet rain chances stay above even, so that ridge may be only another pause.",
+   "model": "ECMWF, GFS and their ensemble means",
+   "model_run": null,
+   "valid_time": null,
+   "fingerprint": "5a9184487490",
+   "source_ids": [
+    "upper_air_10day"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Upper air, 10 days (Moraga, noon)",
+   "source_time": "2026-12-26T17:38:43.244579+00:00"
+  },
+  "gradient_sfo_sac": {
+   "headline": "The Delta gradient reverses before the next front",
+   "analysis": "Pressure at San Francisco barely exceeds Sacramento's on Saturday afternoon, by about 1 mb, so the marine push behind this front is slight. The more telling change comes early Monday, when Sacramento's pressure is nearly 3 mb higher. Falling pressure offshore draws air westward out of the Central Valley, and a shallow valley inversion on Monday morning helps keep that cool air dense and slow to mix. Easterly wind through the Delta may persist near the ground even as southwesterly flow strengthens overhead. Once the front mixes the layers, that separation should disappear.",
+   "model": "Open-Meteo best match",
+   "model_run": null,
+   "valid_time": null,
+   "fingerprint": "d43b1f0346a7",
+   "source_ids": [
+    "gradient_sfo_sac"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "SFO-Sacramento pressure gradient",
+   "source_time": "2026-12-26T17:36:59.399327+00:00"
+  },
+  "gradient_sfo_wmc": {
+   "headline": "Interior high pressure briefly outweighs the coast",
+   "analysis": "The difference between San Francisco and Winnemucca swings from about 5 mb in favor of the coast on Saturday afternoon to 10 mb in favor of the interior by early Monday. The next trough lowers pressure along the coast, but by only about half that swing, so the interior must also be rising behind the first front. A gradient of that size encourages easterly wind through passes and gaps. It is a prelude to rain and not a lasting dry pattern, because southwesterly flow is already strengthening above it. Pressure adjusted from high ground can exaggerate the interior value in cold air.",
+   "model": "Open-Meteo best match",
+   "model_run": null,
+   "valid_time": null,
+   "fingerprint": "e1e25d901e69",
+   "source_ids": [
+    "gradient_sfo_wmc"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "SFO-Winnemucca pressure gradient",
+   "source_time": "2026-12-26T17:36:59.399327+00:00"
+  },
+  "gradient_acv_sfo": {
+   "headline": "Southerly coastal wind never fully gives way between storms",
+   "analysis": "Arcata's pressure stays below San Francisco's throughout the next 48 hours, so the northerly coastal wind that often follows a front has no pressure support here. The gradient comes closest to balance around midnight as Sunday begins, at about 1 mb. It then tightens to nearly 12 mb early Monday as the next trough lowers pressure to the north first. That arrangement favors strong southerly wind along the North Coast hours ahead of the Bay. Headlands and exposed ridges may feel it most, while valleys sheltered from the south lag behind until deeper mixing arrives.",
+   "model": "Open-Meteo best match",
+   "model_run": null,
+   "valid_time": null,
+   "fingerprint": "62de45a2d773",
+   "source_ids": [
+    "gradient_acv_sfo"
+   ],
+   "generated_at": "2026-12-26T18:27:06Z",
+   "title": "Arcata-SFO pressure gradient",
+   "source_time": "2026-12-26T17:36:59.399327+00:00"
+  }
+ },
+ "gfs_run": "2026-12-26T12:00Z",
+ "ecmwf_run": "2026-12-26T00:00Z",
+ "earlier_hypotheses": []
+}

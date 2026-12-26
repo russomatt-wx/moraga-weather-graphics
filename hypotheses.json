@@ -1,0 +1,83 @@
+{
+ "schema_version": 1,
+ "updated_at": "2026-12-26T18:05:27Z",
+ "items": [
+  {
+   "id": "2026-12-26-front-slows-midweek",
+   "title": "An offshore low slows Wednesday's front and prolongs the plume",
+   "statement": "A deepening low northwest of the Bay will slow Wednesday's front enough to keep strong moisture transport over the Bay Area through 4 PM.",
+   "mechanism": "As the low deepens, pressure falls ahead of the front and the wind along it turns more nearly parallel to the boundary. The front then advances slowly, and moist flow keeps rising over the same windward slopes.",
+   "strengthen": "The next ECMWF run lowers Bay pressure to 996 mb or less on Wednesday and holds transport above 650 kg/m/s at 4 PM.",
+   "weaken": "The GFS returns to a faster front, with Bay pressure staying above 1001 mb and transport below 450 kg/m/s by late afternoon.",
+   "tests": [
+    {
+     "metric": "bay_ivt",
+     "from": "2026-12-31T00:00Z",
+     "to": "2026-12-31T00:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      650
+     ],
+     "opposes": [
+      "<",
+      450
+     ]
+    },
+    {
+     "metric": "bay_pressure_mb",
+     "from": "2026-12-30T18:00Z",
+     "to": "2026-12-31T00:00Z",
+     "stat": "min",
+     "supports": [
+      "<=",
+      996
+     ],
+     "opposes": [
+      ">=",
+      1001
+     ]
+    }
+   ],
+   "created_at": "2026-12-26T18:05:27Z",
+   "history": [
+    {
+     "at": "2026-12-26T18:05:27Z",
+     "package_id": "38af063700056ed2",
+     "gfs_run": "2026-12-26T12:00Z",
+     "ecmwf_run": "2026-12-26T00:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        936.0,
+        "supports"
+       ],
+       [
+        992.8,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        374.0,
+        "opposes"
+       ],
+       [
+        1003.1,
+        "opposes"
+       ]
+      ]
+     }
+    }
+   ],
+   "status": "unresolved",
+   "basis": "forecasts",
+   "settled": false
+  }
+ ]
+}
