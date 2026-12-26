@@ -642,8 +642,8 @@ html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { 
   column-gap: 7px !important; align-items: center !important; }
 html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-pop { justify-self: end; font: 700 15.5px/1 var(--font-ui), sans-serif !important; color: #fff !important; font-variant-numeric: tabular-nums; }
 html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-dry .v2-d-pop { color: #C9DDEE !important; font-weight: 600 !important; }
-html.v2 .v2-d-drop { display: grid; place-items: center; color: #3FD3F5; font-style: normal; }
-html.v2 .v2-d-drop svg { display: block; width: 12px; height: 16px; filter: drop-shadow(0 0 4px rgba(63, 211, 245, .35)); }
+html.v2 .v2-d-drop { display: grid; place-items: center; color: var(--rain-amt, #3FD3F5); font-style: normal; }
+html.v2 .v2-d-drop svg { display: block; width: 12px; height: 16px; filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 35%, transparent)); }
 html.v2 .v2-d-dry .v2-d-drop { color: #A9C1D6; }
 html.v2 .v2-d-dry .v2-d-drop svg { width: 18px; height: 18px; filter: none; }
 html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-amt { justify-self: start; font: 500 16px/1 var(--font-ui), sans-serif !important; color: var(--rain-amt, #5FD6F7) !important; }

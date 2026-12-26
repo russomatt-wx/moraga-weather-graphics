@@ -74,7 +74,7 @@
 
   // Daily rainfall, inches -> one solid color, on a fixed scale for every location and day (not intensity or warning level).
   // A missing or invalid amount returns '' so the caller keeps its default color: unknown is not the same as dry.
-  var RAIN_STOPS = [[0, '#94A3B8'], [0.01, '#82C9F5'], [0.25, '#32CDE8'], [0.75, '#39D58B'], [1.5, '#E4DC48'], [2.5, '#FFA343'], [4, '#FF6262']].map(function (a) {
+  var RAIN_STOPS = [[0, '#94A3B8'], [0.01, '#82C9F5'], [0.25, '#32CDE8'], [0.75, '#39D58B'], [1, '#E4DC48'], [2.5, '#FFA343'], [4, '#FF6262']].map(function (a) {
     return [a[0], [1, 3, 5].map(function (i) { return parseInt(a[1].slice(i, i + 2), 16); })]; });
   function rainColor(inches) {
     if (typeof inches !== 'number' || !Number.isFinite(inches) || inches < 0) return '';

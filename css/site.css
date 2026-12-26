@@ -2678,5 +2678,6 @@ html[data-theme="light"] #public-shell .dwl-map-link { background: #fff; border-
 .dwl-toggle.dwl-nav4 > :focus-visible { outline: 2px solid #4fb3ff; outline-offset: 1px; }
 @media (max-width: 360px) { .dwl-toggle.dwl-nav4 a, .dwl-toggle.dwl-nav4 button, #public-shell .dwl-toggle.dwl-nav4 button { font-size: 11.5px !important; } }
 
-/* 10-day rain amount: the day's rainfall color (DWL.rainColor); the droplet stays cyan and the chance keeps its own color */
+/* 10-day rain amount and droplet: the day's rainfall color (DWL.rainColor); the chance keeps its own color */
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-amt"] .dwl-day-amount { color: var(--rain-amt) !important; }
+body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-amt"] .dwl-day-drop { background: var(--rain-amt) !important; }
