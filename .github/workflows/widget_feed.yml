@@ -4,6 +4,7 @@ name: Widget feed
 # the previous one. The iOS widget reads it from raw.githubusercontent.com.
 # The same run also refreshes the forecast-package branch, which ChatGPT reads to write the Weather Outlooks
 # (docs/CHATGPT.md). It only ever reads the chatgpt-outlooks branch, which belongs to ChatGPT.
+# Last, it refreshes the lab-data branch, the numbers behind the Lab's charts, when a chart has changed (docs/LAB.md).
 on:
   workflow_dispatch:
   push:
@@ -72,3 +73,31 @@ jobs:
           git add .
           git commit -q -m "Forecast package $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" forecast-package:forecast-package
+      # Free NOAA data only. Most runs find nothing new and stop after the first command.
+      - name: Lab analysis package
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p lab-data
+          git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- '*.json' scripts/lab verification || echo 'using the checked-out charts'
+          git fetch -q --depth 1 origin lab-data && git --work-tree=lab-data checkout FETCH_HEAD -- . || echo 'no previous lab data'
+          git reset -q
+          plan=$(python3 scripts/lab/build.py lab-data --plan); echo "plan: $plan"
+          [ "$plan" = none ] && exit 0
+          py=python3
+          if [ "$plan" = grib ]; then
+            python3 -m venv "$RUNNER_TEMP/lab" && "$RUNNER_TEMP/lab/bin/pip" install -q numpy eccodes
+            py="$RUNNER_TEMP/lab/bin/python"
+          fi
+          $py scripts/lab/build.py lab-data
+          cd lab-data
+          rm -rf .git
+          git init -q -b lab-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json runs
+          git commit -q -m "Lab data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" lab-data:lab-data

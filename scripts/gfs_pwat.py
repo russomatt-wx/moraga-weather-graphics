@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render real GFS total-column precipitable water at +12/+36 hours."""
 import datetime as dt
+import json
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import matplotlib
@@ -20,6 +21,7 @@ def main():
     # Use the most recent established GFS cycle, allowing time for NOAA publication.
     reference = now - dt.timedelta(hours=8)
     cycle = reference.replace(hour=(reference.hour // 6) * 6, minute=0, second=0, microsecond=0)
+    maps = {}  # which run and valid time each map shows, for the Lab's analysis package (scripts/lab/build.py)
     for horizon in HOURS:
         target = now + dt.timedelta(hours=horizon)
         target = target.replace(minute=0, second=0, microsecond=0)
@@ -79,5 +81,7 @@ def main():
         bar.outline.set_edgecolor("#9fb6c8")
         fig.savefig(OUT / f"gfs_pwat_f{horizon:03d}.png", facecolor="#071b2c", bbox_inches="tight", pad_inches=.15)
         plt.close(fig)
+        maps[f"{horizon:03d}"] = {"run_utc": run.strftime("%Y-%m-%dT%H:00Z"), "valid_utc": valid.strftime("%Y-%m-%dT%H:00Z")}
+    (OUT / "gfs_pwat.json").write_text(json.dumps({"model": "GFS 0.25 degree", "maps": maps}, indent=1) + "\n")
 if __name__ == "__main__":
     main()
