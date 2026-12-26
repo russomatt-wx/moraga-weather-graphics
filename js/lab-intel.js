@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var URL_ = 'https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/lab-intelligence/lab-intelligence.json';
-  var HOUR = 3600e3, SHOW_H = 36, CHART_H = 20, doc = null, now = {}, loadedAt = 0;
+  var HOUR = 3600e3, SHOW_H = 36, CHART_H = 20, doc = null, now = {}, loadedAt = 0, opened = {};
   var ms = function (t) { return Date.parse(String(t || '').replace(/(\.\d{3})\d+/, '$1')); };
   var txt = function (v, n) { return typeof v === 'string' && v.trim() && v.length <= n ? v.trim() : ''; };
   var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -29,19 +29,25 @@
     if (map && !c) return null; // cannot tell which map is showing
     var same = !map || (c.valid === ms(map) && (!a.model_run || c.run === ms(a.model_run)));
     if (!same && Date.now() - ms(map) > 6 * HOUR) return null;
-    var box = el(same ? 'div' : 'details', 'li-note');
+    var box = el('details', 'li-note'), sum = el('summary');
     box.dataset.li = id;
-    if (!same) box.appendChild(el('summary', '', 'Earlier analysis, for the map valid ' + time(ms(map))));
-    box.appendChild(el('h4', 'li-head', head));
+    if (same) sum.appendChild(el('h4', 'li-head', head)); else sum.appendChild(el('span', 'li-old', 'Earlier analysis, for the map valid ' + time(ms(map))));
+    box.appendChild(sum);
+    if (!same) box.appendChild(el('h4', 'li-head', head));
     box.appendChild(el('p', 'li-text', body));
     box.appendChild(el('p', 'li-meta', (map ? (a.model_run ? 'GFS ' + run(a.model_run) + ' · ' : 'GFS · ') + 'valid ' + time(ms(map)) + ' · written ' : 'Written ') + time(at)));
     return box;
   }
 
+  // Stays the way the reader left it when the card is redrawn.
+  function keep(d, id) { d.open = !!opened[id]; d.addEventListener('toggle', function () { opened[id] = d.open; }); }
+
   function put(card, id) {
     if (!card) return;
     var old = card.querySelector('[data-li="' + id + '"]'), b = block(id);
-    if (old && b && old.isEqualNode(b)) return;
+    if (old && b) { b.open = old.open; if (old.isEqualNode(b)) return; }
+    if (b && !old) { b.open = !!opened[id]; }
+    if (b) b.addEventListener('toggle', function () { opened[id] = b.open; });
     if (old) old.remove();
     if (b) card.appendChild(b);
   }
@@ -75,11 +81,13 @@
 
   function hypothesis(card, h) {
     if (!h || !txt(h.title, 140) || !txt(h.statement, 600)) return;
-    var s = el('div', 'li-hyp'), top = el('div', 'li-hyp-top');
+    var s = el('details', 'li-hyp'), sum = el('summary'), box = el('div', 'li-sum'), top = el('div', 'li-hyp-top');
     top.appendChild(el('span', 'li-kicker', 'Working hypothesis'));
     top.appendChild(el('span', 'li-status', status(h) + (h.decided_at && !h.settled ? ' · decided ' + time(ms(h.decided_at)) : '')));
-    s.appendChild(top);
-    s.appendChild(el('h4', 'li-head', txt(h.title, 140)));
+    box.appendChild(top);
+    box.appendChild(el('h4', 'li-head', txt(h.title, 140)));
+    sum.appendChild(box); s.appendChild(sum);
+    keep(s, 'hypothesis');
     s.appendChild(el('p', 'li-text', txt(h.statement, 600) + ' ' + txt(h.mechanism, 700)));
     [['Would strengthen it', h.strengthen], ['Would weaken it', h.weaken]].forEach(function (x) {
       if (!txt(x[1], 500)) return;
@@ -106,7 +114,13 @@
     intro.appendChild(el('p', '', 'What the atmosphere is doing, and why.'));
     var card = el('article', 'card li-card');
     card.appendChild(el('h3', 'li-title', txt(y.headline, 140)));
-    txt(y.analysis, 3000).split(/\n\s*\n/).forEach(function (p) { card.appendChild(el('p', 'li-text', p.trim())); });
+    var ps = txt(y.analysis, 3000).split(/\n\s*\n/), more = el('details', 'li-more');
+    card.appendChild(el('p', 'li-text', ps[0].trim()));
+    if (ps.length > 1) {
+      more.appendChild(el('summary', '', 'Full discussion'));
+      ps.slice(1).forEach(function (p) { more.appendChild(el('p', 'li-text', p.trim())); });
+      keep(more, 'synoptic'); card.appendChild(more);
+    }
     card.appendChild(el('p', 'li-meta', 'Written ' + time(at) + ' by Claude, from GFS ' + run(doc.gfs_run) + (doc.ecmwf_run ? ' and ECMWF ' + run(doc.ecmwf_run) : '') + ' data'));
     hypothesis(card, doc.working_hypothesis);
     sec.appendChild(intro); sec.appendChild(card);
