@@ -86,11 +86,15 @@
 
   // Daily rainfall, inches -> one solid color, on a fixed scale for every location and day (not intensity or warning level).
   // A missing or invalid amount returns '' so the caller keeps its default color: unknown is not the same as dry.
-  var RAIN_STOPS = [[0, '#94A3B8'], [0.01, '#82C9F5'], [0.25, '#32CDE8'], [0.75, '#39D58B'], [1, '#E4DC48'], [2.5, '#FFA343'], [4, '#FF6262']].map(function (a) {
-    return [a[0], [1, 3, 5].map(function (i) { return parseInt(a[1].slice(i, i + 2), 16); })]; });
-  function rainColor(inches) {
+  // A day reaches orange at 1.75 in and red at 2.5 in; the 10-day total keeps a longer scale (orange 2.5, red 4).
+  function rainStops(orange, red) {
+    return [[0, '#94A3B8'], [0.01, '#82C9F5'], [0.25, '#32CDE8'], [0.75, '#39D58B'], [1, '#E4DC48'], [orange, '#FFA343'], [red, '#FF6262']].map(function (a) {
+      return [a[0], [1, 3, 5].map(function (i) { return parseInt(a[1].slice(i, i + 2), 16); })]; });
+  }
+  var RAIN_STOPS = rainStops(1.75, 2.5), RAIN_TOTAL_STOPS = rainStops(2.5, 4);
+  function rainColor(inches, total) {
     if (typeof inches !== 'number' || !Number.isFinite(inches) || inches < 0) return '';
-    var S = RAIN_STOPS, x = Math.min(inches, S[S.length - 1][0]), k = 1;
+    var S = total ? RAIN_TOTAL_STOPS : RAIN_STOPS, x = Math.min(inches, S[S.length - 1][0]), k = 1;
     while (x > S[k][0]) k++;
     var a = S[k - 1], b = S[k], w = (x - a[0]) / (b[0] - a[0]);
     return 'rgb(' + a[1].map(function (v, i) { return Math.round(v + (b[1][i] - v) * w); }).join(',') + ')';
@@ -530,7 +534,7 @@
     box.querySelector('small').textContent = d(dates[0]) + ' – ' + d(dates[dates.length - 1]);
     var total = box.querySelector('strong');
     // The droplet carries the amount's color, on the same scale as the daily rows; the figure itself stays neutral.
-    total.innerHTML = '<svg class="dwl-rainsum-drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1.5 6.6 1.5 10.1a4.5 4.5 0 0 0 9 0C10.5 6.6 6 1 6 1z" fill="' + rainColor(sum) + '"/></svg>' + sum.toFixed(1) + '″';
+    total.innerHTML = '<svg class="dwl-rainsum-drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1.5 6.6 1.5 10.1a4.5 4.5 0 0 0 9 0C10.5 6.6 6 1 6 1z" fill="' + rainColor(sum, true) + '"/></svg>' + sum.toFixed(1) + '″';
   }
 
   // Fold the timing into a rain condition: 'Rain' → 'AM Rain', 'Chance of Rain' → 'PM Showers'.
