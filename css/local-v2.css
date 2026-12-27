@@ -122,7 +122,7 @@ html.v2 body #public-shell #public-gust { font-size: 12px !important; color: var
 html.v2 body #public-shell .dwl-cc-trend { color: #5ee08a !important; font-style: normal; }
 html.v2 body #public-shell .dwl-now-alerts { margin-top: 12px !important; }
 
-/* ---------- Next 36 hours: a slim strip, no boxes ---------- */
+/* ---------- Next 24 hours: a slim strip, no boxes ---------- */
 html.v2 body #public-shell .v2-h36 .dwl-panel-h { margin-bottom: 6px !important; }
 html.v2 body #public-shell #public-hourly { display: flex !important; gap: 0 !important; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 0 !important; margin: 0 !important;
   mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
@@ -442,7 +442,7 @@ html.v2 body.public-mode #public-shell .dwl-now-tiles > div, html.v2 body.public
 html.v2 body.public-mode #public-shell .dwl-cc-trend { color: var(--v2-cyan-2) !important; font-size: 14px; font-weight: 800; }
 html.v2 body.public-mode #public-shell .dwl-cc-trend:empty { display: none; }
 html.v2 body.public-mode #public-shell .dwl-now-alerts .dwl-alert > summary { padding-top: 7px !important; padding-bottom: 7px !important; min-height: 0 !important; }
-/* Next 36 hours: readable times, a rain chance on every slot (0% included), even spacing */
+/* Next 24 hours: readable times, a rain chance on every slot (0% included), even spacing */
 html.v2 body.public-mode #public-shell #public-hourly .public-hour > strong:first-of-type { font-size: 14px !important; font-weight: 650 !important; color: #e2ecf5 !important; }
 html.v2 body.public-mode #public-shell #public-hourly .public-hour-rain { display: block !important; min-height: 13px; font-size: 12px !important; }
 html.v2 body.public-mode #public-shell #public-hourly .public-hour-rain.v2-lowpop::after { content: '%'; }
@@ -620,7 +620,7 @@ html.v2 body #public-shell .dwl-now-temp { filter: drop-shadow(0 2px 6px rgba(0,
   html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d > .v2-d-rain { transform: translateX(5px); }
 }
 
-/* Next 36 hours: the day of the week above each time. */
+/* Next 24 hours: the day of the week above each time. */
 html.v2 body #public-shell #public-hourly .public-hour-day { display: block !important; margin: 0 0 -2px !important; font: 700 10.5px/1.1 var(--font-ui), sans-serif !important;
   letter-spacing: .1em !important; color: var(--v2-text-3, #8FA6BD) !important; text-transform: uppercase; }
 /* Expanded day: no date line (the row above shows it); the condition is the title. */

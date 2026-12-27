@@ -1734,15 +1734,15 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-holiday b { font-size: 1
    Level 1 (current conditions, 10-day): full treatment (neon borders, glow) - styled above.
    Level 2 (36 hours, today so far): restrained - thin quiet border, flat fill, no glow.
    Level 3 (weather outlook): editorial - near-flat surface, no glow, maximum readability. */
-#public-shell .dwl-panel[aria-label="Next 36 hours"], #public-shell .dwl-panel.dwl-sofar {
+#public-shell .dwl-panel[aria-label="Next 24 hours"], #public-shell .dwl-panel.dwl-sofar {
   background: rgba(10, 28, 44, .6) !important; border: 1px solid rgba(150, 200, 240, .12) !important;
   box-shadow: 0 10px 28px -22px rgba(0, 0, 0, .9) !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ph-ic, #public-shell .dwl-panel.dwl-sofar .dwl-ph-ic,
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ph-ic, #public-shell .dwl-panel.dwl-sofar .dwl-ph-ic,
 #public-shell .dwl-panel.public-outlook .dwl-ph-ic { filter: none !important; box-shadow: none !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ph-ic svg, #public-shell .dwl-panel.dwl-sofar .dwl-ph-ic svg, #public-shell .dwl-panel.public-outlook .dwl-ph-ic svg { filter: none !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h h2, #public-shell .dwl-panel.dwl-sofar .dwl-panel-h h2 { font-size: clamp(20px, 5.8vw, 25px) !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ai-chip { background: rgba(255, 255, 255, .04) !important; border: 1px solid rgba(150, 190, 255, .22) !important; box-shadow: none !important; color: #c9d9ea !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ai-chip i { animation: none !important; box-shadow: none !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ph-ic svg, #public-shell .dwl-panel.dwl-sofar .dwl-ph-ic svg, #public-shell .dwl-panel.public-outlook .dwl-ph-ic svg { filter: none !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h h2, #public-shell .dwl-panel.dwl-sofar .dwl-panel-h h2 { font-size: clamp(20px, 5.8vw, 25px) !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ai-chip { background: rgba(255, 255, 255, .04) !important; border: 1px solid rgba(150, 190, 255, .22) !important; box-shadow: none !important; color: #c9d9ea !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ai-chip i { animation: none !important; box-shadow: none !important; }
 #public-shell .public-hourly .public-hour:not(.is-sun) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--hour-color) 14%, #13283a), color-mix(in srgb, var(--hour-color) 5%, #0e1f30)) !important;
   border: 1px solid color-mix(in srgb, var(--hour-color) 28%, rgba(255, 255, 255, .08)) !important; box-shadow: none !important; }
@@ -1760,16 +1760,16 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-holiday b { font-size: 1
 /* ===== Hierarchy v2 (page order: current -> 36h -> 10-day -> outlook -> today so far) =====
    Level 1: current conditions, Next 36 Hours, 10-day  (one continuous primary block)
    Level 3: weather outlook   |   Level 2: today so far (supporting, bottom) */
-#public-shell .dwl-panel[aria-label="Next 36 hours"] {
+#public-shell .dwl-panel[aria-label="Next 24 hours"] {
   background: linear-gradient(180deg, rgba(14, 42, 64, .62), rgba(6, 20, 34, .55)) !important;
   border: 1.5px solid rgba(70, 200, 255, .55) !important; border-radius: 26px !important;
   box-shadow: 0 0 22px -6px rgba(40, 190, 255, .55), inset 0 0 30px rgba(40, 160, 255, .06) !important; padding: 16px 10px 12px !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h { margin: 0 6px 4px !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h h2 { font-size: clamp(25px, 7.4vw, 31px) !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ph-ic svg { width: 28px; height: 28px; filter: drop-shadow(0 0 6px rgba(63, 216, 245, .6)) !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ai-chip { background: linear-gradient(90deg, #17457e, #2c3f9e 55%, #3d2f8f) padding-box, linear-gradient(90deg, #4aa8ff, #8b6cff) border-box !important;
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h { margin: 0 6px 4px !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h h2 { font-size: clamp(25px, 7.4vw, 31px) !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ph-ic svg { width: 28px; height: 28px; filter: drop-shadow(0 0 6px rgba(63, 216, 245, .6)) !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ai-chip { background: linear-gradient(90deg, #17457e, #2c3f9e 55%, #3d2f8f) padding-box, linear-gradient(90deg, #4aa8ff, #8b6cff) border-box !important;
   border: 1.5px solid transparent !important; box-shadow: 0 0 16px -4px rgba(90, 140, 255, .8) !important; color: #eef3ff !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] > .dwl-panel-sub { margin: 4px 9px 12px 46px !important; color: #d4e2f0 !important; font-size: 11.5px !important; letter-spacing: .22em !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] > .dwl-panel-sub { margin: 4px 9px 12px 46px !important; color: #d4e2f0 !important; font-size: 11.5px !important; letter-spacing: .22em !important; }
 /* Hour cards: same neon family as the 10-day rows, tinted by temperature */
 #public-shell .public-hourly .public-hour:not(.is-sun) { border: 1.5px solid transparent !important; border-radius: 16px !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--hour-color) 20%, #123049), rgba(10, 36, 60, .92)) padding-box,
@@ -1838,7 +1838,7 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-holiday b { font-size: 1
               inset 0 0 70px color-mix(in srgb, var(--public-current-accent, #1cb5b8) 16%, transparent),
               0 0 14px -8px var(--public-current-accent, #1cb5b8), 0 0 40px -30px var(--violet) !important; }
 /* Model chips: quiet outline, no fill or glow */
-#public-shell .dwl-panel .dwl-ai-chip, #public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ai-chip, #public-shell .dwl-ai-chip-net {
+#public-shell .dwl-panel .dwl-ai-chip, #public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ai-chip, #public-shell .dwl-ai-chip-net {
   background: rgba(255, 255, 255, .03) !important; border: 1px solid rgba(160, 190, 230, .22) !important; box-shadow: none !important;
   color: #b9c9db !important; font-size: clamp(11.5px, 3.2vw, 13px) !important; font-weight: 500 !important; padding: 3px 11px 3px 9px !important; gap: 6px !important; }
 #public-shell .dwl-ai-chip-net svg { width: 14px !important; height: 14px !important; color: #8fb8ff !important; filter: none !important; }
@@ -1872,7 +1872,7 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day.is-holiday { border-width: 1.
 /* 5. Sunrise / sunset / expected rain: a little more vertical room */
 #public-shell .dwl-now-row { margin-top: 14px !important; padding: 4px 0 2px !important; }
 #public-shell .dwl-now-alerts { margin-top: 14px !important; }
-/* 6. Next 36 hours: identical card size and spacing */
+/* 6. Next 24 hours: identical card size and spacing */
 #public-shell .public-hourly { align-items: stretch !important; }
 #public-shell .public-hourly .public-hour { height: 100%; min-height: 0; box-sizing: border-box; }
 #public-shell .public-hourly .public-hour-rain { min-height: 20px; }
@@ -1914,11 +1914,11 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day.is-holiday { border-width: 1.
 /* Section titles back in Outfit (original heading font) */
 #public-shell .dwl-panel-h h2, .pad-intro h1, .pad-section h2 { font-family: "Outfit", var(--font-ui) !important; font-weight: 700 !important; letter-spacing: -.005em !important; }
 /* Model chips: cyan outline */
-#public-shell .dwl-panel .dwl-ai-chip, #public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-ai-chip, #public-shell .dwl-ai-chip-net {
+#public-shell .dwl-panel .dwl-ai-chip, #public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-ai-chip, #public-shell .dwl-ai-chip-net {
   border: 1px solid rgba(63, 216, 245, .6) !important; box-shadow: 0 0 8px -3px rgba(63, 216, 245, .5) !important; color: #cfe6f5 !important; }
 #public-shell .dwl-ai-chip-net svg { color: #3fd8f5 !important; }
 /* "Updated …" lines: readable spacing */
-#public-shell .dwl-panel-sub, #public-shell .dwl-panel[aria-label="10-day forecast"] > .dwl-panel-sub, #public-shell .dwl-panel[aria-label="Next 36 hours"] > .dwl-panel-sub {
+#public-shell .dwl-panel-sub, #public-shell .dwl-panel[aria-label="10-day forecast"] > .dwl-panel-sub, #public-shell .dwl-panel[aria-label="Next 24 hours"] > .dwl-panel-sub {
   letter-spacing: .04em !important; font-size: 12.5px !important; font-weight: 500 !important; text-transform: none !important; color: #b8cadb !important; }
 /* 10-day condition text in all caps */
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-cond { text-transform: uppercase !important; letter-spacing: .03em !important; font-size: clamp(13.5px, 3.8vw, 17px) !important; }
@@ -1963,10 +1963,10 @@ body #public-shell .dwl-panel .dwl-days { gap: 10px !important; }
 #public-shell .dwl-radar-cells li b { display: inline !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; margin: 0 !important; color: #f1f6fb !important; }
 #public-shell .dwl-radar-cells li span { min-width: 0; }
 /* Next 36 Hours: condensed */
-#public-shell .dwl-panel[aria-label="Next 36 hours"] { padding: 12px 10px 10px !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h { margin-bottom: 2px !important; row-gap: 4px !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h h2 { font-size: clamp(22px, 6.4vw, 27px) !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] > .dwl-panel-sub { margin: 2px 9px 8px 46px !important; font-size: 12px !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] { padding: 12px 10px 10px !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h { margin-bottom: 2px !important; row-gap: 4px !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h h2 { font-size: clamp(22px, 6.4vw, 27px) !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] > .dwl-panel-sub { margin: 2px 9px 8px 46px !important; font-size: 12px !important; }
 #public-shell .public-hourly .public-hour { padding: 7px 2px 6px !important; }
 #public-shell .public-hourly .public-hour-day { margin: 0 !important; font-size: 10px !important; }
 #public-shell .public-hourly .public-hour > strong:first-of-type, #public-shell .public-hourly .public-hour > strong:not(.public-hour-temp) { font-size: 15px !important; line-height: 1.15 !important; }
@@ -2013,7 +2013,7 @@ html[data-theme="black"] { --bg-top: #000; --bg-mid: #000; --bg-bottom: #000; --
 html[data-theme="black"] body { background: #000 !important; }
 html[data-theme="black"] body::before { opacity: .45; }
 html[data-theme="black"] body::after { opacity: .35; }
-html[data-theme="black"] #public-shell .dwl-panel, html[data-theme="black"] #public-shell .dwl-panel[aria-label="Next 36 hours"],
+html[data-theme="black"] #public-shell .dwl-panel, html[data-theme="black"] #public-shell .dwl-panel[aria-label="Next 24 hours"],
 html[data-theme="black"] #public-shell .dwl-panel[aria-label="10-day forecast"], html[data-theme="black"] #public-shell .dwl-panel.public-outlook,
 html[data-theme="black"] #public-shell .dwl-panel.dwl-sofar, html[data-theme="black"] #public-shell .dwl-radar { background: #07090c !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html[data-theme="black"] #public-shell .public-obs-card { background: linear-gradient(180deg, #0a0d12, #050608) !important; }
@@ -2037,7 +2037,7 @@ html[data-theme="light"] body::after { opacity: .25; }
 /* Header keeps its dark brand banner so the logo reads as designed */
 html[data-theme="light"] .dwl-header { background: linear-gradient(180deg, #06223f, #0b3560) !important; border-radius: 0 0 22px 22px; }
 /* Surfaces */
-html[data-theme="light"] #public-shell .dwl-panel, html[data-theme="light"] #public-shell .dwl-panel[aria-label="Next 36 hours"],
+html[data-theme="light"] #public-shell .dwl-panel, html[data-theme="light"] #public-shell .dwl-panel[aria-label="Next 24 hours"],
 html[data-theme="light"] #public-shell .dwl-panel[aria-label="10-day forecast"], html[data-theme="light"] #public-shell .dwl-panel.public-outlook,
 html[data-theme="light"] #public-shell .dwl-panel.dwl-sofar, html[data-theme="light"] #public-shell .dwl-radar {
   background: #ffffff !important; border-color: rgba(14, 140, 190, .28) !important; box-shadow: 0 6px 22px -12px rgba(20, 60, 100, .35) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -2110,7 +2110,7 @@ html[data-theme="light"] #public-shell .dwl-now-time .dwl-push-btn { background:
 html[data-theme="light"] #public-shell .dwl-now-time .dwl-push-btn.is-on { color: #0f8a5f !important; border-color: rgba(15, 138, 95, .6) !important; background: #eafaf2 !important; }
 html[data-theme="light"] #public-shell .dwl-cc-live { color: #0f8a5f !important; box-shadow: inset 0 0 0 1.4px rgba(15, 138, 95, .7) !important; }
 html[data-theme="light"] #public-shell .dwl-panel-sub, html[data-theme="light"] #public-shell .dwl-panel[aria-label="10-day forecast"] > .dwl-panel-sub,
-html[data-theme="light"] #public-shell .dwl-panel[aria-label="Next 36 hours"] > .dwl-panel-sub { color: #4a6a86 !important; }
+html[data-theme="light"] #public-shell .dwl-panel[aria-label="Next 24 hours"] > .dwl-panel-sub { color: #4a6a86 !important; }
 html[data-theme="light"] footer { color: #5d7489 !important; border-top-color: rgba(30, 70, 110, .15) !important; background: transparent !important; }
 html[data-theme="light"] #public-shell .dwl-theme-pop button[aria-checked="true"] { background: rgba(10, 143, 194, .1); }
 /* Larger AI sparkle icons */
@@ -2308,8 +2308,8 @@ html[data-theme="light"] body #public-shell .dwl-panel .dwl-days > .dwl-day:not(
 @media (min-width: 700px) { body #public-shell .dwl-panel .dwl-days > .dwl-day, html[data-theme] body #public-shell .dwl-panel .dwl-days > .dwl-day:not(.is-holiday) { height: 72px !important; } body #public-shell .dwl-panel .dwl-days > .dwl-day.is-holiday { height: 80px !important; } }
 body #public-shell .dwl-panel .dwl-days > .dwl-day.is-today:not(.is-holiday) { height: 68px !important; }
 /* Multi-Model Blend chip matches the Adaptive Intelligence chip size */
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h .dwl-ai-chip { font-size: 12px !important; padding: 3px 9px 3px 7px !important; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h .dwl-ai-chip svg { width: 18px !important; height: 18px !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h .dwl-ai-chip { font-size: 12px !important; padding: 3px 9px 3px 7px !important; }
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h .dwl-ai-chip svg { width: 18px !important; height: 18px !important; }
 
 /* ================= What to Wear ================= */
 #public-shell .dwl-wear { background: rgba(10, 28, 44, .6) !important; border: 1px solid rgba(90, 190, 235, .28) !important; box-shadow: 0 0 12px -9px rgba(63, 216, 245, .6) !important; display: grid; gap: 10px; }
@@ -2367,7 +2367,7 @@ html[data-theme="light"] #public-shell .dwl-wear-badge { background: #e6fbf7; co
    One section border everywhere; current conditions slightly stronger (temperature colour);
    cards inside a section are quieter than the section itself. */
 :root { --sec-border: rgba(80, 190, 235, .30); --sec-glow: 0 0 14px -10px rgba(63, 216, 245, .55); --inner-border: rgba(110, 190, 235, .22); }
-#public-shell .dwl-panel, #public-shell .dwl-panel[aria-label="Next 36 hours"], #public-shell .dwl-panel[aria-label="10-day forecast"],
+#public-shell .dwl-panel, #public-shell .dwl-panel[aria-label="Next 24 hours"], #public-shell .dwl-panel[aria-label="10-day forecast"],
 #public-shell .dwl-panel.public-outlook, #public-shell .dwl-panel.dwl-sofar, #public-shell .dwl-radar, #public-shell .dwl-wear {
   border: 1px solid var(--sec-border) !important; box-shadow: var(--sec-glow) !important; border-radius: 22px !important; }
 #public-shell .public-obs-card { border-width: 1px !important; border-color: color-mix(in srgb, var(--public-current-accent, #1cb5b8) 55%, transparent) !important;
@@ -2654,16 +2654,16 @@ html[data-theme="light"] .sc-table .miss, html[data-theme="light"] .sc-big.down 
 .sc-table tbody th small.rec.up { color: #4ade9a; }
 @media (max-width: 420px) { .sc-table { font-size: 13px; } }
 /* Panel chips: inline beside the title, small and quiet */
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h,
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h,
 #public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h { display: flex !important; flex-wrap: nowrap !important; align-items: center; column-gap: 10px; }
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h h2,
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h h2,
 #public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h h2 { white-space: nowrap; }
 #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip,
-#public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h .dwl-ai-chip,
+#public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h .dwl-ai-chip,
 #public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h .dwl-ai-chip { grid-column: auto !important; margin: 2px 0 0 auto !important; padding: 2px 8px 2px 6px !important; gap: 4px !important; font-size: 11px !important; font-weight: 500 !important; letter-spacing: .02em !important; white-space: nowrap; color: var(--muted) !important; background: rgba(150, 200, 240, .06) !important; border: 1px solid rgba(150, 200, 240, .16) !important; box-shadow: none !important; flex: none; }
 #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip svg, #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip-net svg.dwl-chip-ic { width: 13px !important; height: 13px !important; color: var(--muted) !important; filter: none !important; }
 html[data-theme="light"] #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { background: rgba(13, 34, 54, .04) !important; border-color: rgba(13, 34, 54, .12) !important; color: #5d7489 !important; }
-@media (max-width: 440px) { #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip svg { display: none !important; } #public-shell .dwl-panel[aria-label="Next 36 hours"] .dwl-panel-h, #public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h { column-gap: 8px !important; } #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { padding: 2px 7px !important; font-size: 10.5px !important; } }
+@media (max-width: 440px) { #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip svg { display: none !important; } #public-shell .dwl-panel[aria-label="Next 24 hours"] .dwl-panel-h, #public-shell .dwl-panel[aria-label="10-day forecast"] .dwl-panel-h { column-gap: 8px !important; } #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { padding: 2px 7px !important; font-size: 10.5px !important; } }
 #public-shell .dwl-panel .dwl-panel-h .dwl-ai-chip { flex: 0 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Local Weather → temperature map entry */
 #public-shell .dwl-map-link { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 14px 16px; border-radius: 18px; text-decoration: none; color: var(--text); background: rgba(13, 34, 54, .55); border: 1px solid rgba(150, 200, 240, .18); }

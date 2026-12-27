@@ -70,7 +70,7 @@ function readPage() {
 }
 
 async function snapshot(page, loc) {
-  await page.goto(SITE + '?city=' + encodeURIComponent(loc.key) + '&v2=0', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto(SITE + '?city=' + encodeURIComponent(loc.key) + '&v2=0&strip=2h', { waitUntil: 'domcontentloaded', timeout: 45000 });
   // Ready when the 10-day rows, the hourly cards and a current temperature are on screen.
   await page.waitForFunction(() => document.querySelectorAll('#public-days .dwl-day').length >= 7 &&
     document.querySelectorAll('#public-hourly .public-hour').length >= 6 &&
