@@ -148,6 +148,15 @@ async function publicToday(id, log, airport = false) {
     return { date, high_f: Math.max(...temps), low_f: Math.min(...temps), rain_in: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / 25.4 * 100) / 100 : null };
   } catch (_) { log.push(id + ' today error'); return null; }
 }
+// An airport's latest pressure (inHg), or null when missing or over 80 minutes old.
+async function airportPressure(id, log) {
+  try {
+    const r = await fetch('https://api.weather.gov/stations/' + id + '/observations/latest', { headers: NWS_HEADERS, cf: { cacheTtl: 300, cacheEverything: true } });
+    if (!r.ok) { log.push(id + ' pressure http ' + r.status); return null; }
+    const p = (await r.json()).properties || {}, t = Date.parse(p.timestamp || ''), pa = p.barometricPressure?.value;
+    return Number.isFinite(t) && Date.now() - t < 80 * 60000 && Number.isFinite(pa) ? Math.round(pa / 3386.39 * 100) / 100 : null;
+  } catch (_) { log.push(id + ' pressure error'); return null; }
+}
 async function publicObservation(city, log) {
   let [choice, health] = await Promise.all([siteJson('verification/public_stations.json', 3600), siteJson('verification/public_station_health.json', 3600)]);
   // A location added within the hour isn't in the cached list yet: read a fresh copy.
@@ -287,6 +296,14 @@ export default {
       {
         const m = await wuCurrent(WU_STATIONS.moraga, env, wuLog);
         if (m && Number.isFinite(m.pressure_inhg)) Object.assign(out, { pressure_inhg: m.pressure_inhg, pressure_station: WU_STATIONS.moraga, local_pressure_inhg: base.pressure_inhg ?? null });
+        // Weather Underground down (or its key refused): the nearest airport's pressure, so no town is left blank.
+        // Home stations' own barometers are often uncalibrated, so they are only the last resort. Moraga keeps its own.
+        else if (city !== 'moraga' || !Number.isFinite(base.pressure_inhg)) {
+          for (const ap of LOCATIONS.locations.find((l) => l.id === city)?.sky_airports || []) {
+            const v = await airportPressure(ap, wuLog);
+            if (v) { Object.assign(out, { pressure_inhg: v, pressure_station: ap, local_pressure_inhg: base.pressure_inhg ?? null }); break; }
+          }
+        }
       }
       return out;
     };
