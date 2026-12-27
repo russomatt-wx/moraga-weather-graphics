@@ -283,7 +283,7 @@
     if (!list) return;
     var now = new Date();
     list.querySelectorAll('.dwl-day').forEach(function (card) {
-      var old = card.querySelector('.dwl-hol'); if (old) old.remove();
+      var old = card.querySelector('.dwl-hol'); if (old) old.remove(); card.classList.remove('has-hol');
       var label = (card.querySelector('.dwl-day-when span:last-child, .v2-d-day span:last-child') || {}).textContent || '';
       var m = label.trim().match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})$/);
       if (!m || MONTHS[m[1].toLowerCase()] === undefined) return;
@@ -292,6 +292,7 @@
       var h = holidays(y)[(mon + 1) + '-' + day];
       if (!h) return;
       // A small label above the day name; the row itself stays a standard row.
+      card.classList.add('has-hol');
       card.querySelector('.v2-d-day, .dwl-day-when').insertAdjacentHTML('afterbegin', '<em class="dwl-hol">' + esc(h[0]) + '</em>');
       var aria = card.getAttribute('aria-label');
       if (aria && aria.indexOf(h[0]) < 0) card.setAttribute('aria-label', h[0] + ', ' + aria);
