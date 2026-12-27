@@ -28,7 +28,9 @@ def ok(name, cond, detail=""):
 def adding(cid, text=None, **fields):
     d = copy.deepcopy(DOC)
     x = d["synoptic_intelligence"] if cid == "synoptic_intelligence" else d["working_hypothesis"] if cid == "working_hypothesis" else d["charts"].setdefault(cid, {})
-    if text:
+    if text and cid == "synoptic_intelligence":
+        x["sections"][-1]["text"] += " " + text
+    elif text:
         x["analysis"] = x["analysis"].rsplit(". ", 1)[0] + ". " + text
     x.update(fields)
     return check.check(PKG, d)
@@ -113,6 +115,13 @@ bad = copy.deepcopy(DOC)
 bad["charts"]["h500_f036"]["analysis"] += " Heights reach 590 dam."
 ok("leaves out only the chart that fails", set(DOC["charts"]) - set(publish.merge(PKG, bad)[0]["charts"]) == {"h500_f036"})
 bad["synoptic_intelligence"]["headline"] = ""
+SYN = DOC["synoptic_intelligence"]
+for name, f, want in [("a synopsis that is too short", {"synopsis": "Storms arrive."}, "40 to 60"), ("a period without a day", {"sections": [{**SYN["sections"][0], "period": "Next"}, *SYN["sections"][1:]]}, "must name its day"),
+                      ("one long section", {"sections": [{"period": "Monday", "text": " ".join(x["text"] for x in SYN["sections"])}]}, "2 to 5"), ("a repeated synopsis sentence", {"sections": [*SYN["sections"], {"period": "Wednesday", "text": check.sentences(SYN["synopsis"])[0]}]}, "repeats"),
+                      ("a synopsis that restates the headline", {"synopsis": SYN["headline"] + ". " + SYN["synopsis"]}, "restates"), ("a number from another period", {"sections": [{"period": "Sunday", "text": "Vapor transport over the Bay reaches 940 kg/m/s."}, *SYN["sections"]]}, "940")]:
+    r = adding("synoptic_intelligence", **f)
+    ok("catches: " + name, any(want in p for p in r.get("synoptic_intelligence", [])), r)
+ok("one text for older readers", doc["synoptic_intelligence"]["analysis"].split("\n\n")[0] == SYN["synopsis"])
 ok("publishes nothing when the synoptic part fails", publish.merge(PKG, bad)[0] is None)
 less = {**DOC, "charts": {}, "generated_at": "later"}
 ok("keeps unchanged charts with their own time", publish.merge(PKG, less, doc, archive)[0]["charts"]["ivt_f036"]["generated_at"] == DOC["generated_at"])

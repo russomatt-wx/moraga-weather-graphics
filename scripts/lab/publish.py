@@ -35,6 +35,9 @@ def merge(pkg, draft, last=None, archive=None):
         a.setdefault("generated_at", draft["generated_at"])
         a.update({f: pkg["charts"][k][f] for f in ("title", "valid_local", "source_time") if pkg["charts"][k].get(f)})
     doc["charts"] = {**carried(pkg, last), **doc["charts"]}
+    s = draft["synoptic_intelligence"]
+    # One text of the whole, for readers of the older format.
+    doc["synoptic_intelligence"] = {**s, "analysis": "\n\n".join([s["synopsis"], *(x["text"] for x in s["sections"])])}
     doc.update(gfs_run=pkg["gfs_run"], ecmwf_run=pkg["model_series"].get("ecmwf_run"))
     h = draft["working_hypothesis"]
     arc = H.update(archive, pkg, h)

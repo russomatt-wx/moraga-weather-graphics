@@ -1,4 +1,4 @@
-/* Lab atmospheric intelligence: the synoptic discussion and working hypothesis at the top of the Lab, and a short
+/* Lab atmospheric intelligence: the Synoptic Intelligence article at the top of the Lab, and a short
    analysis under each chart. Written twice a day from the package in docs/LAB.md, checked, and published to the
    lab-intelligence branch. Nothing is generated here. A chart's text shows as current only while the chart on the page
    is the very run and hour it was written for; after that it folds away under its own time. */
@@ -39,9 +39,6 @@
     return box;
   }
 
-  // Stays the way the reader left it when the card is redrawn.
-  function keep(d, id) { d.open = !!opened[id]; d.addEventListener('toggle', function () { opened[id] = d.open; }); }
-
   function put(card, id) {
     if (!card) return;
     var old = card.querySelector('[data-li="' + id + '"]'), b = block(id);
@@ -76,55 +73,75 @@
     });
   }
 
-  var STATUS = { supported: 'Supported', weakened: 'Weakened', contradicted: 'Contradicted', unresolved: 'Unresolved' };
-  function status(h) { return (STATUS[h.status] || STATUS.unresolved) + (!h.settled && (h.status === 'supported' || h.status === 'contradicted') ? ' so far' : ''); }
+  var ICON = {
+    book: '<path d="M12 6.6C10.2 5.3 7.6 4.8 3.5 5v13.2c4.1-.2 6.7.3 8.5 1.6 1.8-1.3 4.4-1.8 8.5-1.6V5c-4.1-.2-6.7.3-8.5 1.6zM12 6.6v13.2"/>',
+    chev: '<path d="m6 9.5 6 6 6-6"/>'
+  };
+  function icon(k) { var s = el('span', 'sy-' + k); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>'; return s; }
+  var still = function () { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  var paras = function (host, t) { t.split(/\n\s*\n/).forEach(function (p) { if (p.trim()) host.appendChild(el('p', 'sy-text', p.trim())); }); };
 
-  function hypothesis(card, h) {
-    if (!h || !txt(h.title, 140) || !txt(h.statement, 600)) return;
-    var s = el('details', 'li-hyp'), sum = el('summary'), box = el('div', 'li-sum'), top = el('div', 'li-hyp-top');
-    top.appendChild(el('span', 'li-kicker', 'Working hypothesis'));
-    top.appendChild(el('span', 'li-status', status(h) + (h.decided_at && !h.settled ? ' · decided ' + time(ms(h.decided_at)) : '')));
-    box.appendChild(top);
-    box.appendChild(el('h4', 'li-head', txt(h.title, 140)));
-    sum.appendChild(box); s.appendChild(sum);
-    keep(s, 'hypothesis');
-    s.appendChild(el('p', 'li-text', txt(h.statement, 600) + ' ' + txt(h.mechanism, 700)));
-    [['Would strengthen it', h.strengthen], ['Would weaken it', h.weaken]].forEach(function (x) {
-      if (!txt(x[1], 500)) return;
-      var p = el('p', 'li-text li-ev'); p.appendChild(el('b', '', x[0] + ': ')); p.appendChild(document.createTextNode(txt(x[1], 500))); s.appendChild(p);
+  // The edition's text: a synopsis and dated sections. Older editions had one text, whose first paragraph is the synopsis.
+  function article(y) {
+    var parts = (Array.isArray(y.sections) ? y.sections : []).map(function (x) { return { period: txt(x && x.period, 60), text: txt(x && x.text, 3000) }; }).filter(function (x) { return x.text; });
+    if (txt(y.synopsis, 900) && parts.length) return { synopsis: txt(y.synopsis, 900), parts: parts };
+    var ps = txt(y.analysis, 4000).split(/\n\s*\n/);
+    return { synopsis: ps[0].trim(), parts: ps.length > 1 ? [{ period: '', text: ps.slice(1).join('\n\n') }] : [] };
+  }
+
+  // Bring the section heading just below whatever is pinned to the top of the screen.
+  function toHeading(sec) {
+    var top = 0, nav = document.querySelector('main > nav');
+    if (nav && getComputedStyle(nav).position === 'sticky') top = nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0);
+    return Math.max(0, sec.getBoundingClientRect().top + window.scrollY - top - 12);
+  }
+
+  function disclosure(card, sec, parts) {
+    var btn = el('button', 'sy-toggle'), label = el('span', 'sy-label'), fold = el('div', 'sy-fold'), body = el('div', 'sy-body'), end = el('button', 'sy-end');
+    btn.type = end.type = 'button'; fold.id = 'sy-discussion';
+    btn.setAttribute('aria-controls', fold.id);
+    btn.appendChild(icon('book')); btn.appendChild(label); btn.appendChild(icon('chev'));
+    var set = function (open) {
+      opened.synoptic = open; card.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open)); fold.inert = !open;
+      label.textContent = open ? 'Hide forecast discussion' : 'Full forecast discussion';
+    };
+    parts.forEach(function (x) {
+      var s = el('section', 'sy-part' + (x.period ? '' : ' no-period')), t = el('div', 'sy-part-text');
+      if (x.period) s.appendChild(el('h4', 'sy-period', x.period));
+      paras(t, x.text); s.appendChild(t); body.appendChild(s);
     });
-    var past = (Array.isArray(doc.earlier_hypotheses) ? doc.earlier_hypotheses : []).filter(function (x) { return txt(x.title, 140); }).slice(0, 3);
-    if (past.length) {
-      var d = el('details', 'li-past'); d.appendChild(el('summary', '', 'Earlier hypotheses'));
-      past.forEach(function (x) { var p = el('p', 'li-text'); p.appendChild(document.createTextNode(txt(x.title, 140) + ' ')); p.appendChild(el('span', 'li-status', status(x) + (x.settled ? '' : ' · open'))); d.appendChild(p); });
-      s.appendChild(d);
-    }
-    card.appendChild(s);
+    end.appendChild(el('span', '', 'Collapse discussion')); end.appendChild(icon('chev'));
+    body.appendChild(end); fold.appendChild(body);
+    btn.addEventListener('click', function () { set(!opened.synoptic); });
+    end.addEventListener('click', function () {
+      var y = toHeading(sec);
+      set(false); btn.focus({ preventScroll: true });
+      window.scrollTo({ top: y, behavior: still() ? 'auto' : 'smooth' });
+    });
+    set(!!opened.synoptic);
+    card.appendChild(btn); card.appendChild(fold);
   }
 
   function synoptic() {
-    var first = document.getElementById('regional'), sec = document.getElementById('lab-synoptic'), y = doc && doc.synoptic_intelligence, at = doc && ms(doc.generated_at);
-    var ok = first && y && txt(y.headline, 140) && txt(y.analysis, 3000) && Date.now() - at < SHOW_H * HOUR;
-    if (!ok) { if (sec) sec.remove(); return; }
-    if (sec && sec.dataset.at === String(at)) return;
-    var open = sec; sec = el('section'); sec.id = 'lab-synoptic'; sec.dataset.at = at;
-    var intro = el('div', 'intro'), h2 = el('h2', 'has-hic'), ic = el('img', 'dwl-hic');
-    ic.src = 'icons/header/atmosphere.svg?v=1'; ic.alt = ''; ic.width = ic.height = 24;
-    h2.appendChild(ic); h2.appendChild(el('span', '', 'Synoptic intelligence')); intro.appendChild(h2);
-    intro.appendChild(el('p', '', 'What the atmosphere is doing, and why.'));
-    var card = el('article', 'card li-card');
-    card.appendChild(el('h3', 'li-title', txt(y.headline, 140)));
-    var ps = txt(y.analysis, 3000).split(/\n\s*\n/), more = el('details', 'li-more');
-    card.appendChild(el('p', 'li-text', ps[0].trim()));
-    if (ps.length > 1) {
-      more.appendChild(el('summary', '', 'Full discussion'));
-      ps.slice(1).forEach(function (p) { more.appendChild(el('p', 'li-text', p.trim())); });
-      keep(more, 'synoptic'); card.appendChild(more);
-    }
-    card.appendChild(el('p', 'li-meta', 'Written ' + time(at) + ' by Claude, from GFS ' + run(doc.gfs_run) + (doc.ecmwf_run ? ' and ECMWF ' + run(doc.ecmwf_run) : '') + ' data'));
-    hypothesis(card, doc.working_hypothesis);
-    sec.appendChild(intro); sec.appendChild(card);
-    if (open) open.replaceWith(sec); else first.parentNode.insertBefore(sec, first);
+    var first = document.getElementById('regional'), old = document.getElementById('lab-synoptic'), y = doc && doc.synoptic_intelligence, at = doc && ms(doc.generated_at);
+    var ok = first && y && txt(y.headline, 140) && (txt(y.synopsis, 900) || txt(y.analysis, 4000)) && Date.now() - at < SHOW_H * HOUR;
+    if (!ok) { if (old) old.remove(); return; }
+    if (old && old.dataset.at === String(at)) return;
+    var a = article(y), sec = el('section', 'sy'), head = el('div', 'sy-head'), h2 = el('h2', 'sy-h'), ic = el('img', 'dwl-hic'), when = el('time', 'sy-time', time(at) + ' PT');
+    sec.id = 'lab-synoptic'; sec.dataset.at = at; sec.setAttribute('aria-labelledby', 'sy-h');
+    h2.id = 'sy-h'; ic.src = 'icons/header/atmosphere.svg?v=1'; ic.alt = ''; ic.width = ic.height = 24;
+    when.dateTime = new Date(at).toISOString();
+    h2.appendChild(ic); h2.appendChild(el('span', '', 'Synoptic Intelligence')); head.appendChild(h2); head.appendChild(when);
+    var card = el('article', 'card sy-card'), by = el('p', 'sy-by');
+    card.appendChild(el('h3', 'sy-title', txt(y.headline, 140)));
+    by.appendChild(el('span', '', 'Analysis by Claude'));
+    by.appendChild(el('span', '', 'GFS ' + run(doc.gfs_run) + (doc.ecmwf_run ? ' · ECMWF ' + run(doc.ecmwf_run) : '')));
+    card.appendChild(by);
+    card.appendChild(el('p', 'sy-text sy-synopsis', a.synopsis));
+    if (a.parts.length) disclosure(card, sec, a.parts);
+    sec.appendChild(head); sec.appendChild(card);
+    if (old) old.replaceWith(sec); else first.parentNode.insertBefore(sec, first);
   }
 
   function draw() { try { synoptic(); charts(); } catch (e) { console.warn('lab intelligence', e); } }
