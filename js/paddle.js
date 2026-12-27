@@ -108,7 +108,7 @@
       '</div></details>';
   }
 
-  const level = (ev) => /warning/i.test(ev) ? 'warning' : /statement/i.test(ev) ? 'statement' : 'advisory';
+  const level = (ev) => /warning|emergency/i.test(ev) ? 'warning' : /watch/i.test(ev) ? 'watch' : /statement/i.test(ev) ? 'statement' : 'advisory';
   const when = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', hour: 'numeric', minute: '2-digit' }).replace(':00', '');
   const ICON = '<svg viewBox="0 0 24 24"><path d="M12 3 22 20H2Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.3" fill="currentColor"/></svg>';
   // One card per active marine alert, naming the spots it covers. Warnings first.
