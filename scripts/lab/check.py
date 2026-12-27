@@ -337,9 +337,28 @@ def check(pkg, doc, archive=None):
         if p:
             add(cid, p)
     s = doc.get("synoptic_intelligence") or {}
-    t = s.get("analysis") or ""
+    syn, parts = str(s.get("synopsis") or ""), [x for x in s.get("sections") or [] if isinstance(x, dict)]
+    t = " ".join(str(x.get("text") or "") for x in parts)
+    if not 40 <= words(syn) <= 60:
+        add("synoptic_intelligence", f"synopsis is {words(syn)} words; 40 to 60 are wanted")
     if not 140 <= words(t) <= 265:
-        add("synoptic_intelligence", f"is {words(t)} words; 150 to 250 are wanted")
+        add("synoptic_intelligence", f"sections are {words(t)} words in all; 150 to 250 are wanted")
+    if not 2 <= len(parts) <= 5:
+        add("synoptic_intelligence", f"has {len(parts)} sections; 2 to 5 are wanted")
+    for x in parts:
+        if not days_in(str(x.get("period"))) or len(str(x.get("period"))) > 40:
+            add("synoptic_intelligence", f'period "{x.get("period")}" must name its day or days, in 40 characters or fewer')
+    plain = lambda v: re.sub(r"[^a-z0-9 ]", "", v.lower()).strip()
+    said = {plain(x) for x in sentences(t)}
+    if any(plain(x) in said for x in sentences(syn)):
+        add("synoptic_intelligence", "repeats a synopsis sentence in the discussion")
+    head = set(re.findall(r"[a-z]{4,}", str(s.get("headline")).lower()))
+    for x in sentences(syn):
+        own = set(re.findall(r"[a-z]{4,}", x.lower()))
+        if own and len(own & head) > 0.7 * len(own):
+            add("synoptic_intelligence", "synopsis restates the headline instead of adding to it")
+    if re.search(r"\bhypothes[ie]s\b", f"{syn} {t}", re.I):
+        add("synoptic_intelligence", "mentions the hypothesis; put the uncertainty in the weather story")
     if headline_problems(s.get("headline")):
         add("synoptic_intelligence", headline_problems(s.get("headline")))
     unknown = [x for x in s.get("source_ids") or ["(none given)"] if x not in pkg["charts"]]
@@ -348,8 +367,11 @@ def check(pkg, doc, archive=None):
     pool = pools({k: v for k, v in pkg.items() if k not in ("moisture_episodes_norcal", "verification", "quality", "gfs_analyses", "limits")})
     pools(spells, ("ivt",), pool)
     runs = [x for d in pkg.get("run_to_run_by_day", {}).values() for x in d.values()] + [x for c in pkg["charts"].values() for x in c.get("run_to_run", {}).values()]
-    both = f"{s.get('headline') or ''}. {t}"
-    p = scoped_numbers(pkg, both, pool) + style_problems(both, 10) + physics_problems(pkg, both) + claim_problems(both, runs, river_any)
+    both = f"{s.get('headline') or ''}. {syn} {t}"
+    # Under a period heading, a sentence that names no day is about the heading's days.
+    dated = " ".join([f"{s.get('headline') or ''}. {syn}"] + [q if days_in(q) else re.sub(r"([.!?]*)$", rf" ({', '.join(sorted(days_in(str(x.get('period')))))})\1", q, count=1) for x in parts for q in sentences(str(x.get("text") or ""))])
+    whole = scoped_numbers(pkg, both, pool)  # a model's age in hours belongs to no day
+    p = [x for x in scoped_numbers(pkg, dated, pool) if " hour" not in x or x in whole] + style_problems(both, 10) + physics_problems(pkg, dated) + claim_problems(both, runs, river_any)
     if p:
         add("synoptic_intelligence", p)
     p = hypothesis_problems(pkg, doc.get("working_hypothesis"), archive, pool, runs, river_any)

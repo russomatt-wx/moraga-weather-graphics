@@ -45,9 +45,14 @@ research meteorologist explaining the atmosphere: no chart description, no consu
 
 - **Charts (60-100 words, at most 7 figures).** A headline that states the finding. Then the physical reason, using a few figures as evidence.
   Then, where the drivers support it, what that means near the ground: terrain, marine influence, valleys, mixing. Never a list of places.
-- **Synoptic Intelligence (150-250 words, at most 10 figures).** Lead with the dominant story, explain what drives it, follow its evolution, and
-  end on the forecast question that matters most.
-- **Working Hypothesis (60-140 words in all).** The most consequential open question, stated so it can be wrong: `title`, `statement`,
+- **Synoptic Intelligence.** An article for technically informed weather enthusiasts, at most 10 figures in all:
+  - `headline`: a prominent, engaging finding, never a chart name.
+  - `synopsis` (40-60 words): the dominant pattern and the most consequential development or uncertainty. It adds to the headline, never restates it.
+  - `sections` (2-5, 150-250 words in all): each has a `period` that names its day or days ("Tuesday into early Wednesday") and flowing `text`,
+    with a blank line between paragraphs. This is the deeper reasoning: mechanisms, how the models compare, and why they differ. Follow the evolution
+    and end on the forecast question that matters most. Do not repeat the synopsis.
+  - Write the uncertainty into the weather story. Never mention the hypothesis, its status or its tests here.
+- **Working Hypothesis (60-140 words in all; kept and scored in the archive, not shown on the site).** The most consequential open question, stated so it can be wrong: `title`, `statement`,
   `mechanism`, `strengthen`, `weaken`, and one to three `tests`. Keep the open one while it is still the best question.
 - Round to what the forecast can support: whole dam, knots, mb and degrees; IVT to the nearest 10, in kg/m/s, with the unit.
 - Name a process only while `drivers` lists it as active. Say "may" for anything the grid cannot resolve, such as fog or a rain shadow.
@@ -69,8 +74,8 @@ Its schedule must have this repository attached, or it can write an edition but 
 5. `bash scripts/lab/edition.sh publish` checks it and pushes to `lab-intelligence`. Fix what it reports and run it again, up to four times. A chart that
    still fails is left out. Never change the checker, the package or the archive to get a draft through.
 
-On the site every chart analysis folds to its headline, and the hypothesis to its title; the synoptic discussion shows its first
-paragraph. So headlines and that first paragraph must stand on their own.
+On the site every chart analysis folds to its headline. The synoptic article shows its headline and synopsis, and opens to its sections. So
+headlines and the synopsis must stand on their own.
 
 The writer changes nothing else: no forecast, no workflow, no other branch. `js/lab-intel.js` shows the file on the site. A map's text shows
 as current only while that exact run and hour is on the page; when a newer map arrives it folds away under its own time.
@@ -89,8 +94,10 @@ A new hypothesis is refused if both models already support or oppose it. `hypoth
 cannot be edited later. The analyses are GFS hour-zero fields, the closest thing to an observation of these quantities, not a direct measurement.
 
 ## Files and cost
-`lab-intelligence.json`: `{schema_version, package_id, generated_at, synoptic_intelligence: {headline, analysis, source_ids}, working_hypothesis,
+`lab-intelligence.json`: `{schema_version, package_id, generated_at, synoptic_intelligence: {headline, synopsis, sections: [{period, text}], analysis, source_ids}, working_hypothesis,
 earlier_hypotheses, charts: {id: {headline, analysis, model, model_run, valid_time, fingerprint, generated_at, source_ids}}}`
+
+The publisher makes `analysis` from the synopsis and sections, for older readers. Do not write it.
 
 Only charts whose fingerprint changed are rewritten; the rest carry over with their own time. A chart that fails the checks is left out. If the synoptic
 part or the hypothesis fails, nothing is published and the last good edition stays, with its own time. No paid API is called.
