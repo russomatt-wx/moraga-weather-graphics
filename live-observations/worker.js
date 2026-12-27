@@ -148,6 +148,18 @@ async function publicToday(id, log, airport = false) {
     return { date, high_f: Math.max(...temps), low_f: Math.min(...temps), rain_in: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / 25.4 * 100) / 100 : null };
   } catch (_) { log.push(id + ' today error'); return null; }
 }
+// Moraga (the owner's station) and Concord Airport (its official gauge) measure their own rain.
+const OWN_GAUGE = new Set(['moraga', 'concordairport']);
+// {inches, through} since midnight Pacific, or null when the published file is for another day or over 3 hours behind.
+async function radarRain(city, now = Date.now()) {
+  try {
+    const r = await fetch('https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-radar/rain.json', { cf: { cacheTtl: 120, cacheEverything: true } });
+    if (!r.ok) return null;
+    const d = await r.json(), today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(now));
+    const v = d.towns?.[city];
+    return d.date === today && Number.isFinite(v) && now - Date.parse(d.valid_utc) < 3 * 3600000 && !(d.missing_hours?.length > 1) ? { inches: v, through: d.valid_utc } : null;
+  } catch (_) { return null; }
+}
 // An airport's latest pressure (inHg), or null when missing or over 80 minutes old.
 async function airportPressure(id, log) {
   try {
@@ -286,7 +298,11 @@ export default {
       const pubDay = WU_STATIONS[city] ? null : base.station_selection === 'public' ? await publicToday(base.station, wuLog) : base.today;
       const today = WU_STATIONS[city] ? await wuToday(WU_STATIONS[city], env, wuLog) : pubDay;
       if (today) Object.assign(out, { daily_high_f: today.high_f, daily_low_f: today.low_f, daily_date: today.date });
-      let rain = base.daily_precipitation_in ?? base.precip_today_in ?? pubDay?.rain_in;
+      // Rain so far today: NOAA's radar-and-gauge estimate (scripts/rain_today.py), except where the place has its own
+      // gauge. The station and airport totals below are the backup when that file is missing or behind.
+      const radar = OWN_GAUGE.has(city) ? null : await radarRain(city);
+      if (radar) Object.assign(out, { rain_station: 'NOAA MRMS', rain_through_utc: radar.through });
+      let rain = radar?.inches ?? base.daily_precipitation_in ?? base.precip_today_in ?? pubDay?.rain_in;
       // Neighbourhood stations rarely have a rain gauge: use the nearest airport's (ASOS) rain since midnight.
       if (!WU_STATIONS[city] && !Number.isFinite(rain)) {
         const ap = LOCATIONS.locations.find((l) => l.id === city)?.sky_airports?.[0];

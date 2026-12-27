@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom')}catch(e){}</script>
 <title>Forecast Report Card | Diablo Labs</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Labs"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=28"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=28"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=28">
 <meta name="description" content="How accurate our next-day forecasts have been, checked every day against NOAA observations and compared with the National Weather Service.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261226h">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261226r">
 
 
 
@@ -54,6 +54,15 @@
  <p class="sc-cap" id="sc-loc-key"></p>
 </div>
 
+<div id="sc-rain" hidden><h2 class="pad-sec-h">Rainfall amounts</h2>
+<div class="sc-tiles" id="sc-rain-tiles"></div>
+<div class="sc-card" style="margin-bottom:10px"><p class="sc-cap" id="sc-rain-cap"></p>
+ <div class="est-table-wrap"><table class="sc-table" id="sc-rain-ways"><thead><tr><th>Average miss</th><th>Radar</th><th>Corrected</th><th>Airport</th></tr></thead><tbody></tbody></table></div>
+ <p class="sc-cap" id="sc-rain-fix"></p></div>
+<div class="sc-card" style="margin-bottom:10px"><p class="sc-cap">Rainy days at our Moraga station: what the gauge caught and what radar estimated.</p>
+ <div class="est-table-wrap"><table class="sc-table" id="sc-rain-days"><thead><tr><th>Day</th><th>Gauge</th><th>Radar</th><th>Difference</th></tr></thead><tbody></tbody></table></div></div>
+<div class="sc-card"><p class="sc-cap" id="sc-rain-fc"></p></div></div>
+
 <div id="sc-testing" hidden><h2 class="pad-sec-h">Being tested</h2>
 <div class="sc-card"><p class="sc-cap" id="sc-test-cap"></p>
  <div class="est-table-wrap"><table class="sc-table" id="sc-test-table"><thead><tr><th>Next-day highs</th><th>Alone</th><th>Mixed with ours</th><th>Ours now</th></tr></thead><tbody></tbody></table></div>
@@ -63,6 +72,7 @@
  <h2>How we score</h2>
  <p><b>What's compared:</b> the next-day high and low exactly as this site showed them the evening before, against the National Weather Service point forecast for the same location saved at the same time.</p>
  <p><b>Truth:</b> NOAA's observed temperature analysis (URMA, a 2.5 km grid built from quality-controlled observations), so every location is checked the same way. It reads milder than a backyard station's extremes, so for Moraga, where we have our own station (KCAMORAG71), we check against the station instead: Moraga's valley runs 4–8° warmer on afternoons and 4–8° colder at night than the grid shows.</p>
+ <p><b>Rainfall:</b> rain so far today is NOAA's radar rainfall estimate, which NOAA adjusts with rain gauges. Moraga and Concord Airport show their own gauges. We check the estimate daily against our Moraga station and the airport gauges within about 75 miles. A rainy day has at least 0.10″ in the gauge.</p>
  <p><b>Dec 10 upgrade:</b> on Dec 10 we began blending the National Weather Service forecast into ours, weighted by how each source has done at each location. Days before that used our model blend alone, and NWS was usually closer on highs then. Both periods are shown.</p>
  <p><b>Overall score:</b> the average miss of every high and every low at every location, all counted equally.</p>
  <p><b>Closer:</b> a day counts as ours when our high and low together were closer to what happened than NWS's. Both forecasts are whole degrees, so many days tie.</p>
@@ -139,6 +149,21 @@ function testing(){
  $('sc-test-table').tBodies[0].innerHTML=t.map(function(m){var c=function(v){return '<td class="sc-m"><b class="'+(m.shown_high>v&&f1(v)!==f1(m.shown_high)?'win':'')+'">'+f1(v)+'</b></td>'};
   return '<tr><th scope="row">'+m.model+'<small>'+N[m.model]+'</small><small>'+(m.days===1?'1 day':m.days+' days')+' scored</small></th>'+(m.days<5?'<td colspan="3">Collecting data</td>':c(m.model_high)+c(m.mix_high)+'<td class="sc-m"><b>'+f1(m.shown_high)+'</b></td>')+'</tr>'}).join('');
 }
+function rainfall(j){
+ var s=j.summary,a=s.moraga_all,m=s.moraga_compared,p=s.airports_compared,fc=s.forecasts,q=function(v){return v.toFixed(2)+'″'},W=['radar','corrected','airport'];
+ if(!a.radar||!p.radar)return;
+ $('sc-rain').hidden=false;
+ var tile=function(t,x,xl,y,yl){return '<div class="sc-tile"><small>'+t+'</small><div class="sc-pair"><div><b>'+q(x)+'</b><span>'+xl+'</span></div><div><b>'+q(y)+'</b><span>'+yl+'</span></div></div></div>'};
+ $('sc-rain-tiles').innerHTML=tile('Moraga total · '+a.days+' days',a.gauge_total,'Gauge',a.radar_total,'Radar')+tile('Radar miss · rainy days',a.radar_wet.miss,'Moraga',p.radar.miss,'Airports');
+ $('sc-rain-cap').textContent='Three ways to estimate a day’s rain, checked on the same rainy days since Dec 20. Radar is what the site shows now; the nearest airport’s gauge is what most locations showed before Dec 26.';
+ var row=function(n,sub,o){var best=Math.min.apply(null,W.map(function(k){return o[k]?o[k].miss:9}));return '<tr><th scope="row">'+n+'<small>'+sub+'</small></th>'+W.map(function(k){return '<td class="sc-m"><b class="'+(o[k]&&q(o[k].miss)===q(best)?'win':'')+'">'+(o[k]?q(o[k].miss):'—')+'</b></td>'}).join('')+'</tr>'};
+ $('sc-rain-ways').tBodies[0].innerHTML=(m.radar?row('Moraga station',m.days+(m.days===1?' rainy day':' rainy days'),m):'')+row('Airports',p.radar.n+' airport rainy days',p);
+ var up=p.corrected&&p.corrected.miss<p.radar.miss,mo=m.corrected&&m.corrected.miss<m.radar.miss;
+ $('sc-rain-fix').textContent='“Corrected” scales the radar by how far off it was at airport gauges. '+(up&&!mo?'So far that helps at the airports but makes Moraga worse, because radar reads low in Moraga and high at the airports. It is not used on the site.':up&&mo?'So far it helps at both the airports and Moraga. It is not used on the site yet.':'So far it does not help overall, so it is not used on the site.');
+ var d=Object.keys(j.days).filter(function(k){return j.days[k].moraga&&j.days[k].moraga.gauge>=j.wet_in}).sort().reverse().slice(0,10);
+ $('sc-rain-days').tBodies[0].innerHTML=d.map(function(k){var r=j.days[k].moraga,x=r.radar-r.gauge;return '<tr><th scope="row">'+wd(k)+'</th><td>'+q(r.gauge)+'</td><td>'+q(r.radar)+'</td><td>'+(Math.abs(x)<.005?'0.00″':(x>0?'+':'−')+q(Math.abs(x)))+'</td></tr>'}).join('');
+ $('sc-rain-fc').innerHTML=fc.wet_days>=3?'<b>Rain forecasts:</b> on '+fc.wet_days+' rainy days, our next-day amount missed by '+q(fc.wet.dwl.miss)+' on average, and the National Weather Service’s by '+q(fc.wet.nws.miss)+'.':'<b>Rain forecasts:</b> we now save our next-day rain amount and the National Weather Service’s every evening. Scores appear here after three rainy days'+(fc.wet_days?' ('+fc.wet_days+' so far)':'')+'.';
+}
 function render(){
  document.querySelectorAll('#sc-period [data-win]').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.win===win))});
  hero();overall();table();
@@ -149,7 +174,7 @@ $('sc-view').addEventListener('click',function(e){var b=e.target.closest('[data-
 fetch('verification/scorecard.json?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
  data=j;$('sc-updated').textContent='Latest scored day: '+wd(j.latest_date)+' · '+j.locations.length+' locations';
  render();chart();testing();
-}).catch(function(){$('sc-updated').textContent='The report card is temporarily unavailable.'});
+}).then(function(){return fetch('verification/rain_accuracy.json?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j)rainfall(j)}).catch(function(){})}).catch(function(){$('sc-updated').textContent='The report card is temporarily unavailable.'});
 })();
 </script>
 </body>

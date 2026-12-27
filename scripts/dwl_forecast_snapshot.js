@@ -1,7 +1,7 @@
 // Save tomorrow's high/low exactly as the Diablo Labs app shows it, for every location.
 // Opens the local copy of the site in a headless browser (one page per location) and reads the
 // second row of the 10-day forecast. Writes verification/dwl_forecast_archive.json:
-//   {location_id: {YYYY-MM-DD: {high_f, low_f, issued}}}
+//   {location_id: {YYYY-MM-DD: {high_f, low_f, rain_in, rain_chance, issued}}}   rain as shown: none shown = 0, "<0.05" = 0.02
 // Usage: node scripts/dwl_forecast_snapshot.js http://localhost:8765
 const fs = require('fs');
 const path = require('path');
@@ -32,11 +32,12 @@ const pt = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Ange
         const r = document.querySelectorAll('#public-days .dwl-day')[1];
         const n = (s) => { const m = String(s || '').match(/-?\d+/); return m ? +m[0] : null; };
         const raw = (k) => { const v = parseFloat(r.dataset[k]); return Number.isFinite(v) ? Math.round(v) : null; };
-        return { hi: n(r.querySelector('.dwl-day-hi')?.textContent), lo: n(r.querySelector('.dwl-day-lo')?.textContent), rawHi: raw('rawHi'), rawLo: raw('rawLo'), label: r.querySelector('.dwl-day-when span:last-child')?.textContent };
+        return { hi: n(r.querySelector('.dwl-day-hi')?.textContent), lo: n(r.querySelector('.dwl-day-lo')?.textContent), rawHi: raw('rawHi'), rawLo: raw('rawLo'), rain: r.querySelector('.dwl-day-amount')?.textContent || '', pop: n(r.querySelector('.dwl-day-rain span')?.textContent), label: r.querySelector('.dwl-day-when span:last-child')?.textContent };
       });
       if (row.hi !== null && row.lo !== null) {
         // high_f/low_f = what the app shows (after the NWS blend); raw_* = our own models before it.
-        (arch[l.id] = arch[l.id] || {})[tomorrow] = { high_f: row.hi, low_f: row.lo, raw_high_f: row.rawHi ?? row.hi, raw_low_f: row.rawLo ?? row.lo, issued };
+        (arch[l.id] = arch[l.id] || {})[tomorrow] = { high_f: row.hi, low_f: row.lo, raw_high_f: row.rawHi ?? row.hi, raw_low_f: row.rawLo ?? row.lo,
+          rain_in: /</.test(row.rain) ? 0.02 : parseFloat(row.rain) || 0, rain_chance: row.pop ?? 0, issued };
         ok++;
       } else console.log(l.id, 'no values', JSON.stringify(row));
     } catch (e) {

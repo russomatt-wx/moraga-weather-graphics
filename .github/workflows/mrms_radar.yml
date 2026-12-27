@@ -12,6 +12,7 @@ on:
     paths:
       - 'scripts/mrms_radar.py'
       - 'scripts/goes_sky.py'
+      - 'scripts/rain_today.py'
       - '.github/workflows/mrms_radar.yml'
   schedule:
     - cron: '3-59/10 * * * *'
@@ -39,6 +40,11 @@ jobs:
       - name: Satellite cloud cover for every town
         continue-on-error: true
         run: python -W ignore scripts/goes_sky.py
+      - name: Rain since midnight at every town (NOAA radar and gauges)
+        run: |
+          timeout 180 python -W ignore scripts/rain_today.py || {
+            echo '::warning::rain_today.py failed; keeping the last published copy'
+            curl -sf -o map-radar/rain.json "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/map-radar/rain.json" || rm -f map-radar/rain.json; }
       - name: Publish to the map-radar branch (latest only)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,5 +55,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add radar.png radar_loop.png radar.json
           if [ -f sky.json ]; then git add sky.json; fi
+          if [ -f rain.json ]; then git add rain.json; fi
           git commit -q -m "Observed radar $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" map-radar:map-radar

@@ -4,13 +4,14 @@
 Run each evening. Saves tomorrow's daytime high and tonight's low (the low that ends tomorrow morning)
 from the NWS point forecast, so the accuracy report can compare NWS with Diablo Labs.
 
-Writes verification/nws_forecast_archive.json: {location_id: {YYYY-MM-DD: {high_f, low_f, issued}}}
+Writes verification/nws_forecast_archive.json: {location_id: {YYYY-MM-DD: {high_f, low_f, rain_in, rain_chance, issued}}}
 """
 import json
+import re
 import sys
 import time
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -33,6 +34,22 @@ def get(url, tries=3):
             time.sleep(4 * (k + 1))
 
 
+def rain_total(url, day):
+    """NWS gridded rain amount (inches) for one Pacific day; amounts that cross midnight are split by time."""
+    a = datetime.fromisoformat(day + "T00:00").replace(tzinfo=TZ).astimezone(timezone.utc)
+    b = (datetime.fromisoformat(day + "T00:00") + timedelta(days=1)).replace(tzinfo=TZ).astimezone(timezone.utc)
+    mm, covered = 0.0, 0.0
+    for v in get(url)["properties"]["quantitativePrecipitation"]["values"]:
+        start, length = v["validTime"].split("/")
+        m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?)?", length)
+        t0 = datetime.fromisoformat(start)
+        t1 = t0 + timedelta(days=int(m[1] or 0), hours=int(m[2] or 0))
+        share = max(0.0, (min(t1, b) - max(t0, a)).total_seconds()) / (t1 - t0).total_seconds()
+        mm += (v["value"] or 0) * share
+        covered += share * (t1 - t0).total_seconds()
+    return round(mm / 25.4, 2) if covered >= 20 * 3600 else None
+
+
 def main():
     try:
         arch = json.loads(OUT.read_text())
@@ -50,6 +67,11 @@ def main():
             if hi is not None:
                 arch.setdefault(l["id"], {})[tomorrow] = {"high_f": hi, "low_f": lo, "issued": now.isoformat(timespec="minutes")}
                 ok += 1
+                try:                                            # rain is extra: a failure never loses the temperatures
+                    pops = [p["probabilityOfPrecipitation"]["value"] or 0 for p in periods if p["startTime"][:10] == tomorrow]
+                    arch[l["id"]][tomorrow].update(rain_in=rain_total(pt["properties"]["forecastGridData"], tomorrow), rain_chance=max(pops, default=None))
+                except Exception as exc:
+                    print(l["id"], "rain failed:", type(exc).__name__, exc)
         except Exception as exc:
             print(l["id"], "failed:", type(exc).__name__, exc)
         time.sleep(0.3)
