@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-27T03:16:12Z",
+ "updated_at": "2026-12-27T19:15:59Z",
  "items": [
   {
    "id": "2026-12-26-front-slows-midweek",
@@ -139,6 +139,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-27T19:15:59Z",
+     "package_id": "afea626f8ceffc77",
+     "gfs_run": "2026-12-27T12:00Z",
+     "ecmwf_run": "2026-12-27T00:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        414.0,
+        "opposes"
+       ],
+       [
+        1007.3,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        437.0,
+        "opposes"
+       ],
+       [
+        1006.7,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -212,6 +245,116 @@
        ],
        [
         554.1,
+        "opposes"
+       ]
+      ]
+     }
+    },
+    {
+     "at": "2026-12-27T19:15:59Z",
+     "package_id": "afea626f8ceffc77",
+     "gfs_run": "2026-12-27T12:00Z",
+     "ecmwf_run": "2026-12-27T00:00Z",
+     "status": "supported",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "supports"
+     },
+     "readings": {
+      "GFS": [
+       [
+        304,
+        "supports"
+       ],
+       [
+        547.2,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        308,
+        "supports"
+       ],
+       [
+        548.9,
+        "supports"
+       ]
+      ]
+     }
+    }
+   ],
+   "status": "supported",
+   "basis": "forecasts",
+   "settled": false
+  },
+  {
+   "id": "2026-12-27-thursday-daytime-surge",
+   "title": "Thursday's moisture surge waits until after daybreak",
+   "statement": "The next strong moisture surge will hold off through late Wednesday evening and reach the Bay Area on Thursday morning, after the overnight hours.",
+   "mechanism": "Behind Wednesday's disturbance the low-level wind weakens, so less vapor moves inland. The supply recovers when the next offshore trough draws close enough to lower coastal pressure and strengthen the southerly flow, with divergence aloft deepening the ascent on Thursday morning.",
+   "strengthen": "The next ECMWF run cuts Bay moisture transport to 350 kg/m/s or less at 10 PM Wednesday and raises it to 550 or more at 10 AM Thursday.",
+   "weaken": "The GFS joins the earlier arrival, with transport already above 500 kg/m/s late Wednesday evening and below 450 by mid-morning on Thursday.",
+   "tests": [
+    {
+     "metric": "bay_ivt",
+     "from": "2026-12-31T06:00Z",
+     "to": "2026-12-31T06:00Z",
+     "stat": "mean",
+     "supports": [
+      "<=",
+      350
+     ],
+     "opposes": [
+      ">=",
+      500
+     ]
+    },
+    {
+     "metric": "bay_ivt",
+     "from": "2026-12-31T18:00Z",
+     "to": "2026-12-31T18:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      550
+     ],
+     "opposes": [
+      "<",
+      450
+     ]
+    }
+   ],
+   "created_at": "2026-12-27T19:15:59Z",
+   "history": [
+    {
+     "at": "2026-12-27T19:15:59Z",
+     "package_id": "afea626f8ceffc77",
+     "gfs_run": "2026-12-27T12:00Z",
+     "ecmwf_run": "2026-12-27T00:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        293.0,
+        "supports"
+       ],
+       [
+        610.0,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        541.0,
+        "opposes"
+       ],
+       [
+        432.0,
         "opposes"
        ]
       ]
