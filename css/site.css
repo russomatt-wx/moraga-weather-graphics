@@ -2647,8 +2647,10 @@ html[data-theme="light"] .sc-tile, html[data-theme="light"] .sc-card { backgroun
 html[data-theme="light"] .sc-search { background: #fff; border-color: rgba(13, 34, 54, .18); }
 html[data-theme="light"] .sc-big.up, html[data-theme="light"] .sc-pair .win b, html[data-theme="light"] .sc-table .ok, html[data-theme="light"] .sc-table td.rec.up { color: #15803d; }
 html[data-theme="light"] .sc-table .miss, html[data-theme="light"] .sc-big.down { color: #b45309; }
-.dwl-score-link { display: block; margin: 12px 2px 2px; font-size: 14px; color: var(--muted); text-decoration: none; text-align: center; }
-.dwl-score-link b { color: #7dd3fc; font-weight: 600; }
+/* Under the 10-day: a quiet way to the report card, below a hairline. */
+.dwl-score-link { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin: 4px 0 0; border-top: 1px solid rgba(142, 166, 187, .12); font: 500 13px/1 var(--font-ui), sans-serif; color: #8FA6BD; text-decoration: none; }
+.dwl-score-ic { width: 15px; height: 15px; flex: none; }
+@media (hover: hover) { .dwl-score-link:hover { color: #C3D2E0; } }
 .sc-table th, .sc-table td { padding: 9px 5px; }
 .sc-table tbody th small.rec { margin-top: 3px; font-weight: 700; color: var(--muted); }
 .sc-table tbody th small.rec.up { color: #4ade9a; }
@@ -2688,14 +2690,14 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-amt"] .dwl-day-drop { background: var(--rain-amt) !important; }
 
 /* 10-day rainfall total (DWL.rainSummary): one quiet line above the rows, only in wet stretches */
-#public-shell .dwl-rainsum { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 48px; margin: 2px 0 10px; padding: 6px 15px; border-radius: 12px;
+#public-shell .dwl-rainsum { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 42px; margin: 2px 0 8px; padding: 5px 15px; border-radius: 12px;
   background: rgba(3, 13, 24, .42); color: #5FD6F7; }
 #public-shell .dwl-rainsum svg { flex: none; width: 20px; height: 20px; }
-#public-shell .dwl-rainsum svg.dwl-rainsum-drop { width: 15px; height: 20px; filter: saturate(.8); }
+#public-shell .dwl-rainsum svg.dwl-rainsum-drop { width: 14px; height: 18px; filter: saturate(.8); }
 #public-shell .dwl-rainsum span { display: grid; gap: 2px; min-width: 0; }
 #public-shell .dwl-rainsum b { font: 600 14.5px/1.15 var(--font-ui), sans-serif; color: #fff; }
 #public-shell .dwl-rainsum small { font: 500 12px/1.15 var(--font-ui), sans-serif; color: #8FB0CC; font-variant-numeric: tabular-nums; }
-#public-shell .dwl-rainsum strong { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font: 600 23px/1 var(--font-ui), sans-serif; color: #DCE5EF; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#public-shell .dwl-rainsum strong { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font: 600 21px/1 var(--font-ui), sans-serif; color: #DCE5EF; font-variant-numeric: tabular-nums; white-space: nowrap; }
 html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum { background: #eaf3fa; color: #0a7fb8; }
 html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum b { color: #12314a; }
 html[data-theme="light"]:not(.v2) #public-shell .dwl-rainsum small { color: #4c6a83; }
@@ -2759,20 +2761,15 @@ main p.li-meta { margin: 0; font-size: 12.5px; line-height: 1.4; color: #8ca1b5;
 /* The day rows' droplet is an outline, like the app's 10-day. */
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-drop { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath d='M6 1.9C6 1.9 1.9 6.9 1.9 10.3a4.1 4.1 0 0 0 8.2 0C10.1 6.9 6 1.9 6 1.9z' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath d='M6 1.9C6 1.9 1.9 6.9 1.9 10.3a4.1 4.1 0 0 0 8.2 0C10.1 6.9 6 1.9 6 1.9z' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / contain no-repeat; }
 
-/* 10-day holiday label (DWL.markHolidays): a small line above the day name. Out of the flow, so columns and dividers
-   stay put and a long name runs on above the forecast. The row is taller by one label line (16px on phones). */
+/* 10-day holidays (DWL.markHolidays): the row is a standard row and only its date turns champagne; the name itself is
+   for screen readers here, and shown in the opened day. */
 .dwl-day-when, .v2-d-day { position: relative; }
-body #public-shell .dwl-days .dwl-day .dwl-hol, .dwl-days .dwl-day .dwl-hol { position: absolute; left: 0; bottom: calc(100% + var(--hol-gap, 2px)); z-index: 2; pointer-events: none; font: 600 10px/1 var(--font-ui), sans-serif; font-style: normal;
-  letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; color: #D9C28D; background: none; border: 0; box-shadow: none; text-shadow: none; }
-body #public-shell .dwl-days .dwl-day .dwl-day-when .dwl-hol, .dwl-days .dwl-day .dwl-day-when .dwl-hol { bottom: auto; top: -5px; }
-body #public-shell .dwl-days .dwl-day.is-today .dwl-day-when .dwl-hol { top: -6px; }
-html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d.has-hol { box-sizing: border-box; border-top: 12px solid transparent !important; min-height: 72px !important; }
-html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d.has-hol .dwl-hol { --hol-gap: 5px; }
-@media (max-width: 599px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d.has-hol { border-top-width: 16px !important; min-height: 78px !important; } }
-html:not(.v2) body #public-shell .dwl-panel .dwl-days > .dwl-day.has-hol { box-sizing: border-box !important; height: 74px !important; max-height: none !important; padding-top: 16px !important; }
-html:not(.v2) body #public-shell .dwl-panel .dwl-days > .dwl-day.has-hol .dwl-hol { top: -11px !important; }
-html[data-theme="light"]:not(.v2) .dwl-days .dwl-day .dwl-hol { color: #7A6226; }
+.dwl-hol { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html body #public-shell .dwl-panel .dwl-days > .dwl-day.has-hol > .dwl-day-when > span:not(.dwl-pill), .dwl-days > .dwl-day.has-hol > .dwl-day-when > span:not(.dwl-pill) { color: #DCC38E !important; }
+html[data-theme="light"]:not(.v2) body #public-shell .dwl-panel .dwl-days > .dwl-day.has-hol > .dwl-day-when > span:not(.dwl-pill) { color: #7A6226 !important; }
 
-/* 10-day 'Tonight': the longest day name, sized on phones to keep clear of the icon. */
-@media (max-width: 599px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 15px !important; letter-spacing: -.02em !important; } }
-@media (max-width: 359px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 12px !important; letter-spacing: -.03em !important; } }
+/* 10-day 'Tonight': the longest day name, sized to keep clear of the icon. */
+html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 15px !important; letter-spacing: -.02em !important; }
+@media (max-width: 399px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 14px !important; } }
+@media (max-width: 389px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 13.5px !important; } }
+@media (max-width: 370px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 12px !important; letter-spacing: -.03em !important; } }

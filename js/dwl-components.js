@@ -264,14 +264,14 @@
       return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1); })();
     var list = [
       [new Date(y, 0, 1), "New Year's Day", '🎉', '#ffd34d', '#c9d6e8', '#6B6038'],
-      [nth(0, 1, 3), 'MLK Day', '✊', '#c9a227', '#7a5cff', '#574A78'],
+      [nth(0, 1, 3), 'Martin Luther King Jr. Day', '✊', '#c9a227', '#7a5cff', '#574A78'],
       [nth(1, 1, 3), "Presidents' Day", '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
       [last(4, 1), 'Memorial Day', '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
       [new Date(y, 6, 4), 'Independence Day', '🎆', '#e0313f', '#3b6cff', '#3B5278'],
       [nth(8, 1, 1), 'Labor Day', '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
       [new Date(y, 10, 11), 'Veterans Day', '🇺🇸', '#e0313f', '#3b6cff', '#3B5278'],
-      [nth(10, 4, 4), 'Thanksgiving', '🦃', '#f59e0b', '#b45309'],
-      [new Date(y, 11, 25), 'Christmas', '🎄', '#e0313f', '#22c55e', '#803C46'],
+      [nth(10, 4, 4), 'Thanksgiving Day', '🦃', '#f59e0b', '#b45309'],
+      [new Date(y, 11, 25), 'Christmas Day', '🎄', '#e0313f', '#22c55e', '#803C46'],
     ];
     var out = {};
     list.forEach(function (h) { out[(h[0].getMonth() + 1) + '-' + h[0].getDate()] = h.slice(1); });
@@ -283,7 +283,7 @@
     if (!list) return;
     var now = new Date();
     list.querySelectorAll('.dwl-day').forEach(function (card) {
-      var old = card.querySelector('.dwl-hol'); if (old) old.remove(); card.classList.remove('has-hol');
+      var old = card.querySelector('.dwl-hol'); if (old) old.remove(); card.classList.remove('has-hol'); delete card.dataset.holiday;
       var label = (card.querySelector('.dwl-day-when span:last-child, .v2-d-day span:last-child') || {}).textContent || '';
       var m = label.trim().match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})$/);
       if (!m || MONTHS[m[1].toLowerCase()] === undefined) return;
@@ -291,10 +291,10 @@
       if (mon < now.getMonth() - 6) y++;
       var h = holidays(y)[(mon + 1) + '-' + day];
       if (!h) return;
-      // A small label above the day name; the row itself stays a standard row.
-      card.classList.add('has-hol');
-      card.querySelector('.v2-d-day, .dwl-day-when').insertAdjacentHTML('afterbegin', '<em class="dwl-hol">' + esc(h[0]) + '</em>');
+      // The row stays a standard row: only its date turns champagne. The name is in the opened day and read by screen readers.
+      card.classList.add('has-hol'); card.dataset.holiday = h[0];
       var aria = card.getAttribute('aria-label');
+      if (!aria) card.querySelector('.v2-d-day, .dwl-day-when').insertAdjacentHTML('afterbegin', '<em class="dwl-hol">' + esc(h[0]) + '</em>'); // visually hidden
       if (aria && aria.indexOf(h[0]) < 0) card.setAttribute('aria-label', h[0] + ', ' + aria);
     });
   }
@@ -551,7 +551,7 @@
       var head = host.previousElementSibling;
       host.parentElement.insertBefore(box, head && head.classList.contains('v2-d-head') ? head : host);
     }
-    box.querySelector('b').textContent = dates.length + '-day rainfall';
+    box.querySelector('b').textContent = 'Forecast rainfall';
     box.querySelector('small').textContent = d(dates[0]) + ' – ' + d(dates[dates.length - 1]);
     var total = box.querySelector('strong');
     // The droplet carries the amount's color, on the same scale as the daily rows; the figure itself stays neutral.
