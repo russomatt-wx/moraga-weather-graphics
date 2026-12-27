@@ -172,7 +172,7 @@
     // Our own (pre-NWS-blend) high/low, read by the nightly archive so blend weights are learned honestly.
     dataT += (Number.isFinite(o.rawHigh) ? ' data-raw-hi="' + o.rawHigh + '"' : '') + (Number.isFinite(o.rawLow) ? ' data-raw-lo="' + o.rawLow + '"' : '');
     return '<' + tag + ' class="dwl-day' + (o.cls ? ' ' + o.cls : '') + (o.today ? ' is-today' : '') + '" style="--hi:' + hi + ';--lo:' + lo + '"' + dataT + '>' +
-      '<div class="dwl-day-when">' + (o.today ? '<span class="dwl-pill">Today</span>' : '') +
+      '<div class="dwl-day-when">' + (o.today ? '<span class="dwl-pill">' + (tonight() ? 'Tonight' : 'Today') + '</span>' : '') +
         '<strong>' + esc(o.day) + '</strong><span>' + esc(o.date) + '</span></div>' +
       '<div class="dwl-day-icon">' + icon(o.iconCode, '', o.night) + '</div>' +
       '<div class="dwl-day-sky"><div class="dwl-day-cond">' + esc(titleCase(String(o.condition).replace(/^(early am|late am|am|pm|early|late|morning|afternoon|evening|overnight)\s+(?=\S)/i, '').replace(/^slight chance of (rain|showers)$/i, 'Slight Chance').replace(/^./, function (c) { return c.toUpperCase(); }))) + '</div>' + rainLine + '</div>' +
@@ -362,6 +362,21 @@
      rounded chance), mean remaining amount, cloud cover and timing. Null before 6 AM or late
      at night, when the whole-day numbers are still the right summary. */
   function laHour() { return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', hourCycle: 'h23' }).format(new Date())); }
+  /* Today's row becomes 'Tonight' one hour before sunset (about 4 PM in December, 7:30 PM in June) until midnight.
+     Sunset is for the East Bay; the other places are within a few minutes of it. */
+  function sunsetHour(at) {
+    var n = Math.floor((at - Date.UTC(at.getUTCFullYear(), 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (n - 0.5), r = Math.PI / 180, lat = 37.85 * r;
+    var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    var dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    var ha = Math.acos(Math.cos(90.833 * r) / (Math.cos(lat) * Math.cos(dec)) - Math.tan(lat) * Math.tan(dec)) / r;
+    return (720 + 4 * 122.1 + 4 * ha - eq) / 60; // hours UTC
+  }
+  function tonight(at) {
+    at = at || new Date();
+    var p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at).split(':'), h = +p[0] + p[1] / 60;
+    var utc = at.getUTCHours() + at.getUTCMinutes() / 60, shift = Math.round(((utc - h + 24) % 24)); // 7 or 8 hours
+    return h >= sunsetHour(at) - shift - 1;
+  }
   function restOfToday(hc, date) {
     var now = laHour();
     if (!hc || now < 6) return null; // before 6 AM the whole-day forecast is still the right story
@@ -384,7 +399,7 @@
     return {
       chance: Math.round(100 * models.filter(function (m) { return m.rain >= 0.01; }).length / models.length / 10) * 10,
       amount: avg(function (m) { return m.rain; }),
-      night: now >= 18,
+      night: tonight(),
       cloud: avg(function (m) { return m.cloud; }),
       periods: per
     };
@@ -392,7 +407,7 @@
   // Rest of today from the live hourly forecast (the same data as the Next 24 Hours cards), so the
   // Today row and the hourly strip never disagree. Amounts are inches (precipitation_unit=inch).
   function liveRestOfToday(hourly, date) {
-    var t = hourly && hourly.time, now = laHour();
+    var t = hourly && hourly.time, now = laHour(), late = now >= 18 || tonight();
     if (!t || !hourly.precipitation_probability) return null;
     var pops = [], rain = 0, cloud = [], per = { overnight: 0, morning: 0, afternoon: 0, evening: 0 };
     t.forEach(function (x, i) {
@@ -401,16 +416,16 @@
       var p = Number(hourly.precipitation_probability[i]), v = Number(hourly.precipitation && hourly.precipitation[i]), c = Number(hourly.cloud_cover && hourly.cloud_cover[i]);
       if (Number.isFinite(p)) pops.push(p);
       if (Number.isFinite(v)) { rain += Math.max(0, v); per[h < 6 ? 'overnight' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'] += Math.max(0, v); }
-      if (Number.isFinite(c) && now >= 18) cloud.push(c);
+      if (Number.isFinite(c) && late) cloud.push(c);
     });
-    // Before 6 PM today's sky describes the daytime (8 AM-4 PM, including hours already past), so a
-    // sunny afternoon isn't dragged to 'Cloudy' by clouds due after dark. After 6 PM: the rest of the night.
-    if (now < 18 && hourly.cloud_cover) t.forEach(function (x, i) {
+    // Until evening, today's sky describes the daytime (8 AM-4 PM, including hours already past), so a
+    // sunny afternoon isn't dragged to 'Cloudy' by clouds due after dark. From 'Tonight' on (or 6 PM): the rest of the night.
+    if (!late && hourly.cloud_cover) t.forEach(function (x, i) {
       var h = Number(x.slice(11, 13)), c = Number(hourly.cloud_cover[i]);
       if (x.slice(0, 10) === date && h >= 8 && h <= 16 && Number.isFinite(c)) cloud.push(c);
     });
     if (!pops.length) return null;
-    return { chance: Math.round(Math.max.apply(null, pops) / 10) * 10, amount: rain, night: now >= 18,
+    return { chance: Math.round(Math.max.apply(null, pops) / 10) * 10, amount: rain, night: tonight(),
       cloud: cloud.length ? cloud.reduce(function (a, b) { return a + b; }, 0) / cloud.length : null, periods: per };
   }
   // One cloud-cover scale for the 10-day and the 36-hour cards (2.5 = the Mostly cloudy icon).
@@ -435,6 +450,7 @@
   }
   function applyRestOfToday(o, hc, date, hourly) {
     if (!o || !o.today) return o;
+    o.night = tonight();
     var r = liveRestOfToday(hourly, date) || restOfToday(hc, date);
     if (!r) return o;
     o.rest = true; o.night = r.night; // chance, amount and icon now all describe this hour to midnight
@@ -539,7 +555,7 @@
     box.querySelector('small').textContent = d(dates[0]) + ' – ' + d(dates[dates.length - 1]);
     var total = box.querySelector('strong');
     // The droplet carries the amount's color, on the same scale as the daily rows; the figure itself stays neutral.
-    total.innerHTML = '<svg class="dwl-rainsum-drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1C6 1 1.5 6.6 1.5 10.1a4.5 4.5 0 0 0 9 0C10.5 6.6 6 1 6 1z" fill="' + rainColor(sum, true) + '"/></svg>' + sum.toFixed(1) + '″';
+    total.innerHTML = '<svg class="dwl-rainsum-drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1.9C6 1.9 2.3 6.9 2.3 10.1a3.7 3.7 0 0 0 7.4 0C9.7 6.9 6 1.9 6 1.9z" fill="none" stroke="' + rainColor(sum, true) + '" stroke-width="1.5" stroke-linejoin="round"/></svg>' + sum.toFixed(1) + '″';
   }
 
   // Fold the timing into a rain condition: 'Rain' → 'AM Rain', 'Chance of Rain' → 'PM Showers'.
@@ -642,7 +658,7 @@
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
-  window.DWL = { traceIcon: traceIcon, daytimeCloud: daytimeCloud, skyFromCover: skyFromCover, titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, tempTextColor: tempTextColor, headerIcon: headerIcon, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, daySkyFromHourly: daySkyFromHourly,
+  window.DWL = { tonight: tonight, traceIcon: traceIcon, daytimeCloud: daytimeCloud, skyFromCover: skyFromCover, titleCase: titleCase, alertParts: alertParts, alertRich: alertRich, markHolidays: markHolidays, holidays: holidays, tempColor: tempColor, tempColorMap: tempColorMap, tempTextColor: tempTextColor, headerIcon: headerIcon, rainColor: rainColor, icon: icon, iconName: iconName, dayCard: dayCard, fetchAlerts: fetchAlerts, collapseDays: collapseDays, resetDays: function (key) { delete expanded[key]; }, timingPrefix: timingPrefix, periodAmounts: periodAmounts, modelPeriodAmounts: modelPeriodAmounts, timedCondition: timedCondition, applyRestOfToday: applyRestOfToday, rainIcon: rainIcon, RAIN_ICON: RAIN_ICON, rainSummary: rainSummary, RAIN_SUMMARY: RAIN_SUMMARY, restOfToday: restOfToday, daySkyFromHourly: daySkyFromHourly,
     publishBlend: publishBlend, blendReady: blendReady, moragaBlend: moragaBlend };
 
   // Section tabs: highlight the tab for the section currently in view.

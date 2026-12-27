@@ -2764,3 +2764,7 @@ body #public-shell .dwl-days .dwl-day .dwl-day-when .dwl-hol, .dwl-days .dwl-day
 body #public-shell .dwl-days .dwl-day.is-today .dwl-day-when .dwl-hol { top: -6px; }
 @media (max-width: 599px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d.has-hol { box-sizing: border-box; border-top: 5px solid transparent !important; min-height: 67px !important; } }
 html[data-theme="light"]:not(.v2) .dwl-days .dwl-day .dwl-hol { color: #7A6226; }
+
+/* 10-day 'Tonight': the longest day name, sized on phones to keep clear of the icon. */
+@media (max-width: 599px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 15px !important; letter-spacing: -.02em !important; } }
+@media (max-width: 359px) { html.v2 body.public-mode #public-shell .dwl-days > .dwl-day.v2-d .v2-d-day b.is-tonight { font-size: 12px !important; letter-spacing: -.03em !important; } }
