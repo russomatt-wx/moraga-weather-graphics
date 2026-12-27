@@ -2684,7 +2684,7 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-rain[style*="--rain-amt"] .dwl-day-drop { background: var(--rain-amt) !important; }
 
 /* 10-day rainfall total (DWL.rainSummary): one quiet line above the rows, only in wet stretches */
-#public-shell .dwl-rainsum { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 48px; margin: 2px 0 10px; padding: 6px 14px 6px 12px; border-radius: 12px;
+#public-shell .dwl-rainsum { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 48px; margin: 2px 0 10px; padding: 6px 15px; border-radius: 12px;
   background: rgba(3, 13, 24, .42); color: #5FD6F7; }
 #public-shell .dwl-rainsum svg { flex: none; width: 20px; height: 20px; }
 #public-shell .dwl-rainsum svg.dwl-rainsum-drop { width: 15px; height: 20px; filter: saturate(.8); }
@@ -2754,3 +2754,10 @@ main p.li-meta { margin: 0; font-size: 12.5px; line-height: 1.4; color: #8ca1b5;
 @media (prefers-reduced-motion: reduce) { :is(.li-note, .li-hyp, .li-more, .li-past) > summary::after { transition: none; } }
 /* The day rows' droplet is an outline, like the app's 10-day. */
 body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-day-drop { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath d='M6 1.9C6 1.9 1.9 6.9 1.9 10.3a4.1 4.1 0 0 0 8.2 0C10.1 6.9 6 1.9 6 1.9z' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cpath d='M6 1.9C6 1.9 1.9 6.9 1.9 10.3a4.1 4.1 0 0 0 8.2 0C10.1 6.9 6 1.9 6 1.9z' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* 10-day holiday label (DWL.markHolidays): a small line above the day name. Out of the flow, so the row keeps its
+   standard height, columns and divider, and a long name runs on above the forecast. */
+.dwl-day-when, .v2-d-day { position: relative; }
+body #public-shell .dwl-days .dwl-day .dwl-hol, .dwl-days .dwl-day .dwl-hol { position: absolute; left: 0; bottom: calc(100% + var(--hol-gap, 2px)); z-index: 2; pointer-events: none; font: 600 10px/1 var(--font-ui), sans-serif; font-style: normal;
+  letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; color: #D9C28D; background: none; border: 0; box-shadow: none; text-shadow: none; }
+html[data-theme="light"]:not(.v2) .dwl-days .dwl-day .dwl-hol { color: #7A6226; }

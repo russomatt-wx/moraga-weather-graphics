@@ -283,7 +283,7 @@
     if (!list) return;
     var now = new Date();
     list.querySelectorAll('.dwl-day').forEach(function (card) {
-      card.classList.remove('is-holiday'); var old = card.querySelector('.dwl-holiday'); if (old) old.remove();
+      var old = card.querySelector('.dwl-hol'); if (old) old.remove();
       var label = (card.querySelector('.dwl-day-when span:last-child, .v2-d-day span:last-child') || {}).textContent || '';
       var m = label.trim().match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})$/);
       if (!m || MONTHS[m[1].toLowerCase()] === undefined) return;
@@ -291,9 +291,10 @@
       if (mon < now.getMonth() - 6) y++;
       var h = holidays(y)[(mon + 1) + '-' + day];
       if (!h) return;
-      card.classList.add('is-holiday');
-      card.style.setProperty('--hol1', h[2]); card.style.setProperty('--hol2', h[3]); card.style.setProperty('--hol', h[4]);
-      card.insertAdjacentHTML('beforeend', '<span class="dwl-holiday"><b aria-hidden="true">' + h[1] + '</b>' + esc(h[0]) + '</span>');
+      // A small label above the day name; the row itself stays a standard row.
+      card.querySelector('.v2-d-day, .dwl-day-when').insertAdjacentHTML('afterbegin', '<em class="dwl-hol">' + esc(h[0]) + '</em>');
+      var aria = card.getAttribute('aria-label');
+      if (aria && aria.indexOf(h[0]) < 0) card.setAttribute('aria-label', h[0] + ', ' + aria);
     });
   }
   function collapseDays(list, key) {
@@ -391,14 +392,14 @@
   // Today row and the hourly strip never disagree. Amounts are inches (precipitation_unit=inch).
   function liveRestOfToday(hourly, date) {
     var t = hourly && hourly.time, now = laHour();
-    if (!t || !hourly.precipitation_probability || now < 6) return null;
+    if (!t || !hourly.precipitation_probability) return null;
     var pops = [], rain = 0, cloud = [], per = { overnight: 0, morning: 0, afternoon: 0, evening: 0 };
     t.forEach(function (x, i) {
       var h = Number(x.slice(11, 13));
       if (x.slice(0, 10) !== date || h < now) return;
       var p = Number(hourly.precipitation_probability[i]), v = Number(hourly.precipitation && hourly.precipitation[i]), c = Number(hourly.cloud_cover && hourly.cloud_cover[i]);
       if (Number.isFinite(p)) pops.push(p);
-      if (Number.isFinite(v)) { rain += Math.max(0, v); per[h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'] += Math.max(0, v); }
+      if (Number.isFinite(v)) { rain += Math.max(0, v); per[h < 6 ? 'overnight' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'] += Math.max(0, v); }
       if (Number.isFinite(c) && now >= 18) cloud.push(c);
     });
     // Before 6 PM today's sky describes the daytime (8 AM-4 PM, including hours already past), so a
@@ -435,11 +436,12 @@
     if (!o || !o.today) return o;
     var r = liveRestOfToday(hourly, date) || restOfToday(hc, date);
     if (!r) return o;
+    o.rest = true; o.night = r.night; // chance, amount and icon now all describe this hour to midnight
     if (r.chance < 20 && r.amount < 0.025) {
       var c = r.cloud === null ? 50 : r.cloud;
       o.pop = ''; o.amount = ''; o.rainIn = r.amount;
       var sk = skyFromCover(c, r.night);
-      o.iconCode = sk.code; o.night = r.night; o.condition = sk.text;
+      o.iconCode = sk.code; o.condition = sk.text;
     } else {
       o.pop = Math.max(20, r.chance) + '%';
       o.rainIn = r.amount;
@@ -500,19 +502,20 @@
   /* A likely trace (60%+ chance, under 0.05 in) is not a steady-rain day. When most models are dry, rainIcon has no rain
      hours to judge by and leaves the steady-rain icon; use sun with light rain, or drizzle under a gray daytime sky. */
   function traceIcon(o, date, hourly) {
-    if (!o || o.today || o.iconCode !== 61 || !(o.rainIn < 0.05)) return o;
-    var c = daytimeCloud(hourly, date);
+    if (!o || o.iconCode !== 61 || !(o.rainIn < 0.05)) return o;
+    var c = daytimeCloud(hourly, date, o.today ? laHour() : 0);
     o.iconCode = Number.isFinite(c) && c < RAIN_ICON.sunBelowCloud ? 80 : 51;
     return o;
   }
-  // Average cloud cover, 9 AM-4 PM; NaN when fewer than 6 of those hours are there.
-  function daytimeCloud(hourly, date) {
-    var c = [];
+  // Average cloud cover, 9 AM-4 PM; NaN when fewer than 6 of those hours are there. For today, pass the current hour:
+  // only the hours left count, and once under 6 daytime hours remain, the rest of the day.
+  function daytimeCloud(hourly, date, from) {
+    var c = [], late = from > 11;
     ((hourly && hourly.cloud_cover && hourly.time) || []).forEach(function (t, i) {
       var h = +t.slice(11, 13), v = hourly.cloud_cover[i];
-      if (t.slice(0, 10) === date && h >= 9 && h <= 16 && v !== null && Number.isFinite(Number(v))) c.push(Number(v));
+      if (t.slice(0, 10) === date && h >= (late ? from : Math.max(9, from || 0)) && h <= (late ? 23 : 16) && v !== null && Number.isFinite(Number(v))) c.push(Number(v));
     });
-    return c.length < 6 ? NaN : c.reduce(function (x, y) { return x + y; }, 0) / c.length;
+    return c.length < (late ? 24 - from : 6) ? NaN : c.reduce(function (x, y) { return x + y; }, 0) / c.length;
   }
 
   /* Rain total for the days shown, above the 10-day rows. amounts = the rows' own unrounded inches (today: what is left
@@ -527,7 +530,7 @@
     var d = function (x) { return new Date(x + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
     if (!box) {
       box = document.createElement('div'); box.className = 'dwl-rainsum';
-      box.innerHTML = headerIcon('rain', 22) + '<span><b></b><small></small></span><strong></strong>';
+      box.innerHTML = '<span><b></b><small></small></span><strong></strong>';
       var head = host.previousElementSibling;
       host.parentElement.insertBefore(box, head && head.classList.contains('v2-d-head') ? head : host);
     }

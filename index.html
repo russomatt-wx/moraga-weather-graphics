@@ -424,8 +424,8 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    sums.push(Number.isFinite(dayObj.rainIn)?Math.max(0,dayObj.rainIn):NaN);
    if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';
     // Today: the rest of the day, like the 36-hour cards (a 100% full-day chance beside a 0.00″ rest-of-day amount contradicted itself).
-    if(i===0&&dayObj&&dayObj.pop!==(Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'')){const pp=parseFloat(dayObj.pop),aa=dayObj.rainIn;
-     r.dataset.pop=Number.isFinite(pp)?pp:0;r.dataset.amt=Number.isFinite(aa)?aa:0;}}
+    if(i===0&&dayObj&&dayObj.rest){const pp=parseFloat(dayObj.pop),aa=dayObj.rainIn;
+     r.dataset.pop=Number.isFinite(pp)?pp:0;r.dataset.amt=Number.isFinite(aa)?aa:0;r.dataset.rest='1';}}
   }
   if(V2){v2Rows(host);v2Bind(host);v2Fold(host);}
   else{DWL.markHolidays(host);DWL.collapseDays(host,'local');fitDayConds();}
@@ -571,18 +571,19 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    if(idx.length>=6){
     const T=fitToDaily(H),nowH=i===0?new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',hourCycle:'h23'})*1:-1;
     const clampT=v=>Number.isFinite(hi)&&Number.isFinite(lo)?Math.max(lo,Math.min(hi,v)):v;
-    const hsum=idx.reduce((a,k)=>a+Math.max(0,Number(H.precipitation?.[k])||0),0),scale=total!==null&&hsum>0.004?total/hsum:(total===0?0:1);
+    const left=i===0&&row.dataset.rest?idx.filter(k=>+H.time[k].slice(11,13)>=nowH):idx; // today's amount covers the hours left, so only those share it out
+    const hsum=left.reduce((a,k)=>a+Math.max(0,Number(H.precipitation?.[k])||0),0),scale=total!==null&&hsum>0.004?total/hsum:(total===0?0:1);
     // Every 2 hours (1 AM, 3 AM … 11 PM); each slot covers its 2 hours. Today starts at the current slot.
     for(const k of idx){const h=+H.time[k].slice(11,13);if(h%2!==1)continue;if(i===0&&h+2<=nowH)continue;
      const win=[k,k+1].filter(j=>j<H.time.length&&H.time[j].slice(0,10)===date);
      const pops=win.map(j=>Number(H.precipitation_probability?.[j])).filter(Number.isFinite);let ch=pops.length?Math.max(...pops):NaN;
      if(Number.isFinite(ch)){ch=Math.round(ch/10)*10;if(pop!==null)ch=Math.min(ch,pop);}
-     const amt=win.reduce((a,j)=>a+Math.max(0,Number(H.precipitation?.[j])||0),0)*scale;
+     const amt=win.filter(j=>left.includes(j)).reduce((a,j)=>a+Math.max(0,Number(H.precipitation?.[j])||0),0)*scale;
      const gusts=win.map(j=>Number(H.wind_gusts_10m?.[j])).filter(Number.isFinite);
      const ccs=win.map(j=>Number(H.cloud_cover?.[j])).filter(Number.isFinite),cc=ccs.length?ccs.reduce((a,b)=>a+b,0)/ccs.length:NaN,raw=H.weather_code?.[k];
      const code=Number.isFinite(cc)&&(!Number.isFinite(raw)||raw<=3)?DWL.skyFromCover(cc,H.is_day?.[k]===0).code:raw;
      out.slots.push({h,t:clampT(T[k]),pop:ch,amt,ws:Number(H.wind_speed_10m?.[k]),wd:Number(H.wind_direction_10m?.[k]),wg:gusts.length?Math.max(...gusts):NaN,
-      icon:DWL.icon(hourIconCode(code,ch),'',H.is_day?.[k]===0)});}
+      icon:DWL.icon(hourIconCode(code,ch,amt/win.length),'',H.is_day?.[k]===0)});}
     // Supporting metrics over the day (local time).
     const day=idx.filter(k=>{const h=+H.time[k].slice(11,13);return h>=7&&h<=19;});
     let tmax=-1e9,tmin=1e9,hmin=null;idx.forEach(k=>{const v=T[k];if(!Number.isFinite(v))return;const h=+H.time[k].slice(11,13);if(v>tmax)tmax=v;if(v<tmin){tmin=v;hmin=h;}});
@@ -601,7 +602,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
     {const c=DWL.daytimeCloud(H,date);if(Number.isFinite(c))out.m.sky=DWL.skyFromCover(c,false).text.toLowerCase();}
     // Rain window from the same 2-hour chances the strip shows: the slots at or near the day's peak chance.
     const peak=Math.max(0,...out.slots.map(s=>Number.isFinite(s.pop)?s.pop:0));
-    if(peak>=20){const w=out.slots.filter(s=>Number.isFinite(s.pop)&&s.pop>=Math.max(20,peak-20));if(w.length){out.m.rainFrom=w[0].h;out.m.rainTo=w[w.length-1].h+2;}}
+    if(peak>=20){const w=out.slots.filter(s=>Number.isFinite(s.pop)&&s.pop>=Math.max(20,peak-20));if(w.length){out.m.rainFrom=w[0].h;out.m.rainTo=Math.min(24,w[w.length-1].h+2);}}
    }
   }
   const uv=d.uv_index_max?.[i];if(Number.isFinite(uv))out.m.uv=Math.round(uv);
@@ -618,7 +619,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
   if(o.pop!==null&&o.pop>=20){
    const amt=o.total!==null&&o.total>=0.01?v2Words(o.total):'';
    // A likely trace: say how little, and what the daytime sky does.
-   if(i>0&&o.pop>=60&&o.total!==null&&o.total<0.05){const a=m.rainFrom,b=m.rainTo,sky=m.sky||'';
+   if(o.pop>=60&&o.total!==null&&o.total<0.05){const a=m.rainFrom,b=m.rainTo,sky=m.sky||'';
     s.push('A little rain is possible'+(a===undefined?'':b<=9?' before '+v2Hr(b)+(sky?', then '+sky:''):a>=17?' after '+v2Hr(a)+(sky?', following '+'a '+sky+' day':''):a<=3&&b>=21?' on and off through the day':', mainly between '+v2Hr(a)+' and '+v2Hr(b))+'.');}
    else if(o.pop>=60)s.push('Rain is likely'+(m.rainFrom!==undefined?', mainly '+when(m.rainFrom,m.rainTo):'')+(amt?', with '+amt+' expected':'')+'.');
    else if(o.pop>=30)s.push('A chance of rain'+(m.rainFrom!==undefined?', most likely '+when(m.rainFrom,m.rainTo):'')+(amt?'; totals '+amt+' where it falls':'')+'.');
@@ -698,9 +699,10 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
 
  // Hourly icon follows the displayed (blended) rain chance, with the 10-day cards' thresholds:
  // >=60% rain, 20-50% chance of showers, <20% never a rain icon. Thunder codes are kept.
- function hourIconCode(code,chance){
+ function hourIconCode(code,chance,perHour){
   const pop=Number.isFinite(chance)?Math.min(100,Math.round(chance/10)*10):null;
   if(code>=95||pop===null)return code;
+  if(pop>=60&&perHour<DWL.RAIN_ICON.drizzlePeak&&!(code>=71))return 51; // likely, but light: the 10-day row's own drizzle limit
   if(pop>=60)return code>=61&&code<=67?code:61;
   if(pop>=20)return 80;
   if(code>=51&&code<=82)return 3;
@@ -975,20 +977,21 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
   const cards=[];
   // v2: one card every 3 hours (12 across 36 hours), as in the redesign; otherwise every 2 hours.
   const stepH=V2?3:2;
-  for(let i=start;i<Math.min(hourly.time.length,start+36);i+=stepH){
+  for(let i=start;i<Math.min(hourly.time.length,start+36);i+=stepH){const cardHours=stepH===3?[i,i+1,i+2]:[i,i+1];
    // Each card covers 2 hours: the higher rain chance of the two.
    const pops=(stepH===3?[i,i+1,i+2]:[i,i+1]).map(k=>Number(hourly.precipitation_probability?.[k])).filter(Number.isFinite),chance=pops.length?Math.max(...pops):NaN;
    const cc=Number(hourly.cloud_cover?.[i]),baseCode=i===start&&skyOk?(/mostly cloudy/i.test(lastSky.text||'')?2.5:lastSky.code):(hourly.weather_code[i]===3&&Number.isFinite(cc)&&cc<85?2.5:hourly.weather_code[i]);
    const icon=DWL.icon(hourIconCode(baseCode,chance),'',(i===start&&skyOk?lastSky.isDay===0:hourly.is_day?.[i]===0));
    cards.push({key:hourly.time[i],hour:new Date(hourly.time[i]).toLocaleTimeString('en-US',{hour:'numeric'}),day:new Date(hourly.time[i]).toLocaleDateString('en-US',{weekday:'short'}).toUpperCase(),color:v2Temp(tempAt(i)),temp:fmt(tempAt(i)),
      wind:Number.isFinite(hourly.wind_speed_10m?.[i])?'<div class="public-hour-wind">'+(hourly.wind_speed_10m[i]<1?'Calm':compassOf(hourly.wind_direction_10m?.[i])+' '+Math.round(hourly.wind_speed_10m[i])+'<small> mph</small>')+'</div>':'',
-     qpf:(stepH===3?[i,i+1,i+2]:[i,i+1]).reduce((a,k)=>{const v=Number(hourly.precipitation?.[k]);return a+(Number.isFinite(v)&&v>0?v:0);},0),
+     qpfToday:cardHours.filter(k=>hourly.time[k]?.slice(0,10)===ptDate()).reduce((a,k)=>a+Math.max(0,Number(hourly.precipitation?.[k])||0),0),
+     qpf:cardHours.reduce((a,k)=>{const v=Number(hourly.precipitation?.[k]);return a+(Number.isFinite(v)&&v>0?v:0);},0),
      src:icon.match(/src="([^"]+)"/)[1],alt:(icon.match(/alt="([^"]*)"/)||[])[1]||'',icon,rain:'<div class="public-hour-rain'+(V2&&!(Math.round(chance/10)*10>=20)&&Number.isFinite(chance)?' v2-lowpop">'+Math.round(chance/10)*10:'">'+(Number.isFinite(chance)&&Math.round(chance/10)*10>=20?Math.min(100,Math.round(chance/10)*10)+'%':'&nbsp;'))+'</div>'});
   }
   // Rain amount for each card's 2 hours, shown inside the card under the rain chance.
   // An amount is only shown (and counted toward 'Expected') when the card also shows a rain chance (20%+),
   // so a trace from one model never appears without a chance.
-  cards.forEach(d=>{if(!d.sun&&!/%/.test(d.rain||''))d.qpf=0;});
+  cards.forEach(d=>{if(!d.sun&&!/%/.test(d.rain||''))d.qpf=d.qpfToday=0;});
   // (Rain amounts are shown as the bar row under the cards, not inside them.)
   // Sunrise / sunset cards slotted in time order between the hours shown.
   if(false&&cards.length&&coords[city]){ // sunrise/sunset cards turned off (shown in current conditions instead)
@@ -1024,10 +1027,11 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
     if(d.sun)card.innerHTML='<span class="public-hour-day">'+d.day+'</span><strong>'+d.hour+'</strong><div class="public-hour-icon">'+SUN_ICON[d.sun]+'</div><strong class="public-hour-sunlabel">'+(d.sun==='rise'?'Sunrise':'Sunset')+'</strong>';else card.innerHTML='<span class="public-hour-day">'+d.day+'</span><strong>'+d.hour+'</strong><div class="public-hour-icon">'+d.icon+'</div><strong class="public-hour-temp">'+d.temp+'</strong>'+d.rain+d.wind;host.appendChild(card);
     const q=document.createElement('div');q.className='public-hour-qpf';q.setAttribute('aria-hidden','true');q.innerHTML=qpfBar(d);host.appendChild(q);});
   }
-  // 'Expected' rain and the 10-day Today amount = the sum of today's 36-hour bars exactly as displayed.
-  const todayKey=ptDate(),barSum=cards.filter(d=>!d.sun&&String(d.key).slice(0,10)===todayKey).reduce((a,d)=>a+(d.qpf>=0.01?Number(d.qpf.toFixed(2)):0),0);
+  // The 10-day Today amount: today's hours of these cards, stopping at midnight (a card can run past it, and those hours
+  // belong to tomorrow's row), added up before rounding so several light hours are not lost.
+  const todayKey=ptDate(),barSum=cards.filter(d=>!d.sun&&String(d.key).slice(0,10)===todayKey).reduce((a,d)=>a+(d.qpfToday||0),0);
   const chanceToday=cards.some(d=>!d.sun&&String(d.key).slice(0,10)===todayKey&&/%/.test(d.rain||''));
-  barsToday={city,date:todayKey,inches:barSum,text:barSum<0.005&&chanceToday?'<0.01″':barSum.toFixed(2)+'″'};applyBarsToday();rainTotal();
+  barsToday={city,date:todayKey,inches:barSum,text:barSum<0.01&&chanceToday?'<0.01″':barSum.toFixed(2)+'″'};applyBarsToday();rainTotal();
   if(window.dwlRadarSync)window.dwlRadarSync(hourly,currentTime);
   try{wearGuide(hourly,currentTime);}catch(e){console.warn('What to Wear unavailable',e)}
   if(!(el('public-current-condition')?.textContent||'').trim()||/Loading current/.test(el('public-current-condition')?.textContent||'')){const w=lastSky&&lastSky.city===city?skyWords(lastSky):publishedSky(city);if(w)set('public-current-condition',w);}
