@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-26T18:46:43Z",
+ "updated_at": "2026-12-27T03:16:12Z",
  "items": [
   {
    "id": "2026-12-26-front-slows-midweek",
@@ -102,6 +102,116 @@
        ],
        [
         1003.1,
+        "opposes"
+       ]
+      ]
+     }
+    },
+    {
+     "at": "2026-12-27T03:16:12Z",
+     "package_id": "9ca5e0eede48c664",
+     "gfs_run": "2026-12-26T18:00Z",
+     "ecmwf_run": "2026-12-26T12:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        539.0,
+        "neutral"
+       ],
+       [
+        1002.0,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        638.0,
+        "neutral"
+       ],
+       [
+        1002.4,
+        "opposes"
+       ]
+      ]
+     }
+    }
+   ],
+   "status": "contradicted",
+   "basis": "forecasts",
+   "settled": false
+  },
+  {
+   "id": "2026-12-27-wednesday-plume-break",
+   "title": "An early disturbance breaks Wednesday's plume into two pulses",
+   "statement": "An upper-level disturbance will cross Northern California before dawn on Wednesday and interrupt strong moisture transport over the Bay Area until at least mid-morning.",
+   "mechanism": "As the disturbance passes, heights fall and drier air enters the middle atmosphere behind it. The core of the plume shifts south, and the Bay loses its richest supply until southwesterly flow rebuilds ahead of the next wave.",
+   "strengthen": "The next ECMWF run lowers Bay heights to 549 dam or less at 4 AM Wednesday and cuts moisture transport to 400 kg/m/s or less that morning.",
+   "weaken": "New GFS runs return to heights of 553 dam or more, with moisture transport holding above 550 kg/m/s all morning.",
+   "tests": [
+    {
+     "metric": "bay_ivt",
+     "from": "2026-12-30T12:00Z",
+     "to": "2026-12-30T18:00Z",
+     "stat": "min",
+     "supports": [
+      "<=",
+      400
+     ],
+     "opposes": [
+      ">=",
+      550
+     ]
+    },
+    {
+     "metric": "bay_height_dam",
+     "from": "2026-12-30T12:00Z",
+     "to": "2026-12-30T12:00Z",
+     "stat": "mean",
+     "supports": [
+      "<=",
+      549
+     ],
+     "opposes": [
+      ">=",
+      553
+     ]
+    }
+   ],
+   "created_at": "2026-12-27T03:16:12Z",
+   "history": [
+    {
+     "at": "2026-12-27T03:16:12Z",
+     "package_id": "9ca5e0eede48c664",
+     "gfs_run": "2026-12-26T18:00Z",
+     "ecmwf_run": "2026-12-26T12:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        318,
+        "supports"
+       ],
+       [
+        547.7,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        590,
+        "opposes"
+       ],
+       [
+        554.1,
         "opposes"
        ]
       ]
