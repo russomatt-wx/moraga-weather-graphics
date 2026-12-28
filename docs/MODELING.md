@@ -68,3 +68,11 @@ The hourly icons start from the observed sky (the current-conditions report) and
 75% observed one hour ahead, 50% at two, 25% at three (`easedCloud` in index.html). Used in Next 24 Hours and in today's
 hourly detail. Without a report from the last 90 minutes the forecast is used as it is. Icons only: temperatures, rain
 chances and rain amounts do not change.
+
+## Rain chances while it is raining (Dec 28, 2026)
+
+`withObservedRain` in index.html. The hour in progress shows 100% while rain is observed, and stays there for the rest of that clock hour. The next hour
+takes how often rain has lasted that long, or 100% if it starts within 20 minutes; hours two and three ease back to the
+forecast (half, then a quarter of the gap). Measured from 18 Northern California airports, Dec 21-28, 2026 (one stormy week, so
+worth repeating later): light or any rain still falling in 86 / 80 / 72% of cases after 1 / 2 / 3 hours; more than light, 96 / 89 / 81%.
+Chances are only raised, never lowered. Rain amounts and temperatures do not change.
