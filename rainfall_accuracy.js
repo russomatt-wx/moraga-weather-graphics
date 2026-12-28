@@ -42,5 +42,5 @@
 
   fetch('verification/rain_accuracy.json?ts=' + Math.floor(Date.now() / 6e5), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Error(r.status); return r.json(); })
     .then(function (j) { if (!j.scorecard) throw Error('no scorecard yet'); render(j.scorecard); })
-    .catch(function () { host.replaceChildren(el('p', 'rs-note', 'The rainy-day scorecard updates each evening. It isn’t available right now.')); });
+    .catch(function () { host.replaceChildren(el('p', 'rs-note', 'The rainy-day scorecard updates once a day. It isn’t available right now.')); });
 })();
