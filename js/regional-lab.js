@@ -144,7 +144,7 @@
     host.innerHTML = '<div class="rl-picker" role="tablist" aria-label="Choose a regional site">' + HUBS.map(function (h) { return '<button type="button" role="tab" data-hub="' + h[0] + '" aria-selected="' + (h[0] === id) + '">' + esc(h[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="rl-cards">' +
       '<article class="card rl-card"><h3>Temperature guidance</h3>' + tabbed('tg', [['temp', 'Models', '<p class="rl-sub">Hourly temperature from each model · tap the chart for values</p><div id="rl-c-temp" class="rl-body"><p class="rl-empty">Loading…</p></div>'], ['ens', 'Ensemble spread', '<p class="rl-sub">Shaded = 10th–90th percentile of each ensemble · line = median</p><div id="rl-c-ens" class="rl-body"><p class="rl-empty">Loading…</p></div>']]) + '</article>' +
-      '<article class="card rl-card"><h3>14-day rainfall</h3><p class="rl-sub">Daily rain by model (inches) · % = chance of measurable rain · tap for values</p><div id="rl-c-rain" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
+      '<article class="card rl-card rm-card">' + DWLRain.head() + '<div id="rl-c-rain" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '<article class="card rl-card"><h3>Upper air · 10 days</h3><div id="rl-c-up" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '<article class="card rl-card"><h3>Marine layer · 4 days</h3><div id="rl-c-marine" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '<article class="card rl-card"><h3>Which model is best here?</h3><div id="rl-acc" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
@@ -157,7 +157,7 @@
       Object.keys(j.models || {}).forEach(function (k) { var m = j.models[k], nm = /EPS|ECMWF/.test(k) ? 'EPS' : 'GEFS'; bands.push({ name: nm, color: C[nm], t: m.time, lo: m.p10, hi: m.p90 }); ser.push({ name: nm, color: C[nm], t: m.time, v: m.median, width: 2.4 }); });
       state.data.ens = { series: ser, bands: bands }; put('rl-c-ens', lineChart(specs.ens()));
     }).catch(function () { put('rl-c-ens', pending); });
-    getJSON(pre + '_rainfall_10day.json').then(function (j) { if (state.id !== id) return; state.data.rain = j; put('rl-c-rain', rainChart()); }).catch(function () { put('rl-c-rain', pending); });
+    getJSON(pre + '_rainfall_10day.json').then(function (j) { if (state.id !== id) return; drawRain(j); }).catch(function () { put('rl-c-rain', pending); });
     getJSON(pre + '_upper_air_10day.json').then(function (j) {
       if (state.id !== id) return; var ms = Object.keys(j.models || {}).filter(function (k) { return j.models[k].time; });
       if (!ms.length) throw 0;
@@ -168,39 +168,9 @@
     loadAccuracy(id);
   }
 
-  // Rain: one line per model through each day's total; chance of rain along the top. Tap for values.
-  function rainSpec() {
-    var j = state.data.rain, dates = (j.dates || []).slice(0, 14), pop = j.ensemble_rain_probability_pct || {};
-    var t = dates.map(function (d) { return d + 'T12:00'; }), max = 0;
-    var series = Object.keys(j.model_daily_inches || {}).map(function (m) { var v = (j.model_daily_inches[m] || []).slice(0, 14); v.forEach(function (q) { if (num(q) && q > max) max = +q; }); return { name: m, color: C[m] || '#cbd5e1', t: t, v: v, dash: / mean$/.test(m), width: / mean$/.test(m) ? 2.6 : 2 }; });
-    var st = [.05, .1, .25, .5].find(function (q) { return max / q <= 5; }) || 1;
-    return { key: 'rain', label: '14-day rainfall by model', series: series, fmt: function (v) { return (+v).toFixed(2) + (arguments[1] ? '″' : ''); }, step: st, min: 0, dots: true, days: 14, daily: true,
-      top: dates.filter(function (d) { return num(pop[d]); }).map(function (d) { return { t: d + 'T12:00', label: Math.round(pop[d] / 10) * 10 + '%' }; }) };
-  }
-  function rainChart() { return rainStats() + lineChart(rainSpec()); }
-  // Same summary as Moraga's original rainfall section: ensemble-mean totals, wettest model, model count,
-  // plus each model's 14-day total.
-  function rainStats() {
-    var j = state.data.rain, m = j.model_daily_inches || {}, dates = j.dates || [];
-    var sum = function (v, n) { v = (v || []).slice(0, n); return v.length >= n && v.every(num) ? v.reduce(function (a, b) { return a + (+b); }, 0) : null; };
-    var ens = function (n) { var a = sum(m['EPS mean'], n), b = sum(m['GEFS mean'], n); return dates.length >= n && a !== null && b !== null ? (a + b) / 2 : null; };
-    var totals = Object.keys(m).map(function (k) { var v = (m[k] || []).slice(0, 14).filter(num); return { name: k, total: v.reduce(function (a, b) { return a + (+b); }, 0), n: v.length }; }).filter(function (x) { return x.n; });
-    var wet = totals.slice().sort(function (a, b) { return b.total - a.total; })[0];
-    var inch = function (v) { return v === null || v === undefined ? '—' : (+v).toFixed(2) + '″'; };
-    var box = function (label, value, sub) { return '<div class="rl-stat"><small>' + label + '</small><strong>' + value + '</strong>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
-    return '<div class="rl-stats">' +
-      box('7-day ensemble mean', inch(ens(7)), 'EPS + GEFS · next 7 days') +
-      box('14-day ensemble mean', inch(ens(14)), 'EPS + GEFS · next 14 days') +
-      box('Wettest model total', wet ? inch(wet.total) : '—', wet ? esc(wet.name) : '') +
-      box('Models available', String(totals.length), 'of ' + Object.keys(m).length + ' sources') + '</div>' +
-      (totals.length ? '<p class="rl-totals">' + totals.map(function (x) { return '<span><i style="background:' + (C[x.name] || '#cbd5e1') + '"></i>' + esc(x.name) + ' <b>' + x.total.toFixed(2) + '″</b></span>'; }).join('') + '</p>' : '');
-  }
-  function rainDay(i) {
-    var j = state.data.rain, d = j && j.dates[i], tip = document.getElementById('rl-raintip'); if (!d || !tip) return;
-    var pop = (j.ensemble_rain_probability_pct || {})[d];
-    tip.innerHTML = '<b>' + new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + (num(pop) ? ' · ' + Math.round(pop) + '% chance' : '') + '</b>' +
-      Object.keys(j.model_daily_inches).map(function (m) { var v = j.model_daily_inches[m][i]; return '<span><i style="background:' + (C[m] || '#cbd5e1') + '"></i>' + esc(m) + ' <b>' + (num(v) ? (+v).toFixed(2) + '″' : '—') + '</b></span>'; }).join('');
-  }
+  // Rainfall by model (js/rain-models.js). The chosen day, mode and model stay when the site changes.
+  var rainState = {};
+  function drawRain(j) { var e = document.getElementById('rl-c-rain'); if (e) DWLRain.mount(e, j, { colors: C, state: rainState, today: new Date(nowLocal()).toISOString().slice(0, 10) }); }
 
   function loadAccuracy(id) {
     var tries = id === 'moraga' ? ['verification/moraga_model_daily_verification_noaa.json', 'model_daily_verification_latest.json'] : ['verification/' + id + '_model_daily_verification_noaa.json', 'verification/' + id + '_model_daily_verification_public.json'];
@@ -233,7 +203,6 @@
     var d = state.data;
     if (key === 'temp' && d.temp) document.getElementById('rl-c-temp').innerHTML = lineChart(specs.temp());
     if (key === 'ens' && d.ens) document.getElementById('rl-c-ens').innerHTML = lineChart(specs.ens());
-    if (key === 'rain' && d.rain) document.getElementById('rl-c-rain').innerHTML = rainChart();
     if ((key === 'low' || key === 'depth' || key === 'push') && d.marine) document.getElementById('rl-c-marine').innerHTML = marineHTML();
     if ((key === 'z500' || key === 't850') && d.up) document.getElementById('rl-c-up').innerHTML = upHTML();
   }
@@ -245,7 +214,6 @@
     if (tb) { var gk = tb.dataset.tab.split(':'); state.tab[gk[0]] = gk[1]; var box = tb.closest('.rl-card') || host; box.querySelectorAll('[data-tab^="' + gk[0] + ':"]').forEach(function (x) { x.setAttribute('aria-selected', String(x === tb)); }); box.querySelectorAll('[data-panel^="' + gk[0] + ':"]').forEach(function (x) { x.hidden = x.dataset.panel !== tb.dataset.tab; }); return; }
     var t = e.target.closest('[data-toggle]');
     if (t) { var k = t.dataset.toggle; state.hidden[k] = !state.hidden[k]; redraw(k.split(':')[0]); return; }
-    var r = e.target.closest('[data-rainday]'); if (r) { rainDay(+r.dataset.rainday); return; }
     var p = e.target.closest('.rl-plot'); if (p) inspect(p, e.clientX);
   });
   host.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' || e.buttons) { var p = e.target.closest('.rl-plot'); if (p) inspect(p, e.clientX); } });
