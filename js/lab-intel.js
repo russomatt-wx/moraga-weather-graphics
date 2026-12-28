@@ -1,11 +1,11 @@
-/* Lab atmospheric intelligence: the Synoptic Intelligence article at the top of the Lab, and a short
-   analysis under each chart. Written twice a day from the package in docs/LAB.md, checked, and published to the
+/* Lab atmospheric intelligence: two discussions at the top of the Lab, each folded to its headline (the National Weather
+   Service's own, then the Synoptic Intelligence article), and a short analysis under each chart. Ours is written twice a day from the package in docs/LAB.md, checked, and published to the
    lab-intelligence branch. Nothing is generated here. A chart's text shows as current only while the chart on the page
    is the very run and hour it was written for; after that it folds away under its own time. */
 (function () {
   'use strict';
   var URL_ = 'https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/lab-intelligence/lab-intelligence.json';
-  var HOUR = 3600e3, SHOW_H = 36, CHART_H = 20, doc = null, now = {}, loadedAt = 0, opened = {};
+  var HOUR = 3600e3, SHOW_H = 36, CHART_H = 20, NWS_H = 18, doc = null, nws = null, now = {}, loadedAt = 0, nwsAt = 0, opened = {};
   var ms = function (t) { return Date.parse(String(t || '').replace(/(\.\d{3})\d+/, '$1')); };
   var txt = function (v, n) { return typeof v === 'string' && v.trim() && v.length <= n ? v.trim() : ''; };
   var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -74,7 +74,6 @@
   }
 
   var ICON = {
-    book: '<path d="M12 6.6C10.2 5.3 7.6 4.8 3.5 5v13.2c4.1-.2 6.7.3 8.5 1.6 1.8-1.3 4.4-1.8 8.5-1.6V5c-4.1-.2-6.7.3-8.5 1.6zM12 6.6v13.2"/>',
     chev: '<path d="m6 9.5 6 6 6-6"/>'
   };
   function icon(k) { var s = el('span', 'sy-' + k); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>'; return s; }
@@ -96,56 +95,95 @@
     return Math.max(0, sec.getBoundingClientRect().top + window.scrollY - top - 12);
   }
 
-  function disclosure(card, sec, parts) {
-    var btn = el('button', 'sy-toggle'), label = el('span', 'sy-label'), fold = el('div', 'sy-fold'), body = el('div', 'sy-body'), end = el('button', 'sy-end');
-    btn.type = end.type = 'button'; fold.id = 'sy-discussion';
-    btn.setAttribute('aria-controls', fold.id);
-    btn.appendChild(icon('book')); btn.appendChild(label); btn.appendChild(icon('chev'));
-    var set = function (open) {
-      opened.synoptic = open; card.classList.toggle('is-open', open);
-      btn.setAttribute('aria-expanded', String(open)); fold.inert = !open;
-      label.textContent = open ? 'Hide forecast discussion' : 'Full forecast discussion';
-    };
-    parts.forEach(function (x) {
-      var s = el('section', 'sy-part' + (x.period ? '' : ' no-period')), t = el('div', 'sy-part-text');
-      if (x.period) s.appendChild(el('h4', 'sy-period', x.period));
-      paras(t, x.text); s.appendChild(t); body.appendChild(s);
-    });
+  // One discussion: a card that shows only its source, time and headline until it is opened.
+  function card(key, source, at, headline, body) {
+    var c = el('article', 'card sy-card'), h = el('h3', 'sy-title'), btn = el('button', 'sy-toggle'), top = el('span', 'sy-top');
+    var fold = el('div', 'sy-fold'), inner = el('div', 'sy-body'), end = el('button', 'sy-end'), when = el('time', 'sy-time', time(at));
+    c.id = 'sy-' + key; fold.id = 'sy-' + key + '-text'; btn.type = end.type = 'button';
+    btn.setAttribute('aria-controls', fold.id); when.dateTime = new Date(at).toISOString();
+    top.appendChild(el('span', 'sy-source', source)); top.appendChild(when);
+    btn.appendChild(top); btn.appendChild(el('span', 'sy-headline', headline)); btn.appendChild(icon('chev'));
+    h.appendChild(btn); c.appendChild(h);
+    var set = function (open) { opened[key] = open; c.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', String(open)); fold.inert = !open; };
     end.appendChild(el('span', '', 'Collapse discussion')); end.appendChild(icon('chev'));
-    body.appendChild(end); fold.appendChild(body);
-    btn.addEventListener('click', function () { set(!opened.synoptic); });
+    inner.appendChild(body); inner.appendChild(end); fold.appendChild(inner); c.appendChild(fold);
+    btn.addEventListener('click', function () { set(!opened[key]); });
     end.addEventListener('click', function () {
-      var y = toHeading(sec);
+      var y = toHeading(c);
       set(false); btn.focus({ preventScroll: true });
       window.scrollTo({ top: y, behavior: still() ? 'auto' : 'smooth' });
     });
-    set(!!opened.synoptic);
-    card.appendChild(btn); card.appendChild(fold);
+    set(!!opened[key]);
+    return c;
+  }
+  function part(period, notes, fill) {
+    var s = el('section', 'sy-part' + (period ? '' : ' no-period')), t = el('div', 'sy-part-text');
+    if (period) { var h = el('h4', 'sy-period', period); notes.forEach(function (n) { if (n) h.appendChild(el('small', '', n)); }); s.appendChild(h); }
+    fill(t); s.appendChild(t); return s;
   }
 
-  function synoptic() {
-    var first = document.getElementById('regional'), old = document.getElementById('lab-synoptic'), y = doc && doc.synoptic_intelligence, at = doc && ms(doc.generated_at);
-    var ok = first && y && txt(y.headline, 140) && (txt(y.synopsis, 900) || txt(y.analysis, 4000)) && Date.now() - at < SHOW_H * HOUR;
-    if (!ok) { if (old) old.remove(); return; }
-    if (old && old.dataset.at === String(at)) return;
-    var a = article(y), sec = el('section', 'sy'), head = el('div', 'sy-head'), h2 = el('h2', 'sy-h'), ic = el('img', 'dwl-hic'), when = el('time', 'sy-time', time(at) + ' PT');
-    sec.id = 'lab-synoptic'; sec.dataset.at = at; sec.setAttribute('aria-labelledby', 'sy-h');
+  function claude() {
+    var y = doc && doc.synoptic_intelligence, at = doc && ms(doc.generated_at);
+    if (!y || !txt(y.headline, 140) || !(txt(y.synopsis, 900) || txt(y.analysis, 4000)) || !(Date.now() - at < SHOW_H * HOUR)) return null;
+    var a = article(y), body = el('div');
+    body.appendChild(el('p', 'sy-by', 'Analysis by Claude · GFS ' + run(doc.gfs_run) + (doc.ecmwf_run ? ' · ECMWF ' + run(doc.ecmwf_run) : '')));
+    body.appendChild(el('p', 'sy-text sy-synopsis', a.synopsis));
+    a.parts.forEach(function (x) { body.appendChild(part(x.period, [], function (t) { paras(t, x.text); })); });
+    return card('synoptic', 'Synoptic Intelligence', at, txt(y.headline, 140), body);
+  }
+
+  function weatherService() {
+    if (!nws || !(Date.now() - nws.at < NWS_H * HOUR)) return null;
+    var body = el('div'), foot = el('p', 'sy-foot'), link = el('a', '', 'Original at weather.gov');
+    nws.sections.forEach(function (x) {
+      body.appendChild(part(x.name, [x.range, x.issued && 'Issued ' + x.issued], function (t) {
+        var list = null;
+        x.blocks.forEach(function (b) {
+          if (b.kind !== 'item') { list = null; t.appendChild(el(b.kind === 'head' ? 'h5' : 'p', b.kind === 'head' ? 'sy-sub' : 'sy-text', b.text)); return; }
+          if (!list) { list = el('ul', 'sy-list'); t.appendChild(list); }
+          list.appendChild(el('li', '', b.text));
+        });
+      }));
+    });
+    link.href = 'https://forecast.weather.gov/product.php?site=MTR&issuedby=MTR&product=AFD&format=txt&version=1&glossary=0'; link.target = '_blank'; link.rel = 'noopener';
+    foot.appendChild(document.createTextNode('Written by the National Weather Service, San Francisco Bay Area. ')); foot.appendChild(link);
+    body.appendChild(foot);
+    return card('nws', 'National Weather Service', nws.at, nws.headline, body);
+  }
+
+  function discussions() {
+    var first = document.getElementById('regional'), old = document.getElementById('lab-synoptic'); if (!first) return;
+    var cards = [weatherService(), claude()].filter(Boolean), key = cards.map(function (c) { return c.id + c.querySelector('time').dateTime; }).join();
+    if (!cards.length) { if (old) old.remove(); return; }
+    if (old && old.dataset.key === key) return;
+    var sec = el('section', 'sy'), h2 = el('h2', 'sy-h'), ic = el('img', 'dwl-hic');
+    sec.id = 'lab-synoptic'; sec.dataset.key = key; sec.setAttribute('aria-labelledby', 'sy-h');
     h2.id = 'sy-h'; ic.src = 'icons/header/atmosphere.svg?v=1'; ic.alt = ''; ic.width = ic.height = 24;
-    when.dateTime = new Date(at).toISOString();
-    h2.appendChild(ic); h2.appendChild(el('span', '', 'Synoptic Intelligence')); head.appendChild(h2); head.appendChild(when);
-    var card = el('article', 'card sy-card'), by = el('p', 'sy-by');
-    card.appendChild(el('h3', 'sy-title', txt(y.headline, 140)));
-    by.appendChild(el('span', '', 'Analysis by Claude'));
-    by.appendChild(el('span', '', 'GFS ' + run(doc.gfs_run) + (doc.ecmwf_run ? ' · ECMWF ' + run(doc.ecmwf_run) : '')));
-    card.appendChild(by);
-    card.appendChild(el('p', 'sy-text sy-synopsis', a.synopsis));
-    if (a.parts.length) disclosure(card, sec, a.parts);
-    sec.appendChild(head); sec.appendChild(card);
+    h2.appendChild(ic); h2.appendChild(el('span', '', 'Forecast Discussions')); sec.appendChild(h2);
+    cards.forEach(function (c) { sec.appendChild(c); });
     if (old) old.replaceWith(sec); else first.parentNode.insertBefore(sec, first);
   }
 
-  function draw() { try { synoptic(); charts(); } catch (e) { console.warn('lab intelligence', e); } }
+  // The Bay Area office's newest discussion, straight from the National Weather Service. A failed check keeps the last one.
+  function loadNws() {
+    var json = function (u) { return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Error(r.status); return r.json(); }); };
+    return json('https://api.weather.gov/products/types/AFD/locations/MTR').then(function (l) {
+      var items = (l['@graph'] || []).slice(0, 3);
+      var next = function (i) {
+        if (!items[i]) return null;
+        return json('https://api.weather.gov/products/' + encodeURIComponent(items[i].id)).then(function (p) {
+          var d = window.DWLDiscussion.parse(p.productText), at = ms(p.issuanceTime || items[i].issuanceTime);
+          return d.headline && Number.isFinite(at) ? { at: at, headline: d.headline, sections: d.sections } : next(i + 1);
+        });
+      };
+      return next(0);
+    }).then(function (d) { if (d) { nws = d; show(discussions); } }).catch(function (e) { nwsAt = 0; console.warn('NWS discussion', e); });
+  }
+
+  function show(f) { try { f(); } catch (e) { console.warn('lab intelligence', e); } }
+  function draw() { show(discussions); show(charts); }
   function load() {
+    if (Date.now() - nwsAt >= 10 * 60e3) { nwsAt = Date.now(); loadNws(); }
     if (Date.now() - loadedAt < 10 * 60e3) return;
     loadedAt = Date.now();
     Promise.all([get(URL_), get('manifest.json'), get('gfs_pwat.json'), get('pacific_synoptic.json')]).then(function (r) {
