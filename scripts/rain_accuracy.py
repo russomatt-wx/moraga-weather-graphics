@@ -10,6 +10,8 @@
      airport    the nearest other airport's gauge (what most locations showed before Dec 26, 2026)
 2. Rain forecasts. Tomorrow's rain as saved each evening by dwl_forecast_snapshot.js and nws_forecast_archive.py, against the
    radar total at each location (the gauge at Moraga).
+3. Rainy-day scorecard at Moraga (the Lab's card). Day-ahead rain from ECMWF, GFS, ICON and GEM (Open-Meteo's archive of
+   earlier runs), Diablo Labs and NWS, against the Moraga gauge. A day is rainy from 0.10 inch, so dew and drip do not count.
 
 Nothing here changes what the site shows. NWS keeps about 7 days of airport reports, so this fills in the last week on
 every run and keeps everything already scored. Writes verification/rain_accuracy.json.
@@ -17,6 +19,7 @@ every run and keeps everything already scored. Writes verification/rain_accuracy
 import json
 import math
 import sys
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -34,6 +37,8 @@ DAILY = "MultiSensor_QPE_24H_Pass2_00.00"
 # Airports within about 75 miles whose automated reports include hourly rain.
 AIRPORTS = "KOAK KSFO KCCR KLVK KSJC KNUQ KAPC KSAC KSTS KHAF KSUU KVCB KMHR KSMF KSCK KWVI".split()
 WET = 0.10          # a day counts as rainy when the gauge has at least a tenth of an inch
+MODELS = {"ECMWF": "ecmwf_ifs025", "GFS": "gfs_seamless", "ICON": "icon_seamless", "GEM": "gem_seamless"}
+CARD_DAYS = 60      # the scorecard looks back this far
 REACH_MI, STEADY = 25, 0.1   # correction: distance weighting, and inches of "no correction" that keep light days stable
 
 
@@ -130,6 +135,51 @@ def forecasts(days):
             "wet": {k: miss(wet, k) for k in ("dwl", "nws")}}
 
 
+def daily_rain(hourly):
+    """{day: {model: inches}} from day-ahead hourly rain. Each value is the hour ending at its time, so midnight's belongs to
+    the day before. Days with missing hours are left out, never counted as dry."""
+    out = {}
+    for name, model in MODELS.items():
+        sums = {}
+        for t, v in zip(hourly["time"], hourly.get(f"precipitation_previous_day1_{model}") or []):
+            if v is not None:
+                sums.setdefault((datetime.fromisoformat(t) - timedelta(hours=1)).date().isoformat(), []).append(v)
+        for d, v in sums.items():
+            if len(v) >= 23:                    # 23 on the day clocks go forward
+                out.setdefault(d, {})[name] = round(sum(v), 2)
+    return out
+
+
+def model_rain(town, days):
+    params = {"latitude": town["lat"], "longitude": town["lon"], "hourly": "precipitation_previous_day1", "models": ",".join(MODELS.values()),
+              "precipitation_unit": "inch", "timezone": "America/Los_Angeles", "past_days": days, "forecast_days": 1}
+    req = urllib.request.Request("https://previous-runs-api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(params), headers={"User-Agent": "DiabloWeatherLab/1.0"})
+    try:
+        return daily_rain(json.loads(urllib.request.urlopen(req, timeout=60).read())["hourly"])
+    except Exception as e:                      # the next run asks again
+        print("day-ahead model rain unavailable:", type(e).__name__)
+        return {}
+
+
+def scorecard(days, dwl, nws):
+    """How each day-ahead rain forecast did at the Moraga gauge over the last CARD_DAYS days."""
+    rows = []
+    for d in sorted(days)[-CARD_DAYS:]:
+        gauge = (days[d].get("moraga") or {}).get("gauge")
+        f = {**days[d].get("models", {}), "Diablo Labs": dwl.get(d, {}).get("rain_in"), "NWS": nws.get(d, {}).get("rain_in")}
+        f = {k: v for k, v in f.items() if v is not None}
+        if gauge is not None and f:
+            rows.append({"day": d, "gauge": gauge, "forecast": f})
+    out = {}
+    for name in ["Diablo Labs", "NWS", *MODELS]:
+        mine = [(r["gauge"], r["forecast"][name]) for r in rows if name in r["forecast"]]
+        wet = [(g, f) for g, f in mine if g >= WET]
+        out[name] = {"days": len(mine), "rainy": len(wet), "seen": sum(f >= WET for _, f in wet), "false_alarms": sum(f >= WET > g for g, f in mine),
+                     "miss": round(sum(abs(f - g) for g, f in wet) / len(wet), 2) if wet else None}
+    return {"days": len(rows), "from": rows[0]["day"] if rows else None, "to": rows[-1]["day"] if rows else None,
+            "rainy": sum(r["gauge"] >= WET for r in rows), "sources": out, "rainy_days": [r for r in rows if r["gauge"] >= WET][::-1]}
+
+
 def main():
     towns = json.loads((ROOT / "locations.json").read_text())["locations"]
     ledger = load(ROOT / "climate_ledger_latest.json", {}).get("days", {})
@@ -144,6 +194,10 @@ def main():
     days = dict(sorted(days.items()))
     if not days:
         raise SystemExit("no rainfall days scored")
+    have = sum(1 for d in list(days)[-CARD_DAYS:] if days[d].get("models"))
+    for d, rain in model_rain(next(l for l in towns if l["id"] == "moraga"), 7 if have >= 30 else CARD_DAYS).items():
+        if d in days and d <= yesterday.isoformat():
+            days[d].setdefault("models", {}).update({k: v for k, v in rain.items() if k not in days[d]["models"]})
     mor = [r["moraga"] for r in days.values() if r.get("moraga")]
     both = [r for r in mor if r.get("corrected") is not None and r["gauge"] >= WET]
     air = [a for r in days.values() for a in r.get("airports", {}).values()]
@@ -157,7 +211,9 @@ def main():
         "airports_compared": {"days": sum(1 for r in days.values() if r.get("airports")), **{k: miss(airwet, k) for k in ways}},
         "forecasts": forecasts(days)}
     OUT.write_text(json.dumps({"generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "latest_date": max(days), "wet_in": WET,
-                               "summary": summary, "days": days}, separators=(",", ":")) + "\n")
+                               "summary": summary,
+                               "scorecard": scorecard(days, load(V / "dwl_forecast_archive.json", {}).get("moraga", {}), load(V / "nws_forecast_archive.json", {}).get("moraga", {})),
+                               "days": days}, separators=(",", ":")) + "\n")
     print(json.dumps(summary, indent=1))
 
 

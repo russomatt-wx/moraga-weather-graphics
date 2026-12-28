@@ -1,40 +1,46 @@
-/* Rainfall verification: intentionally separate from temperature scores. */
-(function(){
- const target=document.getElementById('rain-accuracy-results');
- if(!target)return;
- const labels={latest:'Latest verified day','7d':'Rolling seven days','30d':'Rolling 30 days'};
- const order=['latest','7d','30d'];
- function render(data){
-  target.replaceChildren();
-  if(!data||!data.windows){target.textContent='Rainfall verification is not available yet.';return;}
-  const intro=document.createElement('p');
-  intro.style.cssText='color:#b9cddd;margin:4px 0 8px;font-size:12px';
-  intro.textContent='Verified KCAMORAG71 daily rainfall. Lower absolute error is better. Wet-day error excludes dry days.';
-  target.append(intro);
-  for(const key of order){
-   const block=data.windows[key]||{};
-   const heading=document.createElement('h4');
-   heading.style.cssText='margin:12px 0 6px;font-size:.95rem';
-   heading.textContent=labels[key]+' · '+(block.days||0)+' verified days';
-   target.append(heading);
-   const scores=block.models||[];
-   if(!scores.length){const p=document.createElement('p');p.style.color='#a8bacb';p.textContent='Awaiting matched forecasts and validated rainfall observations.';target.append(p);continue;}
-   for(const r of scores){
-    const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:65px minmax(0,1fr) 90px;align-items:center;gap:8px;margin:5px 0;font-size:12px';
-    const name=document.createElement('strong');name.textContent=r.model.toUpperCase();
-    const track=document.createElement('div');track.style.cssText='height:7px;background:#294158;border-radius:10px;overflow:hidden';
-    const bar=document.createElement('div');bar.style.cssText='height:100%;background:#7caed2;width:'+Math.max(2,Math.min(100,100*(1-r.mae_in/Math.max(0.1,...scores.map(s=>s.mae_in)))) )+'%';
-    track.append(bar);
-    const value=document.createElement('span');value.style.textAlign='right';value.textContent=r.mae_in.toFixed(3)+'″ ('+r.days+'d)';
-    row.append(name,track,value);target.append(row);
-    const detail=document.createElement('div');detail.style.cssText='font-size:11px;color:#9fb7c9;margin:0 0 6px 73px';
-    detail.textContent='Wet-day MAE: '+(r.wet_day_mae_in==null?'not yet available':r.wet_day_mae_in.toFixed(3)+'″')+' · Hits '+r.hits+' · Misses '+r.misses+' · False alarms '+r.false_alarms;
-    target.append(detail);
-   }
+/* Rainy-day scorecard: day-ahead rain forecasts against the Moraga gauge. Scored once a day by scripts/rain_accuracy.py. */
+(function () {
+  'use strict';
+  var host = document.getElementById('rain-accuracy-results'), MIN = 3; // rainy days before a forecast gets a score
+  if (!host) return;
+  var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  var day = function (d, o) { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', o || { weekday: 'short', month: 'short', day: 'numeric' }); };
+  var row = function (cells, head) { var tr = el('tr'); cells.forEach(function (c, i) { var x = c && c.nodeType ? c : el(head || !i ? 'th' : 'td', '', c); if (head) x.scope = 'col'; else if (!i) x.scope = 'row'; tr.appendChild(x); }); return tr; };
+  function table(cls, head, rows) {
+    var t = el('table', cls), h = el('thead'), b = el('tbody');
+    h.appendChild(row(head, true)); rows.forEach(function (r) { b.appendChild(r); }); t.appendChild(h); t.appendChild(b); return t;
   }
-  const foot=document.createElement('p');foot.style.cssText='font-size:11px;color:#9fb7c9;margin-top:8px';
-  foot.textContent='Preliminary: prospective archived forecasts only. Missing or incomplete station rainfall is never scored as zero.';
-  target.append(foot);
- }
- fetch('rain_verification_latest.json?ts='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('not published');return r.json()}).then(render).catch(()=>{target.textContent='Rainfall verification is collecting data; rankings will appear after the first validated match.';});
+
+  function render(c) {
+    var names = Object.keys(c.sources), scored = names.filter(function (n) { return c.sources[n].rainy >= MIN; });
+    // A forecast scored on far fewer rainy days than the others is listed after them, and is never named closest.
+    var most = Math.max.apply(null, scored.map(function (n) { return c.sources[n].rainy; })), few = function (n) { return c.sources[n].rainy < most * 0.6; };
+    scored.sort(function (a, b) { return few(a) - few(b) || c.sources[a].miss - c.sources[b].miss; });
+    var waiting = names.filter(function (n) { return scored.indexOf(n) < 0; });
+    host.replaceChildren();
+    if (!scored.length) { host.appendChild(el('p', 'rs-note', 'Collecting rainy days. Scores appear after ' + MIN + '.')); return; }
+    var best = c.sources[scored[0]];
+    host.appendChild(el('p', 'rs-lead', scored[0] + ' has been closest, off by ' + best.miss.toFixed(2) + '″ on an average rainy day.'));
+    host.appendChild(el('p', 'rs-note', 'Forecasts made a day ahead, checked against the Moraga rain gauge. ' + c.rainy + ' rainy days since ' + day(c.from, { month: 'short', day: 'numeric' }) + '.'));
+    host.appendChild(table('rs-table rs-scores', ['Forecast', 'Rainy days caught', 'False alarms', 'Average miss'], scored.map(function (n) {
+      var s = c.sources[n], tr = row([n, s.seen + ' of ' + s.rainy, String(s.false_alarms), s.miss.toFixed(2) + '″']);
+      if (n === scored[0]) tr.className = 'is-best'; return tr;
+    })));
+    if (waiting.length) host.appendChild(el('p', 'rs-note', waiting.join(' and ') + ': collecting. A score appears after ' + MIN + ' rainy days.'));
+
+    var list = c.rainy_days.slice(0, 6), cols = names.filter(function (n) { return list.some(function (r) { return r.forecast[n] !== undefined; }); });
+    var short = { 'Diablo Labs': 'Ours' };
+    host.appendChild(el('h4', 'rs-h', 'Latest rainy days'));
+    host.appendChild(table('rs-table rs-days', ['Inches', 'Fell'].concat(cols.map(function (n) { return short[n] || n; })), list.map(function (r) {
+      var gap = function (n) { return r.forecast[n] === undefined ? Infinity : Math.round(Math.abs(r.forecast[n] - r.gauge) * 100); }, near = Math.min.apply(null, cols.map(gap));
+      return row([day(r.day, { month: 'short', day: 'numeric' }), el('td', 'rs-fell', r.gauge.toFixed(2))].concat(cols.map(function (n) {
+        return el('td', gap(n) === near ? 'rs-near' : '', r.forecast[n] === undefined ? '–' : r.forecast[n].toFixed(2));
+      })));
+    })));
+    host.appendChild(el('p', 'rs-note', 'Blue marks the closest forecast each day. A rainy day is 0.10″ or more, so dew and fog drip don’t count. A false alarm is a day forecast to be rainy that wasn’t.'));
+  }
+
+  fetch('verification/rain_accuracy.json?ts=' + Math.floor(Date.now() / 6e5), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw Error(r.status); return r.json(); })
+    .then(function (j) { if (!j.scorecard) throw Error('no scorecard yet'); render(j.scorecard); })
+    .catch(function () { host.replaceChildren(el('p', 'rs-note', 'The rainy-day scorecard updates each evening. It isn’t available right now.')); });
 })();
