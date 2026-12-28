@@ -165,21 +165,12 @@
       state.data.up = { z: mk('z500_m'), t: mk('t850_c') }; put('rl-c-up', upHTML());
     }).catch(function () { put('rl-c-up', pending); });
     marine(site, name).then(function (m) { if (state.id !== id) return; state.data.marine = m; put('rl-c-marine', marineHTML()); }).catch(function (err) { console.warn('marine', err); put('rl-c-marine', '<p class="rl-empty">Live marine-layer guidance unavailable right now.</p>'); });
-    loadAccuracy(id); rainTint(id);
+    loadAccuracy(id);
   }
 
   // Rainfall by model (js/rain-models.js). The chosen day, mode and model stay when the site changes.
   var rainState = {};
   function drawRain(j) { var e = document.getElementById('rl-c-rain'); if (e) DWLRain.mount(e, j, { colors: C, state: rainState, today: new Date(nowLocal()).toISOString().slice(0, 10) }); }
-  // The amounts the site's 10-day forecast shows, so the rain chance boxes match the color of its drops.
-  function rainTint(id) {
-    rainState.expected = null;
-    getJSON(id + '_forecast_10day.json').then(function (f) {
-      var g = f.rain_guidance || {}, x = {}; Object.keys(g).forEach(function (d) { x[d] = g[d].expected_inches; });
-      if (state.id !== id) return;
-      rainState.expected = x; var e = document.getElementById('rl-c-rain'); if (e && e._rm && e._rm.tint) e._rm.tint(x);
-    }).catch(function () {});
-  }
 
   function loadAccuracy(id) {
     var tries = id === 'moraga' ? ['verification/moraga_model_daily_verification_noaa.json', 'model_daily_verification_latest.json'] : ['verification/' + id + '_model_daily_verification_noaa.json', 'verification/' + id + '_model_daily_verification_public.json'];

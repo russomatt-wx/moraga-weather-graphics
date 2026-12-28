@@ -4,7 +4,6 @@
 (function (root) {
   'use strict';
   var ORDER = ['EPS mean', 'GEFS mean', 'ECMWF', 'GFS', 'GEM', 'ICON', 'WeatherNext'], NS = 'http://www.w3.org/2000/svg';
-  var DRY = 'rgb(27,44,62)';
   var num = function (v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var utc = function (d) { return new Date(d + 'T12:00:00Z'); };
@@ -36,12 +35,13 @@
     return { step: step, top: step * Math.max(max > 0 ? Math.ceil(max / step - 1e-9) : 0, 2) };
   }
 
-  // A rain chance box has the color of that day's drop in the 10-day forecast: the same scale of expected rain (DWL.rainColor),
-  // light blue for a trace, dark when the chance is under 20% as the 10-day shows it.
-  function boxColor(pop, inches) {
-    if (pop === null) return 'none';
-    if (Math.round(pop / 10) * 10 < 20) return DRY;
-    return (root.DWL && num(inches) && root.DWL.rainColor(Math.max(+inches, .01))) || '#82C9F5';
+  // Rain chance, percent -> box color: blue, green at 50, yellow at 75, red at 100. This is the chance, not the amount.
+  var CHANCE = [[0, [42, 91, 156]], [25, [74, 168, 240]], [50, [57, 213, 139]], [75, [228, 220, 72]], [100, [255, 98, 98]]];
+  function chanceColor(p) {
+    if (p === null) return 'none';
+    p = Math.max(0, Math.min(100, p)); var k = 1; while (p > CHANCE[k][0]) k++;
+    var a = CHANCE[k - 1], b = CHANCE[k], w = (p - a[0]) / (b[0] - a[0]);
+    return 'rgb(' + a[1].map(function (v, i) { return Math.round(v + (b[1][i] - v) * w); }).join() + ')';
   }
 
   /* ---------- Icons ---------- */
@@ -76,9 +76,6 @@
           '<td><span class="rm-v">' + (r.short ? '<small aria-label="' + r.days + '-day total">' + r.days + 'd</small>' : '') + '<span class="rm-t">' + inch(r.total) + '</span></span></td></tr>';
       }).join('') + '</tbody></table></div>';
 
-    // Expected rain for a day: the 10-day forecast's own amount, then the ensemble mean for the days it does not cover.
-    var mean = ['EPS mean', 'GEFS mean'].map(function (k) { var r = m.rows.find(function (x) { return x.name === k; }); return r ? r.day : []; });
-    var amount = function (i) { var a = st.expected && st.expected[m.dates[i]], b = mean.map(function (v) { return v[i]; }); return num(a) ? +a : b.every(num) ? (b[0] + b[1]) / 2 : null; };
     var $ = function (s) { return host.querySelector(s); }, plot = $('.rm-plot'), box = $('.rm-svg'), g = null, frame = 0;
     var tops = { day: 0, cum: 0 };
     m.rows.forEach(function (r) { ['day', 'cum'].forEach(function (k) { r[k].forEach(function (v) { if (num(v) && v > tops[k]) tops[k] = v; }); }); });
@@ -103,14 +100,13 @@
       order.forEach(function (k) { var r = m.rows[k]; g.lines[k] = add('path', { 'class': 'rm-line', fill: 'none', stroke: r.color, 'stroke-width': r.mean ? 2.6 : 1.8, 'stroke-linejoin': 'round', 'stroke-linecap': r.mean ? 'butt' : 'round', 'stroke-dasharray': r.mean ? '7 4' : 'none' }); });
       order.forEach(function (k) { g.dots[k] = add('circle', { 'class': 'rm-dot', r: 4.2, fill: m.rows[k].color }); });
       g.pill = add('rect', { 'class': 'rm-pill', y: yd - 13, width: pw.toFixed(2), height: yn - yd + 18, rx: 6 }); g.pw = pw;
-      g.segs = [];
       g.days = m.dates.map(function (d, i) {
         if (i && d.slice(5, 7) !== m.dates[i - 1].slice(5, 7)) add('line', { 'class': 'rm-month', x1: L + cw * i, x2: L + cw * i, y1: B + 6, y2: yn + 6 });
         var e = add('g', { 'class': 'rm-date' });
         add('text', { 'class': 'rm-wd', x: g.x(i), y: yd, 'text-anchor': 'middle' }, e, say(d, { weekday: 'short' }).slice(0, three ? 3 : 2));
         add('text', { 'class': 'rm-dn', x: g.x(i), y: yn, 'text-anchor': 'middle' }, e, String(+d.slice(8)));
         var p = m.pop[i];
-        g.segs[i] = add('rect', { 'class': 'rm-seg' + (p === null ? ' none' : ''), x: (L + cw * i + 1.5).toFixed(2), y: ys, width: (cw - 3).toFixed(2), height: 9, rx: 3, fill: boxColor(p, amount(i)) });
+        add('rect', { 'class': 'rm-seg' + (p === null ? ' none' : ''), x: (L + cw * i + 1.5).toFixed(2), y: ys, width: (cw - 3).toFixed(2), height: 9, rx: 3, fill: chanceColor(p) });
         return e;
       });
       var s = narrow ? 13 : 15; add('path', { 'class': 'rm-dropic', d: DROP, transform: 'translate(' + ((L - s) / 2 - 1).toFixed(1) + ' ' + (ys + 4.5 - s / 2).toFixed(1) + ') scale(' + (s / 24) + ')' });
@@ -201,9 +197,9 @@
     };
     var ro = root.ResizeObserver ? new ResizeObserver(function () { if (!g || Math.floor(plot.clientWidth) !== g.W) build(); }) : null;
     if (ro) ro.observe(plot);
-    host._rm = { tint: function (x) { st.expected = x; if (g) g.segs.forEach(function (e, i) { e.setAttribute('fill', boxColor(m.pop[i], amount(i))); }); }, stop: function () { cancelAnimationFrame(frame); if (ro) ro.disconnect(); } };
+    host._rm = { stop: function () { cancelAnimationFrame(frame); if (ro) ro.disconnect(); } };
     build(); mark();
   }
 
-  root.DWLRain = { mount: mount, head: head, model: model, running: running, scale: scale, boxColor: boxColor };
+  root.DWLRain = { mount: mount, head: head, model: model, running: running, scale: scale, chanceColor: chanceColor };
 })(typeof window === 'undefined' ? globalThis : window);
