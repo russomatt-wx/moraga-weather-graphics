@@ -14,4 +14,4 @@ eq('no ensemble mean without both', R.model({ dates: days, model_daily_inches: {
 eq('axis steps', [0, .04, .3, .8, 1.7, 3.3, 8.4, 24].map(x => R.scale(x)).map(s => [s.step, +s.top.toFixed(2)]), [[.1, .2], [.1, .2], [.1, .3], [.2, .8], [.5, 2], [1, 4], [3, 9], [10, 30]]);
 const real = JSON.parse(fs.readFileSync(path.join(__dirname, '../moraga_rainfall_10day.json'))), X = R.model(real, {});
 eq('published file: totals match the data', X.rows.map(r => r.total.toFixed(2)), X.rows.map(r => real.model_daily_inches[r.name].slice(0, 14).filter(v => v !== null).reduce((a, b) => a + b, 0).toFixed(2)));
-eq('chance color: blue, green, yellow, red; missing has none', [0, 50, 75, 100, null].map(R.chanceColor), ['rgb(42,91,156)', 'rgb(57,213,139)', 'rgb(228,220,72)', 'rgb(255,98,98)', 'none']);
+eq('chance color: dark blue to dark green; missing has none', [0, 50, 100, null].map(R.chanceColor), ['rgb(30,58,112)', 'rgb(22,100,126)', 'rgb(30,142,84)', 'none']);
