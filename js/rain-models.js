@@ -20,8 +20,9 @@
   function extremes(values) {
     var t = values.map(function (v) { return num(v) ? (+v).toFixed(2) : null; }), have = t.filter(function (x) { return x !== null; }).map(Number);
     var hi = Math.max.apply(null, have), lo = Math.min.apply(null, have);
+    if (hi === lo) return t.map(function () { return ''; });
     if (lo === 0 && have.filter(function (x) { return x === 0; }).length > 1) lo = null;
-    return t.map(function (x) { return x === null || !have.length || hi === lo ? '' : +x === hi ? 'wet' : +x === lo ? 'dry' : ''; });
+    return t.map(function (x) { return x === null || !have.length ? '' : +x === hi ? 'wet' : +x === lo ? 'dry' : ''; });
   }
 
   function model(data, colors) {

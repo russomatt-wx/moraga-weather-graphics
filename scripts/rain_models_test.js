@@ -6,6 +6,7 @@ eq('wettest and driest', R.extremes([1, 3.3, .44]), ['', 'wet', 'dry']);
 eq('ties at the shown precision are all marked', R.extremes([1.001, .999, .2, .204]), ['wet', 'wet', 'dry', 'dry']);
 eq('missing is left out, never zero', R.extremes([null, .5, .2]), ['', 'wet', 'dry']);
 eq('several dry models get no driest mark', R.extremes([0, .004, .3, .1]), ['', '', 'wet', '']);
+eq('every model dry shows nothing', R.extremes([0, 0, 0, null]), ['', '', '', '']);
 eq('a single dry model is the driest', R.extremes([0, .3, .1]), ['dry', 'wet', '']);
 eq('all equal shows nothing', R.extremes([.1, .1, .101]), ['', '', '']);
 eq('one forecast alone shows nothing', R.extremes([null, .4]), ['', '']);
