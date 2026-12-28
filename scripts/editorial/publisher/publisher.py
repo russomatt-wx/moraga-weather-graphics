@@ -154,3 +154,26 @@ def run(path, source, writers, clock, *, target=None, sleep=time.sleep):
             return dict(report, status='shadow', published=False)
         from delivery import deliver
         return deliver(state, job, body, report, source, target, clock, sleep, window)
+
+
+def poll(path, slot, source, public_bytes, *, attempts=7, sleep=time.sleep):
+    """Read-only delivery check. No writer, target, publish window or new edition."""
+    from delivery import verify_delivery
+    require(1 <= attempts <= 7, 'invalid poll count')
+    for i in range(attempts):
+        # Release the single-host lock before waiting for the next feed build.
+        with locked(path) as state:
+            report = state.read(slot, 'report')
+            require(report and report.get('git_verified'), 'no verified commit to poll')
+            doc = state.read(slot, 'candidate')
+            require(digest(encode(doc) + b'\n') == report['sha256'], 'candidate changed')
+            try:
+                result = verify_delivery(report, doc, source, public_bytes)
+            except (OSError, ValueError, KeyError, Blocked) as exc:
+                result = dict(report, status='awaiting delivery', reason=str(exc)[:240])
+            else:
+                result.pop('reason', None)
+            state.save(slot, 'report', result)
+        if result['status'] == 'feed verified' or i == attempts - 1:
+            return result
+        sleep(300)
