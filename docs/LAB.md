@@ -75,7 +75,7 @@ Its schedule must have this repository attached, or it can write an edition but 
    still fails is left out. Never change the checker, the package or the archive to get a draft through.
 
 On the site every chart analysis and the synoptic article fold to their headlines, so headlines must stand on their own. The article opens to
-its synopsis and sections. Above it sits the National Weather Service's own Bay Area discussion (`js/nws-discussion.js`), loaded live and unedited.
+its synopsis and sections. Above it sits the National Weather Service's own Bay Area discussion (`js/nws-discussion.js`), loaded live and unedited, without its aviation, marine and beaches sections.
 
 The writer changes nothing else: no forecast, no workflow, no other branch. `js/lab-intel.js` shows the file on the site. A map's text shows
 as current only while that exact run and hour is on the page; when a newer map arrives it folds away under its own time.

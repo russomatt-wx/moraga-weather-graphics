@@ -1,5 +1,6 @@
 /* The National Weather Service forecast discussion, split into its own sections. The words are the forecasters' own:
-   only the line breaks, section codes and the list of zone codes at the end are cleaned away. */
+   only the line breaks, section codes and the list of zone codes at the end are cleaned away. The aviation, marine and
+   beaches sections are left out. */
 (function (root) {
   'use strict';
   var KEEP = ['AM', 'PM', 'PST', 'PDT', 'NWS'];
@@ -21,24 +22,32 @@
     return out.filter(function (b) { return b.text; });
   }
 
+  var MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdec';
+  function stamp(x) {
+    var mo = MONTHS.indexOf(x[6].toLowerCase()) / 3; if (mo % 1 || mo < 0) return null;
+    return Date.UTC(+x[8], mo, +x[7], +x[1] % 12 + (/p/i.test(x[3]) ? 12 : 0) + (/s/i.test(x[4]) ? 8 : 7), +x[2]);
+  }
+
   function parse(text) {
     text = String(text || '').replace(/\r/g, '').split(/^\$\$/m)[0];
     var re = /^\.([A-Z][A-Z0-9 \/&,'()-]*?)(?:\s*[\[\/(][^\n]*?[\])\/])?\.{3}/gm, marks = [], m;
     while ((m = re.exec(text))) marks.push({ name: m[1].trim(), from: m.index, body: re.lastIndex });
     var secs = marks.map(function (k, i) {
       var body = text.slice(k.body, i + 1 < marks.length ? marks[i + 1].from : text.length).replace(/^\s*&&\s*$/gm, '');
-      var issued = '', range = '';
+      var issued = '', range = '', at = null;
       // "Issued at 1231 AM PST Mon Dec 28 2026" and "(Today through Tuesday)" sit on their own lines at the top.
       var lines = body.split('\n'), n = 0;
       for (var j = 0; j < lines.length && n < 5; j++) {
         var l = lines[j].trim(), x; if (!l) continue; n++;
-        if (!issued && (x = l.match(/^(?:Issued|Updated) at (\d{1,2}?)(\d\d) ([AP]M) P[SD]T (\w{3})/i))) { issued = x[4] + ' ' + x[1] + ':' + x[2] + ' ' + x[3]; lines[j] = ''; }
+        if (!issued && (x = l.match(/^(?:Issued|Updated) at (\d{1,2}?)(\d\d) ([AP]M) P([SD])T (\w{3}) (\w{3}) (\d{1,2}) (\d{4})/i))) { at = stamp(x); issued = x[5] + ' ' + x[1] + ':' + x[2] + ' ' + x[3]; lines[j] = ''; }
         else if (!range && (x = l.match(/^\(([^()]{4,70})\)$/))) { range = x[1]; lines[j] = ''; }
         else if (issued && range) break;
       }
-      return { name: tidy(k.name.replace(/^PREV\b/, 'PREVIOUS')), issued: issued, range: range, blocks: blocks(lines.join('\n')) };
-    }).filter(function (s) { return s.blocks.length && !/watches|warnings|advisories/i.test(s.name); });
-    return { headline: headline(secs), sections: secs };
+      return { name: tidy(k.name.replace(/^PREV\b/, 'PREVIOUS')), issued: issued, at: at, range: range, blocks: blocks(lines.join('\n')) };
+    }).filter(function (s) { return s.blocks.length && !/watches|warnings|advisories|aviation|marine|beach/i.test(s.name); });
+    // When the forecast itself was last written: a new issue often changes only a section that is left out here.
+    var at = secs.length && secs.every(function (s) { return s.at; }) ? Math.max.apply(null, secs.map(function (s) { return s.at; })) : null;
+    return { headline: headline(secs), at: at, sections: secs };
   }
 
   // The discussion has no headline of its own: use its first key message, or else its opening sentence.

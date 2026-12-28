@@ -148,7 +148,7 @@
     link.href = 'https://forecast.weather.gov/product.php?site=MTR&issuedby=MTR&product=AFD&format=txt&version=1&glossary=0'; link.target = '_blank'; link.rel = 'noopener';
     foot.appendChild(document.createTextNode('Written by the National Weather Service, San Francisco Bay Area. ')); foot.appendChild(link);
     body.appendChild(foot);
-    return card('nws', 'National Weather Service', nws.at, nws.headline, body);
+    return card('nws', 'National Weather Service', nws.written, nws.headline, body);
   }
 
   function discussions() {
@@ -173,7 +173,7 @@
         if (!items[i]) return null;
         return json('https://api.weather.gov/products/' + encodeURIComponent(items[i].id)).then(function (p) {
           var d = window.DWLDiscussion.parse(p.productText), at = ms(p.issuanceTime || items[i].issuanceTime);
-          return d.headline && Number.isFinite(at) ? { at: at, headline: d.headline, sections: d.sections } : next(i + 1);
+          return d.headline && Number.isFinite(at) ? { at: at, written: d.at || at, headline: d.headline, sections: d.sections } : next(i + 1);
         });
       };
       return next(0);
