@@ -15,10 +15,12 @@
   // Rain so far through each day; it stops at the first missing day, because a later sum would be incomplete.
   function running(v) { var s = 0, whole = true; return v.map(function (x) { whole = whole && num(x); return whole ? (s += +x) : null; }); }
 
-  // Wettest and driest at the precision shown, ties included. None when every value is the same.
+  // Wettest and driest at the precision shown, ties included. None when every value is the same,
+  // and no driest when several models are dry: they are simply all dry.
   function extremes(values) {
     var t = values.map(function (v) { return num(v) ? (+v).toFixed(2) : null; }), have = t.filter(function (x) { return x !== null; }).map(Number);
     var hi = Math.max.apply(null, have), lo = Math.min.apply(null, have);
+    if (lo === 0 && have.filter(function (x) { return x === 0; }).length > 1) lo = null;
     return t.map(function (x) { return x === null || !have.length || hi === lo ? '' : +x === hi ? 'wet' : +x === lo ? 'dry' : ''; });
   }
 
@@ -87,8 +89,8 @@
     /* One drawing for plot, dates and strip, so every day shares one centre line. */
     function build() {
       var W = Math.floor(plot.clientWidth); if (!W) return;
-      var narrow = W < 330, L = (narrow ? 25 : W < 460 ? 28 : 38) + (scales.day.step % 1 || scales.cum.step % 1 ? 7 : 0), cw = (W - L) / N, T = 9, PH = W < 460 ? 176 : 210, B = T + PH;
-      var three = cw >= 29, yd = B + 22, yn = yd + 17, ys = yn + 14, H = ys + 22, pw = Math.min(cw - .5, three ? 34 : 26);
+      var narrow = W < 330, L = (narrow ? 25 : W < 460 ? 28 : 38) + (scales.day.step % 1 || scales.cum.step % 1 ? 7 : 0), cw = (W - L) / N, T = 8, PH = Math.max(100, Math.min(W < 460 ? 176 : 210, root.innerHeight - 746)), B = T + PH;
+      var three = cw >= 29, yd = B + 19, yn = yd + 16, ys = yn + 11, H = ys + 16, pw = Math.min(cw - .5, three ? 34 : 26);
       g = { W: W, L: L, cw: cw, T: T, B: B, x: function (i) { return L + cw * (i + .5); } };
       box.textContent = ''; box.setAttribute('viewBox', '0 0 ' + W + ' ' + H); box.setAttribute('width', W); box.setAttribute('height', H);
       box.classList.toggle('is-narrow', narrow); box.classList.toggle('is-wide', three);
@@ -96,23 +98,23 @@
       for (var i = 0; i < N; i++) add('line', { 'class': 'rm-vg', x1: g.x(i), x2: g.x(i), y1: T, y2: B + 4 });
       g.axis = { day: axis('day'), cum: axis('cum') };
       add('line', { 'class': 'rm-base', x1: L, x2: W, y1: B, y2: B });
-      g.guide = add('line', { 'class': 'rm-guide', y1: T, y2: B + 8 });
+      g.guide = add('line', { 'class': 'rm-guide', y1: T, y2: B + 6 });
       var order = m.rows.map(function (r, k) { return k; }).sort(function (a, b) { return m.rows[a].mean - m.rows[b].mean; });
       g.lines = []; g.dots = [];
       order.forEach(function (k) { var r = m.rows[k]; g.lines[k] = add('path', { 'class': 'rm-line', fill: 'none', stroke: r.color, 'stroke-width': r.mean ? 2.6 : 1.8, 'stroke-linejoin': 'round', 'stroke-linecap': r.mean ? 'butt' : 'round', 'stroke-dasharray': r.mean ? '7 4' : 'none' }); });
       order.forEach(function (k) { g.dots[k] = add('circle', { 'class': 'rm-dot', r: 4.2, fill: m.rows[k].color }); });
-      g.pill = add('rect', { 'class': 'rm-pill', y: yd - 14, width: pw.toFixed(2), height: yn - yd + 20, rx: 6 }); g.pw = pw;
+      g.pill = add('rect', { 'class': 'rm-pill', y: yd - 13, width: pw.toFixed(2), height: yn - yd + 18, rx: 6 }); g.pw = pw;
       g.days = m.dates.map(function (d, i) {
         if (i && d.slice(5, 7) !== m.dates[i - 1].slice(5, 7)) add('line', { 'class': 'rm-month', x1: L + cw * i, x2: L + cw * i, y1: B + 6, y2: yn + 6 });
         var e = add('g', { 'class': 'rm-date' });
         add('text', { 'class': 'rm-wd', x: g.x(i), y: yd, 'text-anchor': 'middle' }, e, say(d, { weekday: 'short' }).slice(0, three ? 3 : 2));
         add('text', { 'class': 'rm-dn', x: g.x(i), y: yn, 'text-anchor': 'middle' }, e, String(+d.slice(8)));
         var p = m.pop[i], f = (p || 0) / 100, c = [[27, 44, 62], [52, 92, 122], [112, 194, 240]], q = p ? c[1].map(function (a, z) { return Math.round(a + (c[2][z] - a) * f); }) : c[0];
-        add('rect', { 'class': 'rm-seg' + (p === null ? ' none' : ''), x: (L + cw * i + 1.5).toFixed(2), y: ys, width: (cw - 3).toFixed(2), height: 11, rx: 3, fill: p === null ? 'none' : 'rgb(' + q.join() + ')' });
+        add('rect', { 'class': 'rm-seg' + (p === null ? ' none' : ''), x: (L + cw * i + 1.5).toFixed(2), y: ys, width: (cw - 3).toFixed(2), height: 9, rx: 3, fill: p === null ? 'none' : 'rgb(' + q.join() + ')' });
         return e;
       });
-      var s = narrow ? 13 : 15; add('path', { 'class': 'rm-dropic', d: DROP, transform: 'translate(' + ((L - s) / 2 - 1).toFixed(1) + ' ' + (ys + 5.5 - s / 2).toFixed(1) + ') scale(' + (s / 24) + ')' });
-      g.under = add('rect', { 'class': 'rm-under', y: ys + 15, width: 8, height: 2.4, rx: 1.2 });
+      var s = narrow ? 13 : 15; add('path', { 'class': 'rm-dropic', d: DROP, transform: 'translate(' + ((L - s) / 2 - 1).toFixed(1) + ' ' + (ys + 4.5 - s / 2).toFixed(1) + ') scale(' + (s / 24) + ')' });
+      g.under = add('rect', { 'class': 'rm-under', y: ys + 12, width: 8, height: 2.4, rx: 1.2 });
       draw(); mark();
     }
     function axis(k) {
