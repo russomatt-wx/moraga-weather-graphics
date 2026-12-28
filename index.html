@@ -594,7 +594,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
      const ccs=win.map(j=>Number(H.cloud_cover?.[j])).filter(Number.isFinite),cc=ccs.length?ccs.reduce((a,b)=>a+b,0)/ccs.length:NaN,raw=H.weather_code?.[k];
      const code=Number.isFinite(cc)&&(!Number.isFinite(raw)||raw<=3)?DWL.skyFromCover(cc,H.is_day?.[k]===0).code:raw;
      out.slots.push({h,t:clampT(T[k]),pop:ch,amt,ws:Number(H.wind_speed_10m?.[k]),wd:Number(H.wind_direction_10m?.[k]),wg:gusts.length?Math.max(...gusts):NaN,
-      icon:DWL.icon(hourIconCode(code,ch,amt/win.length),'',H.is_day?.[k]===0)});}
+      icon:DWL.icon(hourIconCode(code,ch,amt/win.length,cc),'',H.is_day?.[k]===0)});}
     // Supporting metrics over the day (local time).
     out.night=i===0&&DWL.tonight();const ahead=i===0?idx.filter(k=>+H.time[k].slice(11,13)>=nowH):idx; // today: wind still to come, not this morning's
     const day=out.night?ahead:ahead.filter(k=>{const h=+H.time[k].slice(11,13);return h>=7&&h<=19;});
@@ -711,12 +711,14 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
 
  // Hourly icon follows the displayed (blended) rain chance, with the 10-day cards' thresholds:
  // >=60% rain, 20-50% chance of showers, <20% never a rain icon. Thunder codes are kept.
- function hourIconCode(code,chance,perHour){
+ // A sun (or moon) shows behind the showers only when the hour's cloud cover is under 70%, the 10-day rows' own rule.
+ // Without a cloud figure, the hour's sky code decides.
+ function hourIconCode(code,chance,perHour,cloud){
   const pop=Number.isFinite(chance)?Math.min(100,Math.round(chance/10)*10):null;
   if(code>=95||pop===null)return code;
   if(pop>=60&&perHour<DWL.RAIN_ICON.drizzlePeak&&!(code>=71))return 51; // likely, but light: the 10-day row's own drizzle limit
   if(pop>=60)return code>=61&&code<=67?code:61;
-  if(pop>=20)return 80;
+  if(pop>=20)return (Number.isFinite(cloud)?cloud<DWL.RAIN_ICON.sunBelowCloud:code<=2)?80:80.5;
   if(code>=51&&code<=82)return 3;
   return code;
  }
@@ -993,7 +995,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
   for(let i=start;i<Math.min(hourly.time.length,start+(STRIP_2H?36:24));i+=stepH){const cardHours=STRIP_2H?[i,i+1]:[i];
    const pops=cardHours.map(k=>Number(hourly.precipitation_probability?.[k])).filter(Number.isFinite),chance=pops.length?Math.max(...pops):NaN;
    const cc=Number(hourly.cloud_cover?.[i]),baseCode=i===start&&skyOk?(/mostly cloudy/i.test(lastSky.text||'')?2.5:lastSky.code):(hourly.weather_code[i]===3&&Number.isFinite(cc)&&cc<85?2.5:hourly.weather_code[i]);
-   const icon=DWL.icon(hourIconCode(baseCode,chance,cardHours.reduce((a,k)=>a+Math.max(0,Number(hourly.precipitation?.[k])||0),0)/cardHours.length),'',(i===start&&skyOk?lastSky.isDay===0:hourly.is_day?.[i]===0));
+   const icon=DWL.icon(hourIconCode(baseCode,chance,cardHours.reduce((a,k)=>a+Math.max(0,Number(hourly.precipitation?.[k])||0),0)/cardHours.length,i===start&&skyOk?NaN:cc),'',(i===start&&skyOk?lastSky.isDay===0:hourly.is_day?.[i]===0));
    cards.push({key:hourly.time[i],hour:new Date(hourly.time[i]).toLocaleTimeString('en-US',{hour:'numeric'}),day:new Date(hourly.time[i]).toLocaleDateString('en-US',{weekday:'short'}).toUpperCase(),color:v2Temp(tempAt(i)),temp:fmt(tempAt(i)),
      wind:Number.isFinite(hourly.wind_speed_10m?.[i])?'<div class="public-hour-wind">'+(hourly.wind_speed_10m[i]<1?'Calm':compassOf(hourly.wind_direction_10m?.[i])+' '+Math.round(hourly.wind_speed_10m[i])+'<small> mph</small>')+'</div>':'',
      qpf:cardHours.reduce((a,k)=>{const v=Number(hourly.precipitation?.[k]);return a+(Number.isFinite(v)&&v>0?v:0);},0),
