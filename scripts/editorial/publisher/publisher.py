@@ -36,8 +36,10 @@ def review(data, file, wear, final=False):
         require(rows.keys() == pkg['locations'].keys(), 'partial edition')
     validator(data['schema']).validate(file)
     require(file['forecast_package_generated_at'] == pkg['generated_at'], 'package timestamp')
-    result = subprocess.run(['node', str(HERE/'editorial.js')], input=encode(
-        dict(pkg=pkg, file=file, wearDate=wear, final=final)), capture_output=True, timeout=30)
+    # Keep accepted rows ahead of pending rows in the validator. The canonical
+    # sorted encoding is for the final artifact, never for assigning repair blame.
+    result = subprocess.run(['node', str(HERE/'editorial.js')], input=json.dumps(
+        dict(pkg=pkg, file=file, wearDate=wear, final=final), allow_nan=False).encode(), capture_output=True, timeout=30)
     require(result.returncode == 0, 'editorial checker failed: ' + result.stderr.decode()[:200])
     return json.loads(result.stdout)
 
