@@ -61,3 +61,10 @@ To fix:
    lead time and location.
 4. **Precipitation type**: no forecast snow logic yet beyond the map's radar look. When added (Mt. Diablo,
    Sierra), take it from a single model run or member vote, never from a blended temperature.
+
+## Sky icons for the next few hours (Dec 28, 2026)
+
+The hourly icons start from the observed sky (the current-conditions report) and ease back to the forecast cloud cover:
+75% observed one hour ahead, 50% at two, 25% at three (`easedCloud` in index.html). Used in Next 24 Hours and in today's
+hourly detail. Without a report from the last 90 minutes the forecast is used as it is. Icons only: temperatures, rain
+chances and rain amounts do not change.

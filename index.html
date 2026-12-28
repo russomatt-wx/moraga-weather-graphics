@@ -585,13 +585,14 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
     const left=i===0&&row.dataset.rest?idx.filter(k=>+H.time[k].slice(11,13)>=nowH):idx; // today's amount covers the hours left, so only those share it out
     const hsum=left.reduce((a,k)=>a+Math.max(0,Number(H.precipitation?.[k])||0),0),scale=total!==null&&hsum>0.004?total/hsum:(total===0?0:1);
     // Every 2 hours (1 AM, 3 AM … 11 PM); each slot covers its 2 hours. Today starts at the current slot.
+    const cloud=easedCloud(H,i===0?idx.find(k=>+H.time[k].slice(11,13)>=nowH)??-1:-1); // today's next hours start from the observed sky
     for(const k of idx){const h=+H.time[k].slice(11,13);if(h%2!==1)continue;if(i===0&&h+2<=nowH)continue;
      const win=[k,k+1].filter(j=>j<H.time.length&&H.time[j].slice(0,10)===date);
      const pops=win.map(j=>Number(H.precipitation_probability?.[j])).filter(Number.isFinite);let ch=pops.length?Math.max(...pops):NaN;
      if(Number.isFinite(ch)){ch=Math.round(ch/10)*10;if(pop!==null)ch=Math.min(ch,pop);}
      const amt=win.filter(j=>left.includes(j)).reduce((a,j)=>a+Math.max(0,Number(H.precipitation?.[j])||0),0)*scale;
      const gusts=win.map(j=>Number(H.wind_gusts_10m?.[j])).filter(Number.isFinite);
-     const ccs=win.map(j=>Number(H.cloud_cover?.[j])).filter(Number.isFinite),cc=ccs.length?ccs.reduce((a,b)=>a+b,0)/ccs.length:NaN,raw=H.weather_code?.[k];
+     const ccs=win.map(j=>cloud[j]).filter(Number.isFinite),cc=ccs.length?ccs.reduce((a,b)=>a+b,0)/ccs.length:NaN,raw=H.weather_code?.[k];
      const code=Number.isFinite(cc)&&(!Number.isFinite(raw)||raw<=3)?DWL.skyFromCover(cc,H.is_day?.[k]===0).code:raw;
      out.slots.push({h,t:clampT(T[k]),pop:ch,amt,ws:Number(H.wind_speed_10m?.[k]),wd:Number(H.wind_direction_10m?.[k]),wg:gusts.length?Math.max(...gusts):NaN,
       icon:DWL.icon(hourIconCode(code,ch,amt/win.length,cc),'',H.is_day?.[k]===0)});}
@@ -709,6 +710,22 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
   if(v2Open){const row=host.querySelector('.dwl-day[data-date="'+v2Open+'"]');if(row)v2Toggle(host,row,true);else v2Open=null;}
  }
 
+ // Cloud cover for the hourly icons: starts from the observed sky and eases back to the forecast over the next 3 hours
+ // (75%, 50%, 25% observed), like the temperature nudge. Icons only: rain chance, amounts and temperatures are untouched.
+ // Needs a real report from the last 90 minutes; without one the forecast cloud is returned as it is.
+ const SKY_HOLD=[1,.75,.5,.25];
+ function observedCover(sky){
+  if(sky.code===0)return 5;if(sky.code===1)return 20;
+  if(sky.code===2)return /mostly cloudy/i.test(sky.text||'')?78:45;
+  return 100; // overcast, fog, rain, thunder
+ }
+ function easedCloud(hourly,start){
+  const cloud=(hourly.cloud_cover||[]).map(v=>v===null||v===undefined?NaN:Number(v));
+  if(!(start>=0)||!lastSky||!lastSky.observed||lastSky.city!==city||Date.now()-lastSky.at>=90*60000||!Number.isFinite(lastSky.code))return cloud;
+  const seen=observedCover(lastSky);
+  SKY_HOLD.forEach((w,a)=>{const v=cloud[start+a];if(Number.isFinite(v))cloud[start+a]=Math.round(seen*w+v*(1-w));});
+  return cloud;
+ }
  // Hourly icon follows the displayed (blended) rain chance, with the 10-day cards' thresholds:
  // >=60% rain, 20-50% chance of showers, <20% never a rain icon. Thunder codes are kept.
  // A sun (or moon) shows behind the showers only when the hour's cloud cover is under 70%, the 10-day rows' own rule.
@@ -989,12 +1006,12 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    if(tHL&&hourly.time[i].slice(0,10)===tDate){if(Number.isFinite(tHL.hi))x=Math.min(x,tHL.hi);if(Number.isFinite(tHL.lo))x=Math.max(x,tHL.lo);}
    const nl=lowsFix[hourly.time[i].slice(0,10)];if(Number.isFinite(nl))x=Math.max(x,nl);return x;};
   const skyOk=lastSky&&lastSky.city===city&&Date.now()-lastSky.at<90*60000;
-  const cards=[];
+  const cards=[],cloud=easedCloud(hourly,start);
   // One card an hour for the next 24 hours. The phone-widget feed (?strip=2h) keeps a card every 2 hours for 36.
   const stepH=STRIP_2H?2:1;
   for(let i=start;i<Math.min(hourly.time.length,start+(STRIP_2H?36:24));i+=stepH){const cardHours=STRIP_2H?[i,i+1]:[i];
    const pops=cardHours.map(k=>Number(hourly.precipitation_probability?.[k])).filter(Number.isFinite),chance=pops.length?Math.max(...pops):NaN;
-   const cc=Number(hourly.cloud_cover?.[i]),baseCode=i===start&&skyOk?(/mostly cloudy/i.test(lastSky.text||'')?2.5:lastSky.code):(hourly.weather_code[i]===3&&Number.isFinite(cc)&&cc<85?2.5:hourly.weather_code[i]);
+   const cc=cloud[i],modelCode=hourly.weather_code[i],baseCode=i===start&&skyOk?(/mostly cloudy/i.test(lastSky.text||'')?2.5:lastSky.code):(i-start<SKY_HOLD.length&&modelCode<=3&&cc!==Number(hourly.cloud_cover?.[i])&&Number.isFinite(cc)?DWL.skyFromCover(cc).code:modelCode===3&&Number.isFinite(cc)&&cc<85?2.5:modelCode);
    const icon=DWL.icon(hourIconCode(baseCode,chance,cardHours.reduce((a,k)=>a+Math.max(0,Number(hourly.precipitation?.[k])||0),0)/cardHours.length,i===start&&skyOk?NaN:cc),'',(i===start&&skyOk?lastSky.isDay===0:hourly.is_day?.[i]===0));
    cards.push({key:hourly.time[i],hour:new Date(hourly.time[i]).toLocaleTimeString('en-US',{hour:'numeric'}),day:new Date(hourly.time[i]).toLocaleDateString('en-US',{weekday:'short'}).toUpperCase(),color:v2Temp(tempAt(i)),temp:fmt(tempAt(i)),
      wind:Number.isFinite(hourly.wind_speed_10m?.[i])?'<div class="public-hour-wind">'+(hourly.wind_speed_10m[i]<1?'Calm':compassOf(hourly.wind_direction_10m?.[i])+' '+Math.round(hourly.wind_speed_10m[i])+'<small> mph</small>')+'</div>':'',
