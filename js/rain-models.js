@@ -1,6 +1,6 @@
 /* Lab "Rainfall by model": the chart, dates, rain chance strip and model comparison for one site, all on one selected day.
    DWLRain.mount(element, data, options). data is a *_rainfall_10day.json file; nothing here changes a forecast.
-   A missing forecast is never counted as zero: it breaks the line, shows as a dash and is left out of the rankings. */
+   A missing forecast is never counted as zero: it breaks the line, and shows as a dash. */
 (function (root) {
   'use strict';
   var ORDER = ['EPS mean', 'GEFS mean', 'ECMWF', 'GFS', 'GEM', 'ICON', 'WeatherNext'], NS = 'http://www.w3.org/2000/svg';
@@ -16,16 +16,6 @@
   // Rain so far through each day; it stops at the first missing day, because a later sum would be incomplete.
   function running(v) { var s = 0, whole = true; return v.map(function (x) { whole = whole && num(x); return whole ? (s += +x) : null; }); }
 
-  // Wettest and driest at the precision shown, ties included. None when every value is the same,
-  // and no driest when several models are dry: they are simply all dry.
-  function extremes(values) {
-    var t = values.map(function (v) { return num(v) ? (+v).toFixed(2) : null; }), have = t.filter(function (x) { return x !== null; }).map(Number);
-    var hi = Math.max.apply(null, have), lo = Math.min.apply(null, have);
-    if (hi === lo) return t.map(function () { return ''; });
-    if (lo === 0 && have.filter(function (x) { return x === 0; }).length > 1) lo = null;
-    return t.map(function (x) { return x === null || !have.length ? '' : +x === hi ? 'wet' : +x === lo ? 'dry' : ''; });
-  }
-
   function model(data, colors) {
     var dates = (data.dates || []).slice(0, 14), src = data.model_daily_inches || {}, pop = data.ensemble_rain_probability_pct || {};
     var names = Object.keys(src).sort(function (a, b) { var i = ORDER.indexOf(a), j = ORDER.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
@@ -33,8 +23,7 @@
       var v = dates.map(function (_, i) { return num(src[n][i]) ? +src[n][i] : null; }), have = v.filter(num);
       return { name: n, color: colors[n] || '#cbd5e1', mean: / mean$/.test(n), day: v, cum: running(v), days: have.length, total: have.length ? have.reduce(function (a, b) { return a + b; }, 0) : null };
     }).filter(function (r) { return r.days; });
-    var full = rows.map(function (r) { return r.days === dates.length ? r.total : null; }), mark = extremes(full);
-    rows.forEach(function (r, i) { r.mark = mark[i]; r.short = r.days < dates.length; });
+    rows.forEach(function (r) { r.short = r.days < dates.length; });
     var ens = function (n) { // EPS and GEFS weighted equally, as before
       var s = ['EPS mean', 'GEFS mean'].map(function (k) { var r = rows.find(function (x) { return x.name === k; }); return r && dates.length >= n ? r.cum[n - 1] : null; });
       return s.every(num) ? (s[0] + s[1]) / 2 : null;
@@ -59,7 +48,6 @@
   var svg = function (cls, d) { return '<svg class="' + cls + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
   var DROP = 'M12 3.2S5.6 10.3 5.6 14.6a6.4 6.4 0 0 0 12.8 0C18.4 10.3 12 3.2 12 3.2z';
   var CLOUD = svg('rm-cloud', '<path d="M4.6 14.4a4.3 4.3 0 0 1 1.8-7.7 6 6 0 0 1 11.5 1.2 3.7 3.7 0 0 1 1.6 6.4"/><path d="M7.9 14.6v4M12 13.4v7.2M16.1 14.6v4"/>');
-  var TRI = { wet: '<svg class="rm-tri wet" viewBox="0 0 10 10" role="img" aria-label="Wettest"><path d="M5 .8 9.6 9.4H.4z"/></svg>', dry: '<svg class="rm-tri dry" viewBox="0 0 10 10" role="img" aria-label="Driest"><path d="M5 9.2 9.6.6H.4z"/></svg>' };
   var swatch = function (r) { return '<svg class="rm-sw" viewBox="0 0 18 4" aria-hidden="true"><path d="M1 2h16" stroke="' + r.color + '" stroke-width="' + (r.mean ? 2.8 : 2.2) + '"' + (r.mean ? ' stroke-dasharray="4 2"' : '') + '/></svg>'; };
   var head = function () { return '<div class="rm-head"><h3>' + CLOUD + 'Rainfall by model</h3><span class="rm-range"></span></div>'; };
 
@@ -81,14 +69,12 @@
       '<div class="rm-panel"><div class="rm-day"><button type="button" class="rm-step" data-rm-step="-1" aria-label="Previous day">' + svg('', '<path d="m14.5 6-6 6 6 6"/>') + '</button>' +
       '<div class="rm-day-t"><b></b><span class="rm-pop">' + svg('', '<path d="' + DROP + '"/>') + '<span></span></span></div>' +
       '<button type="button" class="rm-step" data-rm-step="1" aria-label="Next day">' + svg('', '<path d="m9.5 6 6 6-6 6"/>') + '</button></div>' +
-      '<table class="rm-table"><thead><tr><th scope="col">Model</th><th scope="col" class="rm-col"></th><th scope="col">Run total</th></tr></thead><tbody>' +
+      '<table class="rm-table"><thead><tr><th scope="col"><span class="rm-h">Model</span><button type="button" class="rm-all" data-rm-solo="" hidden>All models</button></th><th scope="col" class="rm-col"></th><th scope="col">Run total</th></tr></thead><tbody>' +
       m.rows.map(function (r, i) {
         return '<tr data-i="' + i + '"><th scope="row"><button type="button" data-rm-solo="' + esc(r.name) + '">' + swatch(r) + '<span>' + esc(r.name) + '</span></button></th>' +
-          '<td><span class="rm-v"><span class="rm-bar" aria-hidden="true"><i style="background:' + r.color + '"></i></span><span class="rm-mark"></span><span class="rm-n"></span></span></td>' +
-          '<td><span class="rm-v">' + (r.short ? '<small aria-label="' + r.days + '-day total">' + r.days + 'd</small>' : TRI[r.mark] || '') + '<span class="rm-t">' + inch(r.total) + '</span></span></td></tr>';
-      }).join('') + '</tbody></table>' +
-      '<div class="rm-foot"><span>' + TRI.wet + 'Wettest</span><span>' + TRI.dry + 'Driest</span><button type="button" class="rm-all" data-rm-solo="" hidden>All models</button></div></div>';
-    host.querySelectorAll('.rm-foot .rm-tri').forEach(function (t) { t.removeAttribute('role'); t.removeAttribute('aria-label'); t.setAttribute('aria-hidden', 'true'); });
+          '<td><span class="rm-v"><span class="rm-bar" aria-hidden="true"><i style="background:' + r.color + '"></i></span><span class="rm-n"></span></span></td>' +
+          '<td><span class="rm-v">' + (r.short ? '<small aria-label="' + r.days + '-day total">' + r.days + 'd</small>' : '') + '<span class="rm-t">' + inch(r.total) + '</span></span></td></tr>';
+      }).join('') + '</tbody></table></div>';
 
     // Expected rain for a day: the 10-day forecast's own amount, then the ensemble mean for the days it does not cover.
     var mean = ['EPS mean', 'GEFS mean'].map(function (k) { var r = m.rows.find(function (x) { return x.name === k; }); return r ? r.day : []; });
@@ -102,7 +88,7 @@
     /* One drawing for plot, dates and strip, so every day shares one centre line. */
     function build() {
       var W = Math.floor(plot.clientWidth); if (!W) return;
-      var narrow = W < 330, L = (narrow ? 25 : W < 460 ? 28 : 38) + (scales.day.step % 1 || scales.cum.step % 1 ? 7 : 0), cw = (W - L) / N, T = 8, PH = Math.max(100, Math.min(W < 460 ? 176 : 210, root.innerHeight - 746)), B = T + PH;
+      var narrow = W < 330, L = (narrow ? 25 : W < 460 ? 28 : 38) + (scales.day.step % 1 || scales.cum.step % 1 ? 7 : 0), cw = (W - L) / N, T = 8, PH = Math.max(100, Math.min(W < 460 ? 176 : 210, root.innerHeight - 716)), B = T + PH;
       var three = cw >= 29, yd = B + 19, yn = yd + 16, ys = yn + 11, H = ys + 16, pw = Math.min(cw - .5, three ? 34 : 26);
       g = { W: W, L: L, cw: cw, T: T, B: B, x: function (i) { return L + cw * (i + .5); } };
       box.textContent = ''; box.setAttribute('viewBox', '0 0 ' + W + ' ' + H); box.setAttribute('width', W); box.setAttribute('height', H);
@@ -166,7 +152,7 @@
 
     // Everything that depends on the selected day, the mode or the isolated model.
     function mark() {
-      var d = m.dates[sel], k = st.mode, vals = m.rows.map(function (r) { return r[k][sel]; }), ex = extremes(vals), big = Math.max.apply(null, vals.filter(num).concat(0)), p = m.pop[sel];
+      var d = m.dates[sel], k = st.mode, vals = m.rows.map(function (r) { return r[k][sel]; }), big = Math.max.apply(null, vals.filter(num).concat(0)), p = m.pop[sel];
       if (g) {
         g.col.setAttribute('x', g.L + g.cw * sel); g.guide.setAttribute('x1', g.x(sel)); g.guide.setAttribute('x2', g.x(sel));
         g.pill.setAttribute('x', g.x(sel) - g.pw / 2); g.under.setAttribute('x', g.x(sel) - 4);
@@ -181,12 +167,11 @@
       host.querySelectorAll('.rm-table tbody tr').forEach(function (tr, i) {
         var r = m.rows[i], v = vals[i];
         tr.querySelector('.rm-bar i').style.width = num(v) && big > 0 ? (v / big * 100).toFixed(1) + '%' : '0';
-        tr.querySelector('.rm-mark').innerHTML = TRI[ex[i]] || '';
         var n = tr.querySelector('.rm-n'); n.textContent = inch(v); n.classList.toggle('is-none', !num(v)); if (num(v)) n.removeAttribute('aria-label'); else n.setAttribute('aria-label', 'No forecast');
         tr.classList.toggle('is-dim', !!st.solo && st.solo !== r.name);
         tr.querySelector('button').setAttribute('aria-pressed', String(st.solo === r.name));
       });
-      $('.rm-all').hidden = !st.solo;
+      $('.rm-all').hidden = !st.solo; $('.rm-h').hidden = !!st.solo;
       host.querySelectorAll('[data-rm-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.rmMode === k)); });
       host.querySelectorAll('[data-rm-step]').forEach(function (b) { var to = sel + +b.dataset.rmStep; b.disabled = to < 0 || to >= N; });
       plot.setAttribute('aria-valuenow', sel + 1); plot.setAttribute('aria-valuetext', say(d, { weekday: 'long', month: 'long', day: 'numeric' }) + ', ' + chance);
@@ -220,5 +205,5 @@
     build(); mark();
   }
 
-  root.DWLRain = { mount: mount, head: head, model: model, extremes: extremes, running: running, scale: scale, boxColor: boxColor };
+  root.DWLRain = { mount: mount, head: head, model: model, running: running, scale: scale, boxColor: boxColor };
 })(typeof window === 'undefined' ? globalThis : window);
