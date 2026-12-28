@@ -623,8 +623,11 @@
     var stats = [], m;
     if ((m = what.match(/(?:temperatures?|lows?|highs?|wind chills?|heat (?:index|indices))[^.]*?(-?\d{1,3})\s*(?:to|-|–)\s*(-?\d{1,3})\b(?!\s*(?:-|to|ft|feet|foot|inch|mph|kt|knots|miles|percent|%|seconds|hours?|am|pm|\.\d))/i)) && !/\b(?:tides?|waves?|surf|swells?|seas|breakers|flood\w*|inundation|low-lying)\b/i.test(m[0])) stats.push(['thermo', /wind chill/i.test(m[0]) ? 'Wind chill' : 'Temps', m[1] + '–' + m[2] + '°']);
     else if ((m = what.match(/(?:as low as|as high as|near|around)\s+(-?\d{1,3})\s*degrees/i))) stats.push(['thermo', 'Temps', m[1] + '°']);
-    if ((m = what.match(/winds?\s+(\d{1,3})\s*(?:to|-|–)\s*(\d{1,3})\s*mph(?:[^.]*?gusts?\s+(?:up to\s+)?(\d{1,3})\s*mph)?/i))) stats.push(['wind', 'Wind', m[1] + '–' + m[2] + ' mph']);
-    if ((m = what.match(/gusts?\s+(?:up to\s+)?(\d{1,3})\s*mph/i))) stats.push(['wind', 'Gusts', m[1] + ' mph']);
+// Gusts are worded several ways: "gusts up to 60 mph", "gusts of 60 to 70 mph", "gusting to 45 mph".
+    var g = what.match(/gust(?:s|ing)?\s+(?:(?:up\s+to|as\s+high\s+as|of|to|near|around|between)\s+)*(\d{1,3})(?:\s*(?:to|and|-|–)\s*(\d{1,3}))?\s*mph/i);
+    var gusts = g ? (g[2] ? g[1] + '–' + g[2] : 'to ' + g[1]) + ' mph' : '';
+    if ((m = what.match(/winds?\s+(?:of\s+)?(\d{1,3})\s*(?:to|-|–)\s*(\d{1,3})\s*mph/i))) stats.push(['wind', 'Wind', m[1] + '–' + m[2] + ' mph', gusts && 'Gusts ' + gusts]);
+    else if (g) stats.push(['wind', 'Gusts', gusts.replace(/^to /, 'Up to ')]);
     if ((m = what.match(/(\d+(?:\.\d+)?)\s*(?:to|-|–)\s*(\d+(?:\.\d+)?)\s*inch/i))) stats.push(['water', 'Rain', m[1] + '–' + m[2] + '″']);
     if ((m = what.match(/(?:waves?|seas|surf|breakers)[^.]*?(\d{1,2})\s*(?:to|-|–)\s*(\d{1,2})\s*(?:ft|feet)/i))) stats.push(['wave', 'Waves', m[1] + '–' + m[2] + ' ft']);
     var on = Date.parse(p.onset || p.effective || ''), off = Date.parse(p.ends || p.expires || ''), win = '';
@@ -654,7 +657,7 @@
   }
   function alertRich(A) {
     var s = '<div class="dwl-ar-sum"><div><b>' + esc(A.summary) + '</b>' + (A.impact ? '<span>' + esc(A.impact) + '</span>' : '') + '</div></div>';
-    if (A.stats.length) s += '<div class="dwl-ar-stats">' + A.stats.map(function (x) { return '<div>' + svgi(x[0]) + '<span><small>' + esc(x[1]) + '</small><b>' + esc(x[2]) + '</b></span></div>'; }).join('') + '</div>';
+    if (A.stats.length) s += '<div class="dwl-ar-stats">' + A.stats.map(function (x) { return '<div>' + svgi(x[0]) + '<span><small>' + esc(x[1]) + '</small><b>' + esc(x[2]) + (x[3] ? '<em>' + esc(x[3]) + '</em>' : '') + '</b></span></div>'; }).join('') + '</div>';
     if (A.actions.length) s += '<div class="dwl-ar-acts"><b>Key actions</b>' + A.actions.map(function (x) { return '<div>' + svgi(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>';
     return s;
   }
