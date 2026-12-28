@@ -35,8 +35,9 @@
     return { step: step, top: step * Math.max(max > 0 ? Math.ceil(max / step - 1e-9) : 0, 2) };
   }
 
-  // Rain chance, percent -> box color: dark blue at 0, teal at 50, dark green at 100. This is the chance, not the amount.
-  var CHANCE = [[0, [30, 58, 112]], [50, [22, 100, 126]], [100, [30, 142, 84]]];
+  // Rain chance, percent -> box color: dark blue at 0, green at 50, light green at 100, always brighter as the chance rises.
+  // This is the chance, not the amount.
+  var CHANCE = [[0, [28, 54, 112]], [50, [22, 118, 92]], [100, [150, 240, 160]]];
   function chanceColor(p) {
     if (p === null) return 'none';
     p = Math.max(0, Math.min(100, p)); var k = 1; while (p > CHANCE[k][0]) k++;
