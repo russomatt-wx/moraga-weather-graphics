@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-27T19:15:59Z",
+ "updated_at": "2026-12-28T03:15:47Z",
  "items": [
   {
    "id": "2026-12-26-front-slows-midweek",
@@ -172,6 +172,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-28T03:15:47Z",
+     "package_id": "7a5a5ee3aae7ca48",
+     "gfs_run": "2026-12-27T12:00Z",
+     "ecmwf_run": "2026-12-27T12:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        414.0,
+        "opposes"
+       ],
+       [
+        1007.3,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        312.0,
+        "opposes"
+       ],
+       [
+        1009.2,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -282,6 +315,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-28T03:15:47Z",
+     "package_id": "7a5a5ee3aae7ca48",
+     "gfs_run": "2026-12-27T12:00Z",
+     "ecmwf_run": "2026-12-27T12:00Z",
+     "status": "supported",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "supports"
+     },
+     "readings": {
+      "GFS": [
+       [
+        304,
+        "supports"
+       ],
+       [
+        547.2,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        272,
+        "supports"
+       ],
+       [
+        546.3,
+        "supports"
+       ]
+      ]
+     }
     }
    ],
    "status": "supported",
@@ -355,6 +421,116 @@
        ],
        [
         432.0,
+        "opposes"
+       ]
+      ]
+     }
+    },
+    {
+     "at": "2026-12-28T03:15:47Z",
+     "package_id": "7a5a5ee3aae7ca48",
+     "gfs_run": "2026-12-27T12:00Z",
+     "ecmwf_run": "2026-12-27T12:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        293.0,
+        "supports"
+       ],
+       [
+        610.0,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        540.0,
+        "opposes"
+       ],
+       [
+        356.0,
+        "opposes"
+       ]
+      ]
+     }
+    }
+   ],
+   "status": "unresolved",
+   "basis": "forecasts",
+   "settled": false
+  },
+  {
+   "id": "2026-12-27-tuesday-night-plume",
+   "title": "Tuesday's plume holds over the Bay through late evening",
+   "statement": "The disturbance behind Tuesday's storm will arrive slowly enough to keep the core of the moisture plume over the Bay Area at 10 PM Tuesday.",
+   "mechanism": "While the trough stays offshore, southerly flow continues to carry deep moisture toward the coast, and ascent beneath the jet persists. The plume shifts south only when heights fall and the wind behind the disturbance turns toward the southwest.",
+   "strengthen": "The next ECMWF run raises Bay moisture transport to 600 kg/m/s or more at 10 PM Tuesday, with a deeper column of vapor.",
+   "weaken": "New GFS runs bring the disturbance ashore sooner and cut Bay transport below 400 kg/m/s by that hour.",
+   "tests": [
+    {
+     "metric": "bay_ivt",
+     "from": "2026-12-30T06:00Z",
+     "to": "2026-12-30T06:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      600
+     ],
+     "opposes": [
+      "<",
+      400
+     ]
+    },
+    {
+     "metric": "bay_pwat_in",
+     "from": "2026-12-30T06:00Z",
+     "to": "2026-12-30T06:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      0.95
+     ],
+     "opposes": [
+      "<",
+      0.8
+     ]
+    }
+   ],
+   "created_at": "2026-12-28T03:15:47Z",
+   "history": [
+    {
+     "at": "2026-12-28T03:15:47Z",
+     "package_id": "7a5a5ee3aae7ca48",
+     "gfs_run": "2026-12-27T12:00Z",
+     "ecmwf_run": "2026-12-27T12:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        755.0,
+        "supports"
+       ],
+       [
+        1.04,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        325.0,
+        "opposes"
+       ],
+       [
+        0.73,
         "opposes"
        ]
       ]
