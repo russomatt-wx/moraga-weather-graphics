@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-28T01:45:56.562288+00:00",
+  "generated_utc": "2026-12-28T12:31:53.904938+00:00",
   "station": "KCAMORAG71",
   "status": "verified",
   "method": "Earliest complete pre-day Open-Meteo hourly precipitation snapshot, summed in mm and converted to inches; complete finalized KCAMORAG71 Xweather daily summaries only; 0.01 inch wet threshold.",
@@ -8,25 +8,25 @@
       "days": 1,
       "models": [
         {
-          "model": "ecmwf",
-          "days": 1,
-          "wet_days": 1,
-          "mae_in": 0.548,
-          "wet_day_mae_in": 0.548,
-          "bias_in": -0.548,
-          "hits": 1,
-          "misses": 0,
-          "false_alarms": 0
-        },
-        {
           "model": "gfs",
           "days": 1,
           "wet_days": 1,
-          "mae_in": 0.607,
-          "wet_day_mae_in": 0.607,
-          "bias_in": -0.607,
-          "hits": 1,
-          "misses": 0,
+          "mae_in": 0.01,
+          "wet_day_mae_in": 0.01,
+          "bias_in": -0.01,
+          "hits": 0,
+          "misses": 1,
+          "false_alarms": 0
+        },
+        {
+          "model": "ecmwf",
+          "days": 1,
+          "wet_days": 1,
+          "mae_in": 0.01,
+          "wet_day_mae_in": 0.01,
+          "bias_in": -0.01,
+          "hits": 0,
+          "misses": 1,
           "false_alarms": 0
         }
       ]
@@ -38,22 +38,22 @@
           "model": "ecmwf",
           "days": 7,
           "wet_days": 5,
-          "mae_in": 0.165,
-          "wet_day_mae_in": 0.23,
-          "bias_in": -0.12,
-          "hits": 5,
-          "misses": 0,
+          "mae_in": 0.109,
+          "wet_day_mae_in": 0.153,
+          "bias_in": -0.065,
+          "hits": 4,
+          "misses": 1,
           "false_alarms": 0
         },
         {
           "model": "gfs",
           "days": 7,
           "wet_days": 5,
-          "mae_in": 0.295,
-          "wet_day_mae_in": 0.413,
-          "bias_in": -0.034,
-          "hits": 5,
-          "misses": 0,
+          "mae_in": 0.233,
+          "wet_day_mae_in": 0.327,
+          "bias_in": 0.027,
+          "hits": 4,
+          "misses": 1,
           "false_alarms": 0
         }
       ]
@@ -86,28 +86,28 @@
       ]
     },
     "90d": {
-      "days": 49,
+      "days": 50,
       "models": [
         {
           "model": "ecmwf",
-          "days": 49,
-          "wet_days": 30,
-          "mae_in": 0.198,
-          "wet_day_mae_in": 0.305,
-          "bias_in": -0.055,
+          "days": 50,
+          "wet_days": 31,
+          "mae_in": 0.194,
+          "wet_day_mae_in": 0.296,
+          "bias_in": -0.054,
           "hits": 19,
-          "misses": 11,
+          "misses": 12,
           "false_alarms": 3
         },
         {
           "model": "gfs",
-          "days": 49,
-          "wet_days": 30,
-          "mae_in": 0.237,
-          "wet_day_mae_in": 0.382,
+          "days": 50,
+          "wet_days": 31,
+          "mae_in": 0.233,
+          "wet_day_mae_in": 0.37,
           "bias_in": -0.029,
           "hits": 18,
-          "misses": 12,
+          "misses": 13,
           "false_alarms": 3
         }
       ]
