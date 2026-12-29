@@ -22,6 +22,12 @@ class DiabloBridgeViewController: CAPBridgeViewController, WKScriptMessageHandle
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "diabloNative" else { return }
+        if let payload = message.body as? [String: Any],
+           let action = payload["action"] as? String,
+           action == "syncTown" {
+            WidgetBridge.saveTown(payload["townId"] as? String ?? "moraga")
+            return
+        }
         if let urlString = message.body as? String, let url = URL(string: urlString) {
             UIApplication.shared.open(url)
         }

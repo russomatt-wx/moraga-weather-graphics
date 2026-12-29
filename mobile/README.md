@@ -21,7 +21,7 @@ The app’s first screen is a native-feeling home that works from saved data. Th
 - Optional location, used only to pick the nearest forecast town
 - National Weather Service alerts for the selected town, with on-device notifications when a new alert appears while the app can check
 - Android home-screen widget
-- iOS widget source, ready to turn on in Xcode
+- iOS Home Screen widget (WidgetKit target `DiabloLabsWidget`)
 - Privacy policy page
 
 ## Try the Android app on a Pixel
@@ -50,7 +50,7 @@ cd android
 
 ## iPhone build
 
-An iPhone build needs a Mac with Xcode. This Linux environment can generate the Xcode project (`mobile/ios`) but cannot compile or sign an `.ipa`.
+The iPhone app and Home Screen widget build on a Mac with Xcode. A simulator build does not need an Apple Developer team. A store build does.
 
 On a Mac:
 
@@ -61,7 +61,7 @@ npx cap sync ios
 npx cap open ios
 ```
 
-Then in Xcode: choose your team, plug in an iPhone or use a simulator, and run.
+Then in Xcode: pick an iPhone simulator and run. Signing for a real iPhone or the App Store is in `mobile/ios/SIGNING.md`. Matt does not need his own Mac; a cloud Mac with Xcode can archive and upload after Apple approves his developer account and he provides an App Store Connect API key.
 
 ## Apple guideline 4.2 (minimum functionality)
 
@@ -80,12 +80,11 @@ What this app already does toward 4.2:
 - Saved last conditions when there is no connection
 - Native alerts list and on-device notifications
 - Optional location to choose the nearest town
-- Android widget; iOS widget source included
+- Android widget and iOS Home Screen widget
 - Full dashboard pages still available inside the app, with an **App** button to return home
 
 What still helps before App Store submission:
 
-- Turn on the iOS WidgetKit target in Xcode (see below)
 - Connect real remote push (APNs + Firebase) so alerts arrive when the app is closed
 - In App Review notes, name the native features and where to find them
 - Host the privacy policy at a public URL
@@ -132,9 +131,9 @@ In the stores, say:
 - [ ] Category: Weather
 - [ ] Age rating questionnaire
 - [ ] Privacy nutrition labels matching the policy
-- [ ] Screenshots: 6.7-inch iPhone required; iPad if the app runs on iPad
+- [ ] Screenshots: iPhone with Dynamic Island (medium display) is required. 6.9-inch / Dynamic Island large and 6.5-inch / Face ID large screenshots from the simulator are in the agent artifacts and can be uploaded. iPad 13-inch screenshots are required while the app still runs on iPad.
 - [ ] Description, keywords, support URL, privacy URL
-- [ ] Review notes, for example: “Native home shows saved conditions offline. Alerts tab lists NWS warnings. Location is optional. Full Local / Map / Lab / Marine / Station pages open inside the app. Home Screen widget source is included.”
+- [ ] Review notes, for example: “Native home shows saved conditions offline. Alerts tab lists NWS warnings. Location is optional. Full Local / Map / Lab / Marine / Station pages open inside the app. A Home Screen widget shows current conditions.”
 - [ ] Upload a build from Xcode or Transporter
 - [ ] TestFlight for Matt’s iPhone before review
 
@@ -172,8 +171,8 @@ These cannot be invented in the repo:
 | Need | Why |
 | --- | --- |
 | Apple Developer Program membership | Sign the iOS app, TestFlight, App Store |
-| Mac with Xcode | Compile and upload the iOS app |
-| Apple team ID, signing certificates, provisioning | Xcode automatic signing after login |
+| Apple Team ID | Automatic signing on the cloud Mac |
+| App Store Connect API key (`.p8`), Key ID, Issuer ID | Sign and upload from a cloud Mac with no personal Mac and no Apple ID password prompt |
 | APNs key (`.p8`), Key ID, Team ID | Remote iPhone push notifications |
 | Google Play Console account | Publish on Android |
 | Play upload keystore | Sign the Play release |
@@ -199,16 +198,17 @@ Do not commit the JSON, plist, or `.p8` files.
 
 ## iOS Home Screen widget
 
-Source is in `mobile/ios/Widget/`. On a Mac:
+The WidgetKit target is already in `mobile/ios/App/App.xcodeproj`.
 
-1. Open `mobile/ios/App/App.xcodeproj` in Xcode.
-2. File → New → Target → Widget Extension. Name it `DiabloLabsWidget`.
-3. Replace the template Swift file with `mobile/ios/Widget/DiabloLabsWidget.swift`.
-4. Use bundle ID `com.diablolabs.weather.widget`.
-5. Add an App Group `group.com.diablolabs.weather` to both the app and the widget if the widget should follow the town chosen in the app.
-6. Run the app, then add the widget from the Home Screen.
+- Widget source: `mobile/ios/Widget/`
+- Widget bundle ID: `com.diablolabs.weather.widget`
+- App Group: `group.com.diablolabs.weather` (the widget follows the town chosen in the app)
 
-Until that target is added, the existing Scriptable widget in `scriptable/DiabloWeather.js` still reads the same feed.
+On a simulator: run the app, go to the Home Screen, long-press, tap Edit, add Diablo Labs.
+
+Signing the widget for a real iPhone or the App Store needs the same Apple team as the app. See `mobile/ios/SIGNING.md`.
+
+The existing Scriptable widget in `scriptable/DiabloWeather.js` still reads the same feed.
 
 ## Project layout
 
@@ -216,8 +216,9 @@ Until that target is added, the existing Scriptable widget in `scriptable/Diablo
 mobile/
   www/                 bundled app screens
   android/             Android Studio / Gradle project
-  ios/                 Xcode project
-  ios/Widget/          WidgetKit scaffold
+  ios/                 Xcode project, widget target, signing notes
+  ios/Widget/          WidgetKit source
+  ios/SIGNING.md       What Matt provides after Apple approves him
   resources/           source icon and splash
   capacitor.config.json
 ```

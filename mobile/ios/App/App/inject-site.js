@@ -1,4 +1,4 @@
-/* Copied from www/js/inject-site.js for the iOS bundle. */
+/* Injected into the live Diablo Labs site when it is shown inside the app. */
 (function () {
   if (window.__dwlNativeInjected) return;
   if (!/russomatt-wx\.github\.io$/.test(location.hostname)) return;
@@ -29,13 +29,9 @@
     if (/^https?:/i.test(a.href) && !isInternal(a.href)) {
       e.preventDefault();
       e.stopPropagation();
-      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.diabloNative) {
-        window.webkit.messageHandlers.diabloNative.postMessage(a.href);
-      } else if (window.DiabloNative && window.DiabloNative.openExternal) {
-        window.DiabloNative.openExternal(a.href);
-      } else {
-        window.open(a.href, '_blank');
-      }
+      if (window.DiabloNative && window.DiabloNative.openExternal) window.DiabloNative.openExternal(a.href);
+      else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.diabloNative) window.webkit.messageHandlers.diabloNative.postMessage(a.href);
+      else window.open(a.href, '_blank');
     }
   }, true);
 

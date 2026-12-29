@@ -1,10 +1,10 @@
 import WidgetKit
 import SwiftUI
 
-// Scaffold for the iOS Home Screen widget. Add a Widget Extension target in Xcode
-// named DiabloLabsWidget, set its bundle id to com.diablolabs.weather.widget,
-// and include this file plus Info.plist. The widget reads the same public feed
-// as the existing Scriptable widget.
+// Home Screen widget for Diablo Labs. The Widget Extension target is
+// DiabloLabsWidget, bundle id com.diablolabs.weather.widget. It reads the
+// same public feed as the existing Scriptable widget, and follows the town
+// chosen in the app through the App Group group.com.diablolabs.weather.
 
 struct ConditionsEntry: TimelineEntry {
     let date: Date
@@ -32,9 +32,9 @@ struct Provider: TimelineProvider {
     }
 
     private func fetch(completion: @escaping (ConditionsEntry) -> Void) {
-        let townId = UserDefaults(suiteName: "group.com.diablolabs.weather")?.string(forKey: "dwl.townId") ?? "moraga"
+        let townId = WidgetStore.townId()
         guard let url = URL(string: "https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/widget-data/\(townId).json") else {
-            completion(placeholder(in: TimelineProviderContext()))
+            completion(ConditionsEntry(date: Date(), place: "Moraga", temp: "—", condition: "Open the app to refresh", highLow: "", alert: "No connection"))
             return
         }
         URLSession.shared.dataTask(with: url) { data, _, _ in
@@ -45,31 +45,64 @@ struct Provider: TimelineProvider {
             }
             let current = json["current"] as? [String: Any] ?? [:]
             let alerts = json["alerts"] as? [[String: Any]] ?? []
-            let temp = current["temp"] as? Int
             completion(ConditionsEntry(
                 date: Date(),
                 place: json["name"] as? String ?? "Moraga",
-                temp: temp == nil ? "—" : "\(temp!)°",
+                temp: WidgetStore.degrees(current["temp"]),
                 condition: current["condition"] as? String ?? "—",
-                highLow: "H \(current["high"] ?? "—")  L \(current["low"] ?? "—")",
+                highLow: "H \(WidgetStore.plain(current["high"]))  L \(WidgetStore.plain(current["low"]))",
                 alert: (alerts.first?["title"] as? String) ?? "No NWS alerts"
             ))
         }.resume()
     }
 }
 
+enum WidgetStore {
+    static let suiteName = "group.com.diablolabs.weather"
+    static let townKey = "dwl.townId"
+
+    static func townId() -> String {
+        let grouped = UserDefaults(suiteName: suiteName)?.string(forKey: townKey)
+        if let grouped, !grouped.isEmpty { return grouped }
+        return "moraga"
+    }
+
+    static func degrees(_ value: Any?) -> String {
+        let text = plain(value)
+        return text == "—" ? "—" : "\(text)°"
+    }
+
+    static func plain(_ value: Any?) -> String {
+        if let i = value as? Int { return "\(i)" }
+        if let d = value as? Double { return "\(Int(d.rounded()))" }
+        if let n = value as? NSNumber { return "\(n.intValue)" }
+        if let s = value as? String, !s.isEmpty { return s }
+        return "—"
+    }
+}
+
 struct DiabloLabsWidgetView: View {
     var entry: ConditionsEntry
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let content = VStack(alignment: .leading, spacing: 4) {
             Text(entry.place).font(.caption).foregroundColor(Color(red: 0.24, green: 0.90, blue: 1.0))
             Text(entry.temp).font(.largeTitle).bold().foregroundColor(.white)
-            Text(entry.condition).font(.subheadline).foregroundColor(.white)
+            Text(entry.condition).font(.subheadline).foregroundColor(.white).lineLimit(2)
             Text(entry.highLow).font(.caption).foregroundColor(.gray)
-            Text(entry.alert).font(.caption2).foregroundColor(Color(red: 0.96, green: 0.73, blue: 0.29))
+            Text(entry.alert).font(.caption2).foregroundColor(Color(red: 0.96, green: 0.73, blue: 0.29)).lineLimit(2)
+            Spacer(minLength: 0)
         }
         .padding()
-        .background(Color(red: 0.01, green: 0.10, blue: 0.19))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+        if #available(iOSApplicationExtension 17.0, *) {
+            content.containerBackground(for: .widget) {
+                Color(red: 0.01, green: 0.10, blue: 0.19)
+            }
+        } else {
+            content.background(Color(red: 0.01, green: 0.10, blue: 0.19))
+        }
     }
 }
 

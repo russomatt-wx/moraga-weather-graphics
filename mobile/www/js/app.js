@@ -54,14 +54,34 @@
     if (plugins.Preferences) await plugins.Preferences.set({ key, value });
   }
 
+  function requestURL(url) {
+    // weather.gov rejects unknown query keys such as t=, so only cache-bust hosts that allow it.
+    if (/api\.weather\.gov/i.test(url)) return url;
+    return url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+  }
+
   async function fetchJSON(url) {
-    const headers = { Accept: 'application/geo+json, application/json' };
+    const headers = {
+      Accept: 'application/geo+json, application/json',
+      'Cache-Control': 'no-cache',
+      Pragma: 'no-cache',
+      'User-Agent': 'DiabloLabs/1.0 (https://russomatt-wx.github.io/moraga-weather-graphics/)'
+    };
+    const bust = requestURL(url);
     if (plugins.CapacitorHttp) {
-      const res = await plugins.CapacitorHttp.get({ url, headers });
+      const res = await plugins.CapacitorHttp.get({
+        url: bust,
+        headers,
+        connectTimeout: 8000,
+        readTimeout: 8000
+      });
       if (res.status < 200 || res.status >= 300) throw new Error('HTTP ' + res.status);
       return typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
     }
-    const res = await fetch(url, { headers, cache: 'no-store' });
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+    const res = await fetch(bust, { headers, cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+    if (timer) clearTimeout(timer);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
   }
@@ -130,6 +150,13 @@
   }
   function escapeHTML(s) {
     return String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  function renderFeedAlertsOnTab() {
+    const feedAlerts = (state.snapshot && state.snapshot.alerts) || [];
+    $('alerts-list').innerHTML = feedAlerts.length
+      ? feedAlerts.map((a) => alertHTML(a.title, a.when, a.level)).join('')
+      : '<p class="muted">No active NWS alerts for this town.</p>';
   }
 
   function renderAlerts(features) {
@@ -211,7 +238,12 @@
       setOnline(true);
     } catch (e) {
       const cached = storeJSON(STORE.cache + 'alerts.' + loc.key, []);
-      renderAlerts(cached);
+      if (cached.length) {
+        renderAlerts(cached);
+      } else {
+        renderFeedAlertsOnTab();
+      }
+      if (!state.snapshot) setOnline(false);
     }
   }
 
@@ -349,10 +381,20 @@
     }
   }
 
+  function syncWidgetTown(townId) {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.diabloNative) {
+        window.webkit.messageHandlers.diabloNative.postMessage({ action: 'syncTown', townId: townId || 'moraga' });
+      }
+    } catch (e) {}
+  }
+
   async function chooseTown(key) {
     state.town = key;
     await prefSet(STORE.town, key);
-    await prefSet('dwl.townId', locByKey(key).id || 'moraga');
+    const townId = locByKey(key).id || 'moraga';
+    await prefSet('dwl.townId', townId);
+    syncWidgetTown(townId);
     renderPlaces($('place-search').value);
     await refresh();
     showTab('now');
@@ -437,7 +479,9 @@
     }
     $('shell').classList.remove('hidden');
     await loadLocations();
-    await prefSet('dwl.townId', locByKey(state.town).id || 'moraga');
+    const townId = locByKey(state.town).id || 'moraga';
+    await prefSet('dwl.townId', townId);
+    syncWidgetTown(townId);
     await refresh();
   }
 
