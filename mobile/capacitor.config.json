@@ -1,0 +1,61 @@
+{
+  "appId": "com.diablolabs.weather",
+  "appName": "Diablo Labs",
+  "webDir": "www",
+  "backgroundColor": "#031a30",
+  "appendUserAgent": "DiabloWeatherApp",
+  "zoomEnabled": false,
+  "loggingBehavior": "debug",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "allowNavigation": [
+      "russomatt-wx.github.io"
+    ],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#031a30",
+    "allowMixedContent": false,
+    "zoomEnabled": false
+  },
+  "ios": {
+    "backgroundColor": "#031a30",
+    "contentInset": "never",
+    "scrollEnabled": true,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile",
+    "zoomEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "backgroundColor": "#031a30",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": true
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#031a30",
+      "overlaysWebView": true
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_diablo",
+      "iconColor": "#00d4ff",
+      "presentationOptions": ["badge", "sound", "banner", "list"]
+    },
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
