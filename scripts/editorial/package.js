@@ -125,7 +125,7 @@ function normalFor(N, T, loc, date) {
   return fin(high) && fin(low) ? { high: round(high), low: round(low) } : null;
 }
 
-const amountOf = (s) => (s == null ? 0 : /^</.test(s) ? 0.03 : round(parseFloat(s), 2) || 0);
+const amountOf = (s) => (s == null ? 0 : /^</.test(s) ? 0.03 : round(parseFloat(String(s).replace(/^[≈~]\s*/, '')), 2) || 0);
 const section = (t, a, b) => { const i = t.search(a); if (i < 0) return ''; const rest = t.slice(i), j = rest.slice(5).search(b); return (j < 0 ? rest : rest.slice(0, j + 5)).trim(); };
 
 function buildPackage(loc, src, now = Date.now()) {
