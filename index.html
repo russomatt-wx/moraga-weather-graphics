@@ -1151,7 +1151,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
     return ob;
    }catch(e){err=e;if(k===0)await new Promise(z=>setTimeout(z,1200));}
   }
-  const saved=obsCached(c,30*60000);if(saved)return saved;
+  const saved=obsCached(c,3*3600000);if(saved)return saved;
   throw err||Error('No verified local station available');}
  async function updateStation(chosen,request,modelTemp,modeledConflict=false,pre=null){
   try{
@@ -1159,8 +1159,9 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    if(request!==revision)return;
    const stamp=Date.parse(ob.observed_utc||'');
    showObservedToday(chosen,ob);
-   // Public stations (NWS feed) report about hourly; private stations every few minutes.
-   if(!Number.isFinite(stamp)||Date.now()-stamp>(ob.station_selection==='public'?80:45)*60000||stamp>Date.now()+5*60000||!Number.isFinite(ob.temperature_f))throw Error('Station observation unavailable or stale');
+   // Public stations report about hourly; NOAA estimates can lag when the hourly job is skipped; private stations every few minutes.
+   const maxAge=(ob.station_selection==='estimate'?8*60:ob.station_selection==='public'?180:45)*60000;
+   if(!Number.isFinite(stamp)||Date.now()-stamp>maxAge||stamp>Date.now()+5*60000||!Number.isFinite(ob.temperature_f))throw Error('Station observation unavailable or stale');
    // Reject clearly inconsistent nearby PWS values, often caused by sun exposure
    // or a station outside the intended neighborhood microclimate.
    if(Number.isFinite(modelTemp)&&Math.abs(ob.temperature_f-modelTemp)>12)throw Error('Nearby station differs excessively from regional guidance');
@@ -1202,7 +1203,8 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
      }
     }catch(error){console.warn('Observed daily extrema unavailable',error)}
    }
-   set('public-station-status','Station '+ob.station+' · observed '+new Date(stamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT · '+(ob.source||'Xweather'));
+   const ageMin=Math.max(0,Math.round((Date.now()-stamp)/60000)),ageTxt=ageMin<2?'just now':ageMin<60?ageMin+' min ago':Math.floor(ageMin/60)+' h '+(ageMin%60)+' min ago';
+   set('public-station-status','Station '+ob.station+' · observed '+new Date(stamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT ('+ageTxt+') · '+(ob.source||'Xweather'));
   }catch(e){
    if(request===revision){
     const note=chosen==='Moraga'?'Moraga station unavailable.':'No verified local station available for '+chosen+'.';
