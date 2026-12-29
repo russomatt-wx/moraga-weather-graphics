@@ -1,0 +1,57 @@
+/* Local and Lab readout polish; no forecast or navigation logic. */
+#public-shell .dwl-now-tiles > div > span:not(:has(#public-pressure)) {
+  position: static !important; width: auto !important; height: auto !important;
+  overflow: visible !important; clip: auto !important; white-space: normal !important;
+  font-size: 12px !important; line-height: 1.2; font-weight: 600;
+}
+#public-shell .dwl-now-tiles > div > b { font-variant-numeric: tabular-nums; }
+@media (max-width: 500px) {
+  html:not(.v2) #public-shell .dwl-now-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 10px; }
+  html:not(.v2) #public-shell .dwl-now-tiles > div { display: grid; grid-template-columns: 28px minmax(0,1fr); grid-template-rows: auto auto; align-content: center; justify-items: start; text-align: left; padding: 3px 10px; }
+  html:not(.v2) #public-shell .dwl-now-tiles > div > svg { grid-row: 1 / 3; }
+  html:not(.v2) #public-shell .dwl-now-tiles > div > span,
+  html:not(.v2) #public-shell .dwl-now-tiles > div > b { grid-column: 2; }
+}
+/* V2 retains its separate sunrise/sunset/rain row but restores dew point. */
+html.v2 body.public-mode #public-shell .dwl-now-tiles {
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+}
+html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(2) { display: grid !important; }
+html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(3) {
+  border-left: 0 !important; padding-left: 0 !important;
+}
+html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(n+3) { border-top: 1px solid var(--v2-line) !important; }
+html.v2 body.public-mode #public-shell .dwl-now-tiles > div > span {
+  position: static !important; width: auto !important; height: auto !important; clip: auto !important;
+  overflow: visible !important; white-space: normal !important;
+}
+html.v2 body.public-mode #public-shell .dwl-now-tiles > div > b { flex-wrap: wrap; }
+#public-shell .public-outlook #public-discussion-preview {
+  white-space: pre-line; font-size: 16.5px !important; line-height: 1.65 !important; color: #edf3f9 !important;
+}
+@media (min-width: 700px) { #public-shell .public-outlook #public-discussion-preview { font-size: 17.5px !important; } }
+html.v2 body #public-shell .v2-out #public-discussion-preview {
+  font: 500 17.5px/1.5 var(--font-ui),sans-serif !important; color: #eaf2fa !important; margin: 0 !important;
+}
+html[data-theme="light"] body #public-shell .public-outlook #public-discussion-preview { color: #1f374c !important; }
+html body #public-shell .public-outlook :is(#public-discussion,#public-discussion-preview,#public-outlook-disclosure)[hidden] { display: none !important; }
+#public-shell #public-outlook-disclosure {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 5px 0; border: 0; background: transparent;
+  color: var(--accent); font: 650 14px/1.3 var(--font-ui),sans-serif; cursor: pointer;
+}
+#public-shell #public-outlook-disclosure:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+html[data-theme="light"] #public-shell #public-outlook-disclosure { color: #056b94; }
+/* Prevent the shorter chart card's grid tracks from stretching its control. */
+.rl-cards > .rl-card { align-content: start; grid-auto-rows: max-content; }
+.rl-cards > .rl-card > .rl-tabs { align-self: start; margin: 0; padding: 2px; }
+.rl-cards > .rl-card > .rl-tabs button,
+.rl-cards > .rl-card .rm-modes button { min-height: 40px; padding: 6px; }
+.rl-cards > .rl-card > .rl-tabs button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.rl-cards .rm-svg .rm-wd { font-weight: 600; }
+.rl-cards .rm-svg .rm-dn { font-weight: 750; }
+.rl-cards .rm-mark { border-radius: 0; width: 9px; height: 9px; }
+.rl-cards .rm-mark.is-wet { clip-path: polygon(50% 0,100% 100%,0 100%); background: #48bd73; box-shadow: none; }
+.rl-cards .rm-mark.is-dry { clip-path: polygon(0 0,100% 0,50% 100%); background: #d5aa48; box-shadow: none; }
+html[data-theme="light"] .rl-cards .rm-mark.is-wet { background: #187244; }
+html[data-theme="light"] .rl-cards .rm-mark.is-dry { background: #88621a; }
