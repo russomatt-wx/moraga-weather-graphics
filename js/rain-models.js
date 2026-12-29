@@ -9,7 +9,25 @@
   var utc = function (d) { return new Date(d + 'T12:00:00Z'); };
   var say = function (d, o) { return utc(d).toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, o)); };
   var inch = function (v) { return num(v) ? (+v).toFixed(2) + '″' : '—'; };
+  var shown = function (v) { return num(v) ? +(+v).toFixed(2) : null; }; // compare the hundredths the table prints
   var still = function () { return root.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  var MARK = { wet: 'Wettest run total', dry: 'Driest run total' };
+
+  /* Wettest / driest among the run totals on screen, including ensemble means.
+     Missing totals are ignored. One model, or every shown total the same (all 0.00″ too),
+     gets no marks. Ties mark every matching row. A 0.00″ driest mark still applies when
+     at least one model shows rain. Shorter runs (7d, 9d) are compared as displayed. */
+  function runMarks(rows) {
+    var vals = (rows || []).map(function (r) { return shown(r && r.total); }), have = vals.filter(function (v) { return v !== null; });
+    if (have.length < 2) return vals.map(function () { return ''; });
+    var lo = Math.min.apply(null, have), hi = Math.max.apply(null, have);
+    if (lo === hi) return vals.map(function () { return ''; });
+    return vals.map(function (v) { return v === null ? '' : v === hi ? 'wet' : v === lo ? 'dry' : ''; });
+  }
+  var markHTML = function (k) {
+    return k ? '<span class="rm-mark is-' + k + '" role="img" title="' + MARK[k] + '" aria-label="' + MARK[k] + '"></span>'
+      : '<span class="rm-mark" aria-hidden="true"></span>';
+  };
 
   /* ---------- Numbers ---------- */
   // Rain so far through each day; it stops at the first missing day, because a later sum would be incomplete.
@@ -62,6 +80,7 @@
     var sel = m.dates.indexOf(st.date); if (sel < 0) sel = Math.max(0, m.dates.indexOf(opt.today));
     if (!m.rows.some(function (r) { return r.name === st.solo; })) st.solo = '';
     st.mode = st.mode === 'cum' ? 'cum' : 'day'; st.date = m.dates[sel];
+    var marks = runMarks(m.rows);
 
     host.innerHTML =
       '<div class="rm-sum"><div><b>Ensemble mean</b><small>EPS + GEFS</small></div><div><small>7 days</small><strong>' + inch(m.week) + '</strong></div><div><small>14 days</small><strong>' + inch(m.fortnight) + '</strong></div></div>' +
@@ -74,7 +93,7 @@
       m.rows.map(function (r, i) {
         return '<tr data-i="' + i + '"><th scope="row"><button type="button" data-rm-solo="' + esc(r.name) + '">' + swatch(r) + '<span>' + esc(r.name) + '</span></button></th>' +
           '<td><span class="rm-v"><span class="rm-bar" aria-hidden="true"><i style="background:' + r.color + '"></i></span><span class="rm-n"></span></span></td>' +
-          '<td><span class="rm-v">' + (r.short ? '<small aria-label="' + r.days + '-day total">' + r.days + 'd</small>' : '') + '<span class="rm-t">' + inch(r.total) + '</span></span></td></tr>';
+          '<td><span class="rm-v">' + (r.short ? '<small aria-label="' + r.days + '-day total">' + r.days + 'd</small>' : '') + '<span class="rm-t">' + inch(r.total) + '</span>' + markHTML(marks[i]) + '</span></td></tr>';
       }).join('') + '</tbody></table></div>';
 
     var $ = function (s) { return host.querySelector(s); }, plot = $('.rm-plot'), box = $('.rm-svg'), g = null, frame = 0;
@@ -202,5 +221,5 @@
     build(); mark();
   }
 
-  root.DWLRain = { mount: mount, head: head, model: model, running: running, scale: scale, chanceColor: chanceColor };
+  root.DWLRain = { mount: mount, head: head, model: model, running: running, scale: scale, chanceColor: chanceColor, runMarks: runMarks };
 })(typeof window === 'undefined' ? globalThis : window);
