@@ -48,7 +48,8 @@ For each location return headline, full_narrative, and attire.
 Outlook:
 - Find the most significant development in the seven days, even if it is days away. If an alert is active, the first paragraph must say so plainly.
 - headline: at most 85 characters, no closing period, the main weather story, not a single detail.
-- full_narrative: exactly three paragraphs separated by a blank line, 130-150 words. Plain text, no markdown.
+- full_narrative: exactly three paragraphs separated by a blank line, 130-150 words.
+- Plain text only. No HTML, no tags such as <div> or <p>, no markdown, no asterisks, no code fences, and no lists. Use a blank line, never a tag, between paragraphs.
   1) the developing story and the next 24-36 hours
   2) the following two or three days
   3) the week ahead
@@ -170,10 +171,67 @@ def attire_ok(attire: dict, for_date: str) -> bool:
     return all(item.get("icon") in accessories and 1 < len(str(item.get("text") or "")) <= 24 for item in extra)
 
 
+BLOCK_TAG = re.compile(r"</?(?:div|p|br|li|ul|ol|h[1-6]|section|article|blockquote)\b[^>]*>", re.I)
+ANY_TAG = re.compile(r"</?[A-Za-z][^>]*>")
+ESCAPED_TAG = re.compile(r"&lt;/?[A-Za-z][^&]*&gt;", re.I)
+FENCE = re.compile(r"```[^\n`]*")
+
+
+def plain_text(text: str, paragraphs: bool = False) -> str:
+    """Drop HTML, markdown, and code fences. Outlook copy must stay plain text."""
+    text = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
+    text = FENCE.sub("", text)
+    text = BLOCK_TAG.sub("\n\n", text)
+    text = ANY_TAG.sub("", text)
+    text = ESCAPED_TAG.sub("", text)
+    text = text.replace("**", "").replace("__", "").replace("`", "")
+    text = re.sub(r"^#{1,6}\s*", "", text, flags=re.M)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    if paragraphs:
+        parts = [re.sub(r"[ \t]+", " ", part).strip() for part in re.split(r"\n\s*\n", text)]
+        return "\n\n".join(part for part in parts if part)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def sanitize_attire(attire: dict | None) -> dict | None:
+    if not isinstance(attire, dict):
+        return attire
+    cleaned = dict(attire)
+    for field in ("headline", "narrative"):
+        if field in cleaned:
+            cleaned[field] = plain_text(cleaned.get(field) or "")
+    for field in ("layers", "footwear", "umbrella"):
+        item = cleaned.get(field)
+        if isinstance(item, dict) and "text" in item:
+            cleaned[field] = {**item, "text": plain_text(item.get("text") or "")}
+    extra = cleaned.get("accessories")
+    if isinstance(extra, list):
+        cleaned["accessories"] = [
+            {**item, "text": plain_text(item.get("text") or "")} if isinstance(item, dict) else item
+            for item in extra
+        ]
+    return cleaned
+
+
+def sanitize_outlook(entry: dict) -> dict:
+    cleaned = dict(entry)
+    cleaned["headline"] = plain_text(entry.get("headline") or "")
+    cleaned["full_narrative"] = plain_text(entry.get("full_narrative") or "", paragraphs=True)
+    if "attire" in cleaned:
+        cleaned["attire"] = sanitize_attire(cleaned.get("attire"))
+    return cleaned
+
+
 def outlook_ok(entry: dict) -> bool:
     headline = str(entry.get("headline") or "").strip()
     narrative = str(entry.get("full_narrative") or "").strip()
-    return bool(headline) and len(narrative) >= 200
+    if not headline or len(narrative) < 200 or len(narrative) > 2500:
+        return False
+    if "<" in headline or "<" in narrative or "```" in headline or "```" in narrative:
+        return False
+    count = words(narrative)
+    return 80 <= count <= 240
 
 
 def day_comfort(location: dict, for_date: str) -> dict:
@@ -297,10 +355,12 @@ def model_chain() -> list[str]:
 def write_batch(items: list, edition: str, for_date: str) -> dict:
     prompt = (
         f"Write the {edition} outlook for each location. attire.for_date must be {for_date}. "
-        "Return JSON: {\"outlooks\": [{\"key\", \"headline\", \"full_narrative\", \"attire\"}, ...]}.\n"
+        "Return JSON only: {\"outlooks\": [{\"key\", \"headline\", \"full_narrative\", \"attire\"}, ...]}. "
+        "headline and full_narrative must be plain text paragraphs. Do not include HTML tags, markdown, or code fences.\n"
         + json.dumps(items)
     )
     last_error = None
+    best = {}
     for model in model_chain():
         for attempt, wait in enumerate(RETRY_WAITS):
             try:
@@ -308,8 +368,11 @@ def write_batch(items: list, edition: str, for_date: str) -> dict:
                 out = {}
                 for row in rows:
                     key = row.get("key")
-                    if key and outlook_ok(row):
-                        out[key] = row
+                    cleaned = sanitize_outlook(row) if key else None
+                    if key and cleaned and outlook_ok(cleaned):
+                        out[key] = cleaned
+                if len(out) > len(best):
+                    best = out
                 if len(out) == len(items):
                     if model != MODEL:
                         print(f"Used fallback Gemini model {model} for {len(out)} outlooks.", flush=True)
@@ -330,12 +393,17 @@ def write_batch(items: list, edition: str, for_date: str) -> dict:
                 print(f"Waiting {wait}s before retrying {model}.", flush=True)
                 time.sleep(wait)
         print(f"::warning::{model} did not finish this batch; trying the next Gemini model.", flush=True)
+    if best:
+        print(f"::warning::Gemini batch kept {len(best)}/{len(items)} outlooks after validation.", flush=True)
+        return best
     if last_error:
         print(f"::error::Gemini batch failed: {type(last_error).__name__}: {last_error}", flush=True)
     return {}
 
 
 def merge_entry(key: str, raw: dict | None, location: dict, for_date: str, previous: dict | None, now: datetime) -> dict | None:
+    if raw:
+        raw = sanitize_outlook(raw)
     if raw and outlook_ok(raw):
         attire = raw.get("attire") if attire_ok(raw.get("attire") or {}, for_date) else rule_attire(location, for_date)
         narrative = str(raw["full_narrative"]).strip()
@@ -348,6 +416,8 @@ def merge_entry(key: str, raw: dict | None, location: dict, for_date: str, previ
             "generated_at": iso(now),
         }
     old = (previous or {}).get("outlooks", {}).get(key)
+    if old:
+        old = sanitize_outlook(old)
     if old and outlook_ok(old):
         stamp = old.get("generated_at") or (previous or {}).get("generated_at")
         try:
@@ -388,19 +458,34 @@ def publish(force: bool = False, forced_edition: str | None = None, now: datetim
         batch_keys = keys[i:i + BATCH]
         items = [compact_location(k, locations[k], package, for_date) for k in batch_keys]
         batch = write_batch(items, edition, for_date)
-        if len(batch) != len(batch_keys):
+        if not batch:
             print("::error::Gemini did not return a complete outlook batch. The current outlook was left unchanged.", flush=True)
             return 1
         written.update(batch)
         time.sleep(1.5)
 
+    failed = [key for key in keys if not outlook_ok(written.get(key) or {})]
+    if failed:
+        print(f"Regenerating {len(failed)} outlooks that failed plain-text validation.", flush=True)
+        for i in range(0, len(failed), BATCH):
+            batch_keys = failed[i:i + BATCH]
+            items = [compact_location(k, locations[k], package, for_date) for k in batch_keys]
+            written.update(write_batch(items, edition, for_date))
+            time.sleep(1.5)
+
     outlooks = {}
+    kept = []
     for key in keys:
-        entry = merge_entry(key, written.get(key), locations[key], for_date, previous, now)
-        if not entry or entry.get("generated_at") != iso(now):
-            print(f"::error::No new outlook for {key}. The current outlook was left unchanged.", flush=True)
+        raw = written.get(key) if outlook_ok(written.get(key) or {}) else None
+        entry = merge_entry(key, raw, locations[key], for_date, previous, now)
+        if not entry:
+            print(f"::error::No usable outlook for {key}. The current outlook was left unchanged.", flush=True)
             return 1
+        if entry.get("generated_at") != iso(now):
+            kept.append(key)
         outlooks[key] = entry
+    if kept:
+        print("Kept the previous outlook for: " + ", ".join(kept), flush=True)
 
     OUT.parent.mkdir(exist_ok=True)
     payload = {

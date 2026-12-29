@@ -5,7 +5,6 @@
  *   worker /observations    latest reading (Xweather), already used by the rest of the site
  *   station-data/*.json     archive history, built at publish time by scripts/station_history.py
  *   worker /station/month   daily peaks of gust, solar and UV; asked for only when Records opens
- *   moraga_outlook.json     forecast discussion, scripts/moraga_outlook.js
  * null always means "no reading". It is shown as a dash, never as 0.
  */
 (function () {
@@ -23,7 +22,7 @@
   function tempColor(t) { var i = 1; while (i < SCALE.length - 1 && t > SCALE[i][0]) i++; var a = SCALE[i - 1], b = SCALE[i], f = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))); return 'rgb(' + a[1].map(function (v, k) { return Math.round(v + (b[1][k] - v) * f); }).join(',') + ')'; }
   function ramp(lo, hi) { var o = []; for (var i = 0; i <= 8; i++) o.push(tempColor(lo + (hi - lo) * i / 8) + ' ' + i * 12.5 + '%'); return 'linear-gradient(90deg,' + o.join(',') + ')'; }
   var LIMIT = { temp: [-30, 130], dew: [-60, 100], rh: [0, 100], wind: [0, 150], gust: [0, 200], dir: [0, 360], press: [27, 32], rate: [0, 20], total: [0, 30], solar: [0, 1400], uv: [0, 16] };
-  var S = { live: null, day: null, recent: [], hourly: [], daily: null, outlook: null, months: {}, rows: [], brief: null, failed: false, loaded: false };
+  var S = { live: null, day: null, recent: [], hourly: [], daily: null, months: {}, rows: [], brief: null, failed: false, loaded: false };
   var set = { period: '24h', h24: false, auto: true, show: {} }; try { Object.assign(set, JSON.parse(localStorage.getItem('dwl-station-settings') || '{}')); } catch (e) { /* private browsing */ }
   C.set24(set.h24);
   var nowMin = function () { return Math.floor((PREVIEW ? Date.parse(PREVIEW.now) : Date.now()) / 6e4); };
@@ -38,7 +37,7 @@
     station: '<path d="M12 13v8M9 21h6M7.8 14.2a6 6 0 0 1 0-8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 17a10 10 0 0 1 0-14M19 3a10 10 0 0 1 0 14"/><circle cx="12" cy="10" r="1.6"/>', forecast: '<path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.1 4.5 4.5 0 0 0 7 18ZM15 3.5v1M20.5 6l-.8.6M21.5 11h-1"/>',
     maps: '<path d="m9 4-6 2.5v13L9 17l6 3 6-2.500V4.500L15 7 9 4ZM9 4v13M15 7v13"/>', models: '<path d="m12 3 9 4.500-9 4.500-9-4.500L12 3ZM3 12l9 4.500 9-4.500M3 16.500 12 21l9-4.500"/>', climate: '<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>', more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     wind: '<path d="M3 9h11a2.500 2.500 0 1 0-2.400-3.200M3 13h15a2.500 2.500 0 1 1-2.400 3.200M3 17h7a2 2 0 1 1-1.900 2.600"/>', rain: '<path d="M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500Z"/>', solar: '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M5.600 18.400l1.100-1.100M17.300 6.700l1.100-1.100"/>',
-    temp: '<path d="M10 13.500V5a2 2 0 1 1 4 0v8.500a4 4 0 1 1-4 0ZM12 10v6"/>', press: '<path d="M4.500 18a9 9 0 1 1 15 0M12 13l3.500-4.500"/><circle cx="12" cy="13" r="1.200"/>', pulse: '<path d="M3 12h4l2.500-6 4.500 12 2.500-6H21"/>', outlook: '<path d="M4 18c3-6 5-6 8-3s5 2 8-4M4 11c3-5 5-5 8-2s5 1 8-3"/>', records: '<path d="M4 20h16M6 16l4-5 3 3 5-7M18 7h-3.500M18 7v3.500"/>'
+    temp: '<path d="M10 13.500V5a2 2 0 1 1 4 0v8.500a4 4 0 1 1-4 0ZM12 10v6"/>', press: '<path d="M4.500 18a9 9 0 1 1 15 0M12 13l3.500-4.500"/><circle cx="12" cy="13" r="1.200"/>', pulse: '<path d="M3 12h4l2.500-6 4.500 12 2.500-6H21"/>', records: '<path d="M4 20h16M6 16l4-5 3 3 5-7M18 7h-3.500M18 7v3.500"/>'
   };
   var clean = function (k, v) { if (v === null || v === undefined || v === '') return null; v = Number(v); return ok(v) && v >= LIMIT[k][0] && v <= LIMIT[k][1] ? v : null; };
   var DASH = '<span class="na" title="No reading">—</span>', n = function (v, d) { return ok(v) ? v.toFixed(d) : DASH; };
@@ -65,9 +64,8 @@
   function toRows(j) { return !j ? [] : j.rows.map(function (a) { var r = {}; j.cols.forEach(function (c, i) { r[c] = c === 't' ? a[i] : a[i]; }); r.feels = feels(r.temp, r.rh, r.wind); return r; }); }
   function dayRows(j) { var prev = null; return !j || !j.rows ? [] : j.rows.map(function (a) { var r = {}; j.cols.forEach(function (c, i) { r[c] = c === 't' ? a[i] : clean(c, a[i]); }); r.rain = ok(r.total) ? (prev !== null ? Math.max(0, r.total - prev) : r.total) : null; if (ok(r.total)) prev = r.total; r.feels = feels(r.temp, r.rh, r.wind); return r; }); }
   async function loadArchive() {
-    var v = '?t=' + Math.floor(Date.now() / 6e5), a = await Promise.all([quiet(get('station-data/recent.json' + v)), quiet(get('station-data/hourly.json' + v)), quiet(get('station-data/daily.json' + v)), quiet(get('moraga_outlook.json' + v)), quiet(get('public/auto-outlooks.json' + v)), quiet(get('https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/chatgpt-outlooks/weather-outlooks.json' + v))]);
+    var v = '?t=' + Math.floor(Date.now() / 6e5), a = await Promise.all([quiet(get('station-data/recent.json' + v)), quiet(get('station-data/hourly.json' + v)), quiet(get('station-data/daily.json' + v))]);
     if (a[0]) S.recent = toRows(a[0]); if (a[1]) S.hourly = toRows(a[1]); if (a[2]) S.daily = a[2];
-    S.outlook = pickOutlook(a[4], a[5], a[3]);
   }
   async function loadLive() {
     if (PREVIEW) { S.live = PREVIEW.live; return; }
@@ -129,17 +127,6 @@
   var kv = function (list) { return '<dl class="kv">' + list.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>'; };
   var ago = function (t) { return nowMin() - t < 1200 && dayKey(t) === dayKey(nowMin()) ? C.time(t) : C.fmt(t, { month: 'short', day: 'numeric' }) + ', ' + C.time(t); };
   var zone = function () { return 'PT'; };
-  function pickOutlook(auto, gpt, rules) {
-    var best = null, take = function (file, source) {
-      var e = file && file.outlooks && file.outlooks.Moraga; if (!e || !e.headline || !e.full_narrative) return;
-      var at = Date.parse(e.generated_at || file.generated_at || ''); if (!Number.isFinite(at) || Date.now() - at > 36 * 3600000) return;
-      if (!best || at > best.at) best = { headline: e.headline, text: e.full_narrative, written_utc: new Date(at).toISOString(), writer: source, at: at, digest: null };
-    };
-    take(gpt, 'ChatGPT outlook'); take(auto, 'Automatic outlook');
-    if (best) return best;
-    return rules || null;
-  }
-
   var ICONS = function (c, t) { return /mostly cloudy/i.test(t) ? 'cloudy' : c === 0 ? 'sun' : c === 1 ? 'mostlySun' : c === 2 ? 'partly' : c === 3 ? 'overcast' : c === 45 || c === 48 ? 'fog' : c >= 95 ? 'storm' : c >= 80 ? 'showers' : c === 65 ? 'heavyRain' : c === 61 ? 'slightRain' : c >= 61 && c < 70 ? 'rain' : c >= 51 && c < 60 ? 'drizzle' : c >= 71 ? 'snow' : null; };
   function hero(c) {
     var t = days()[days().length - 1], s = S.live && !c.stale ? S.live.sky : null, ic = s ? ICONS(s.code, s.text) : null, night = s && s.is_day === false && /^(sun|mostlySun|partly|cloudy|slightRain|showers|storm|snow)$/.test(ic || '');
@@ -182,21 +169,13 @@
       '<article class="card">' + hd('solar', 'Solar') + sun + '<p class="lbl sunl">' + (ok(c.solar) ? (e0 < 0 ? 'Sun is down' : (solarPct(c.solar, c.t) == null ? 'Sun is low' : solarPct(c.solar, c.t) + '% of clear sky')) : 'Not reported') + '</p>' + kv([['Max today', ok(t.solar) ? U(Math.round(t.solar), 'W/m²') : DASH], ['UV index', n(c.uv, 0)], ['Max UV', n(t.uv, 0)]]) + '</article></div>';
   }
   var inch = function (v) { return ok(v) ? v.toFixed(2) + ' in' : DASH; };
-  function outlook() {
-    var o = S.outlook; if (!o || !o.text) return '';
-    var w = Math.floor(Date.parse(o.written_utc) / 6e4), old = nowMin() - w > 18 * 60, D = o.digest, open = true; try { open = localStorage.getItem('dwl-outlook-open') !== '0'; } catch (e) { /* default open */ }
-    var run = D ? Math.floor(Date.parse(D.sources.rain_and_temperature) / 6e4) : null;
-    return '<details class="card outlook" id="outlook"' + (open ? ' open' : '') + '><summary><div class="hd">' + hic('outlook') + '<h2>Weather Outlook</h2><span class="chev"></span></div><h3>' + esc(o.headline) + '</h3></summary><div class="cols"><div><p class="prose">' + esc(o.text) + '</p><p class="cap foot' + (old ? ' stale' : '') + '">' + esc(o.writer || 'Outlook') + ' · ' + (old ? 'Older discussion, written ' : 'Written ') + ago(w) + ' PT' + (run ? ' from guidance retrieved ' + ago(run) : '') + '.</p></div>' +
-      (D ? '<details class="more" id="basis"' + (window.innerWidth >= 900 ? ' open' : '') + '><summary>Guidance behind this discussion</summary><div id="ob"></div><p class="note">Bars show the blended rain amount for each day; tap one for the model range. Blend of ' + D.sources.models.map(esc).join(', ') + '. ' + (o.nws_discussion_utc ? 'NWS Bay Area discussion of ' + ago(Math.floor(Date.parse(o.nws_discussion_utc) / 6e4)) + ' was used as reference. ' : '') + 'Written by ' + (o.writer === 'rules' ? 'the built-in rules' : esc(o.writer)) + '. The text is rewritten when storm timing, rain, wind or temperature guidance shifts meaningfully.</p></details>' : '') + '</div></details>';
-  }
-  function drawBasis() { var el = $('ob'), D = S.outlook && S.outlook.digest; if (!el || !D) return; C.bars(el, { h: 170, label: 'Blended rain by day', color: COL.rain, values: true, name: 'Expected', labelWidth: 34, items: D.days.map(function (d) { return { label: dname(d.date, { weekday: 'short' }), title: dname(d.date, { weekday: 'long', month: 'short', day: 'numeric' }), v: d.rain, extra: 'Models range ' + d.model_low.toFixed(2) + ' to ' + d.model_high.toFixed(2) + ' in' }; }) }); }
 
   /* ---- views ---- */
   function monthsOf(year) { return Array.from({ length: 12 }, function (_, i) { var m = year + '-' + String(i + 1).padStart(2, '0'), l = days().filter(function (d) { return d.d.slice(0, 7) === m; }); return { m: m, v: l.length ? sum(l) : null, label: dname(m + '-15', { month: 'short' }).slice(0, 3), title: dname(m + '-15', { month: 'long', year: 'numeric' }), hi: m === dayKey(nowMin()).slice(0, 7) }; }); }
   function vOverview() {
     var c = current(); if (!c) return '<div class="empty">The station’s readings could not be loaded. Use the refresh button to try again.</div>';
     var P = periods(), t = P[0].days[0] || {}, st = [['High', ok(t.hi) ? deg(t.hi, fine(t)) + '°' : DASH], ['Low', ok(t.lo) ? deg(t.lo, fine(t)) + '°' : DASH], ['Max gust', ok(t.gust) ? windN(t.gust, t.full ? 1 : 0) + ' <small>' + windU() + '</small>' : DASH], ['Rain', ok(t.rain) ? t.rain.toFixed(2) + ' <small>in</small>' : DASH], ['Max solar', ok(t.solar) ? Math.round(t.solar) + ' <small>W/m²</small>' : DASH], ['Max UV', n(t.uv, 0)]];
-    return hero(c) + brief() + instruments(c) + outlook() + '<article class="card">' + hd('temp', 'Last 24 hours', '<a href="#graphs">All graphs</a>') + key(['temp', 'dew', 'feels']) + '<div data-c="temp"></div></article>' +
+    return hero(c) + brief() + instruments(c) + '<article class="card">' + hd('temp', 'Last 24 hours', '<a href="#graphs">All graphs</a>') + key(['temp', 'dew', 'feels']) + '<div data-c="temp"></div></article>' +
       '<div class="grid3">' + [['wind', 'Wind', windU()], ['press', 'Pressure', 'inHg'], ['rh', 'Humidity', '%']].map(function (x) { return '<article class="card">' + hd(x[0] === 'rh' ? 'rain' : x[0], x[1], x[2]) + '<div data-c="' + x[0] + '" data-s="1"></div></article>'; }).join('') + '</div>' +
       '<article class="card">' + hd('station', 'Today so far') + '<div class="stats">' + st.map(function (x) { return '<div>' + x[0] + '<b>' + x[1] + '</b></div>'; }).join('') + '</div></article>' +
       '<div class="pair half"><article class="card">' + hd('records', 'High and low', '<a href="#records">All records</a>') + ranges(P.slice(1)) + '</article><article class="card">' + hd('rain', 'Rain by month, ' + t.d.slice(0, 4), inch(monthsOf(t.d.slice(0, 4)).find(function (m) { return m.hi; }).v) + ' this month') + '<div data-c="months"></div></article></div>';
@@ -350,7 +329,6 @@
     Object.keys(VIEWS).forEach(function (k) { $('v-' + k).hidden = k !== v; });
     $('tabs').innerHTML = Object.keys(VIEWS).map(function (k) { return '<a href="#' + k + '"' + (k === v ? ' aria-current="page"' : '') + '>' + k[0].toUpperCase() + k.slice(1) + '</a>'; }).join('');
     if (!S.loaded) { el.innerHTML = '<div class="sk" style="height:' + (v === 'overview' ? 348 : 220) + 'px"></div><div class="sk" style="height:220px"></div>'; return; } status(current()); el.innerHTML = VIEWS[v](); if (open.length) el.querySelectorAll('.more').forEach(function (d, i) { d.open = !!open[i]; }); draw(el);
-    var o = $('outlook'); if (o && v === 'overview') { o.ontoggle = function (e) { if (e.target !== o) return; try { localStorage.setItem('dwl-outlook-open', o.open ? '1' : '0'); } catch (x) { /* not saved */ } drawBasis(); }; var b = $('basis'); if (b) b.ontoggle = drawBasis; drawBasis(); }
     el.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { set.period = b.dataset.p; save(); render(); fade(); }; });
     if (v === 'records') loadMonths(); if (v === 'graphs' && set.period !== '24h') loadMonths(dayKey(win(set.period).t0));
   }

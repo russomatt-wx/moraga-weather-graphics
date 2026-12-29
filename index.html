@@ -150,10 +150,14 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
  const setHL=(h,l,now)=>{const n=el('public-high-low');if(!n||hlHold)return;clearTimeout(hlTimer);
   if(!now&&/\d/.test(String(h))&&/\d/.test(n.textContent)){hlTimer=setTimeout(()=>setHL(h,l,true),1500);return;}
   if(document.documentElement.classList.contains('v2')){const c=v=>{const t=parseFloat(v);return DWL.tempTextColor?DWL.tempTextColor(t):tempColor(t);};n.innerHTML='<span>H: <b style="color:'+c(h)+'">'+h+'</b></span><span class="v2-l">L: <b style="color:'+c(l)+'">'+l+'</b></span>';}else n.textContent='H: '+h+'\u2002L: '+l;};
+ // Outlook copy is plain text. Drop HTML-like tags so a stray <div> is never shown.
+ function plainOutlook(text){
+  return String(text||'').replace(/\r/g,'').replace(/```[^\n`]*/g,'').replace(/<\/?(?:div|p|br|li|ul|ol|h[1-6]|section|article|blockquote)\b[^>]*>/gi,'\n\n').replace(/<\/?[A-Za-z][^>]*>/g,'').replace(/&lt;\/?[A-Za-z][^&]*&gt;/gi,'').replace(/\*\*|__|`/g,'').replace(/^#{1,6}\s*/gm,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+ }
  // Long single-block outlooks read better as 2-3 paragraphs: break at sentence ends near even lengths,
  // preferring sentences that open a new time period ("Sunday ...", "Tonight ...", "A stronger system ...").
  function paragraphs(text){
-  const t=String(text||'').trim();if(t.length<280||/\n\s*\n/.test(t))return t;
+  const t=plainOutlook(text);if(t.length<280||/\n\s*\n/.test(t))return t;
   const parts=t.split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/);if(parts.length<4)return t;
   const n=t.length<620?2:3,total=parts.reduce((a,x)=>a+x.length+1,0);
   const TIME=/^(Tonight|Tomorrow|Today|This (morning|afternoon|evening|weekend)|Overnight|Later|Looking ahead|Next|Early next|By |Then|After|Beyond|Another|A (stronger|second|new|weaker|drier|wetter)|(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day)/;
@@ -166,6 +170,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
  }
  const set=(id,value)=>{const node=el(id);if(!node)return;
   if(id==='public-current-temp')document.querySelector('#public-shell .public-obs-card.is-updating')?.classList.remove('is-updating');
+  if(id==='public-discussion'||id==='public-outlook-headline')value=plainOutlook(value);
   if(id==='public-discussion')value=paragraphs(value);
   if(id==='public-discussion'&&document.documentElement.classList.contains('v2')){const ps=String(value).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean),e=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
    node.innerHTML=ps.map((x,i)=>{const m=i?null:x.match(/^(.{40,}?[.!?])\s+(?=[A-Z0-9“"])/s); // folded: the first sentence
@@ -1258,7 +1263,8 @@ function wearValid(a){
 function gptValid(e,fileTime,source){
  if(!e||typeof e.headline!=='string'||!e.headline.trim()||typeof e.full_narrative!=='string'||e.full_narrative.trim().length<200)return null;
  const at=Date.parse(e.generated_at||fileTime||'');
- return at<Date.now()+10*60000&&Date.now()-at<GPT_SHOW_H*3600000?{headline:e.headline.trim(),text:e.full_narrative.trim(),at,source:source||'outlook',attire:wearValid(e.attire)?e.attire:null}:null;
+ const headline=plainOutlook(e.headline).replace(/\s+/g,' '),text=plainOutlook(e.full_narrative);
+ return headline&&text.length>=200&&at<Date.now()+10*60000&&Date.now()-at<GPT_SHOW_H*3600000?{headline,text,at,source:source||'outlook',attire:wearValid(e.attire)?e.attire:null}:null;
 }
 async function loadGptOutlooks(){
  const out={},add=(f,source)=>{for(const k in f?.outlooks||{}){const v=gptValid(f.outlooks[k],f.generated_at,source);if(v&&!(out[k]?.at>=v.at))out[k]=v;}};

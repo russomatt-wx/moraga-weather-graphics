@@ -77,10 +77,9 @@ html[data-theme="black"] { --tabs: #000; } html[data-theme="light"] { --tabs: rg
 details > summary { cursor: pointer; list-style: none; } details > summary::-webkit-details-marker { display: none; }
 details:not([open])::details-content { height: 0; overflow: clip; } details::details-content { transition: height var(--ease), content-visibility .22s allow-discrete; } details[open]::details-content { height: auto; }
 .more { margin-top: 10px; } .brief .more { margin: 12px 0 -6px; border-top: 1px solid var(--line); } .more > summary { display: flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 500; color: var(--ink2); } .more > summary:hover { color: var(--ink); } .more > summary span { margin-left: 7px; font-weight: 400; color: var(--ink3); }
-.more > summary::after, .outlook > summary .chev { content: ""; width: 7px; height: 7px; margin: -4px 3px 0 auto; border: solid var(--ink3); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform var(--ease); }
-.more[open] > summary::after, .outlook[open] > summary .chev { transform: rotate(-135deg); margin-top: 4px; }
+.more > summary::after { content: ""; width: 7px; height: 7px; margin: -4px 3px 0 auto; border: solid var(--ink3); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform var(--ease); }
+.more[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .log { list-style: none; margin: 2px 0 10px 4px; border-left: 1px solid var(--line2); } .log li { position: relative; padding: 0 0 16px 17px; font-size: 14px; line-height: 1.55; color: var(--ink2); } .log li:last-child { padding-bottom: 2px; } .log li::before { content: ""; position: absolute; left: -4px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink3); } .log time { display: block; font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
-.outlook > summary .hd { margin-bottom: 8px; } .outlook h3 { font: 700 21px/1.28 var(--head); color: var(--cyan); text-wrap: balance; max-width: 34ch; } .outlook .prose { margin-top: 10px; }
 
 /* Instruments: figure first, picture second, supporting readings on one baseline at the foot of the card. */
 .inst { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .inst .card { display: flex; flex-direction: column; } .inst .rainc { grid-column: 1 / -1; order: 3; }
@@ -146,7 +145,6 @@ dialog h2 { font: 700 20px/1.3 var(--head); margin-bottom: 8px; } dialog h3 { fo
   .range { top: calc(env(safe-area-inset-top, 0px) + 49px); margin: -12px 0 0; padding: 10px 0; box-shadow: 0 0 0 100vmax var(--tabs, rgba(3, 24, 45, .95)); clip-path: inset(0 -100vmax); } .range .seg { width: 480px; max-width: 100%; } .groups { gap: 16px; grid-template-columns: 1fr 1fr; } .group[data-group=th] { grid-column: 1 / -1; } .group[data-group=th] .slot { height: 300px; } .slot { height: 264px; }
   .gb { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-items: end; } .gb > .slot, .gb > .gf { grid-column: 1 / -1; } .gb > .gs, .gb > .pick { grid-column: 1 / -1; } .group[data-group=th] .gb > .gs { grid-column: 1; justify-content: start; grid-template-columns: repeat(3, auto); gap: 44px; } .group[data-group=th] .gb > .pick { grid-column: 2; margin: 0; } .group[data-group=th] .pick { width: 372px; } .pick .seg, .pick { justify-self: stretch; } .gf { min-height: 44px; } .group[data-group=press] .gs { min-height: 98px; align-content: start; }
   .cols { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px 52px; } .brief .ev { margin: 0; padding: 0 0 0 28px; border: 0; border-left: 1px solid var(--line); } .ev dl { grid-template-columns: 1fr; } .ev dl div { padding: 6px 0; font-size: 14px; }
-  .outlook .cols > .more { margin-top: 0; } .outlook h3 { font-size: 24px; max-width: 48ch; }
 }
 @media (max-width: 899px) { .pair { display: grid; gap: 12px; } }
 /* Loading: the page’s shape while the first readings arrive */
