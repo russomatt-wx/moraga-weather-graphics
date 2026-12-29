@@ -127,7 +127,7 @@ jobs:
                 ('update-extended-outlook.yml',8),('ensemble_spread.yml',8),('regional_lab_charts.yml',8),('rainfall_10day.yml',5),
                 ('update-pacific-synoptic.yml',5),('update-np-satellite.yml',3),('paddle_conditions.yml',3),('nowcast_test.yml',4),
                 ('public_daily_obs.yml',9),('town_verification.yml',15),('forecast_vs_nws.yml',27),('noaa_daily_obs.yml',27),('model_predictors.yml',27),('temp_map.yml',3),
-                ('publish-auto-outlooks.yml',14)]
+                ('publish-auto-outlooks.yml',14),('eps_map.yml',4)]
           for wf,hours in JOBS:
               try:
                   ok,runs=recent_run(wf,hours)
@@ -143,6 +143,16 @@ jobs:
               if now-g>timedelta(hours=8) and not ok: dispatch('additional-location-forecasts.yml')  # keeps the 6 AM edition fresh
               else: print('Other locations 10-day forecast age',now-g)
           except Exception as exc: print('watchdog 10-day',type(exc).__name__,exc)
+          # Map ensemble: a successful skip still counts as a recent run, so judge the published cycle.
+          try:
+              raw=urllib.request.urlopen('https://raw.githubusercontent.com/'+os.environ['REPO']+'/map-eps/norcal_eps.json',timeout=30).read()
+              init=datetime.fromisoformat(json.loads(raw)['init_utc'].replace('Z','+00:00'))
+              print('Map ensemble published run',init.isoformat(),'age',now-init)
+              if now-init>timedelta(hours=20):
+                  ok,runs=recent_run('eps_map.yml',1)
+                  if not any(r['status'] in ('queued','in_progress','waiting') for r in runs):
+                      dispatch('eps_map.yml')
+          except Exception as exc: print('watchdog eps-map',type(exc).__name__,exc)
           PY
       - name: Recover missed previous-day forecast comparison
         # The Lab comparison is published by the private previous-day-comparison workflow.

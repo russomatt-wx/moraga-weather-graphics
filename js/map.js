@@ -48,6 +48,10 @@ var CLOUD=ramp([[0,[150,165,182]],[100,[236,241,247]]]);
 var FOG=ramp([[0,[255,255,255]],[1,[236,240,246]],[3,[196,208,222]],[7,[150,168,190]]]);
 var css=function(c){return 'rgb('+c.join(',')+')'};
 function lum(c){return (.299*c[0]+.587*c[1]+.114*c[2])/255}
+function relLum(c){var q=c.map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*q[0]+.7152*q[1]+.0722*q[2]}
+function contrast(a,b){var x=relLum(a)+.05,y=relLum(b)+.05;return x>y?x/y:y/x}
+function inkDark(c){return contrast(c,[11,23,36])>=contrast(c,[255,255,255])}
+var U=window.DWLUnits;function tempDisp(f){return U?U.tempF(f):f}function windDispMph(mph){return U?U.windMph(mph):mph}function windDispKt(kt){return U?U.windKt(kt):kt}
 var DIRS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 function compass(d){return isFinite(d)?DIRS[Math.round(((d%360)+360)%360/22.5)%16]:''}
 function rhOf(t,td){if(!isFinite(t)||!isFinite(td))return NaN;var tc=(t-32)*5/9,dc=(td-32)*5/9;return Math.max(0,Math.min(100,100*Math.exp(17.625*dc/(243.04+dc))/Math.exp(17.625*tc/(243.04+tc))));}
@@ -114,7 +118,7 @@ var alphaOf=function(l,v){return typeof l.alpha==='function'?l.alpha(v):(l.k==='
 var DATA_URLS=['https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-data/norcal_temp.json','map-data/norcal_temp.json'];
 var OBS='https://moraga-live-observations.russo-matt.workers.dev/observations?city=';
 var q=new URLSearchParams(location.search),locs=window.DWL_LOCATIONS||[];
-var home=(window.DWL_LOC||{})[q.get('loc')]||null;
+var home=(window.DWL_LOC||{})[q.get('loc')||(window.DWLPlace&&DWLPlace.get())]||null;
 var cur=BY[q.get('layer')]||null,WANT=cur&&cur.k;if(!cur){try{cur=BY[localStorage.getItem('dwl-map-layer')]}catch(_){}}cur=cur||BY.t;
 if(home)$('tm-back').href='index.html?city='+encodeURIComponent(home.key)+'#local';
 var DESK=window.matchMedia('(min-width: 900px)');
@@ -362,22 +366,22 @@ map.on('moveend zoomend resize',arrows);map.on('zoomstart',function(){arrowCv.st
 var lastOk=0;
 function status(){loopUI();var el=$('tm-when');if(!D){el.innerHTML='<span class="tm-dot stale"></span>Map data unavailable';return}
  if(!fcI&&cur.k==='or'&&RAD){var ag=radarAge(),rc=ag<=15?'current':ag<=30?'delayed':'stale';el.innerHTML='<span class="tm-dot '+rc+'" aria-hidden="true"></span>'+(RFR.length>1&&RI<RFR.length-1?'Radar loop ':'Observed radar ')+new Date(radT()).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+(rc==='current'?'':' · '+(rc==='delayed'?'Delayed':'Out of date, '+(ag<90?Math.round(ag)+' min':Math.round(ag/60*2)/2+' h')+' old'));el.title='NOAA MRMS radar mosaic scan, '+Math.round(ag)+' minutes ago';return}
- if(fcI){var s=fcSteps[fcI];el.innerHTML='<span class="tm-dot fc" aria-hidden="true"></span><span class="long">Forecast · </span>'+fcWhen(s)+' · ECMWF '+runZ();el.title='ECMWF '+runZ()+' run, started '+runTxt()+' PT · forecast valid '+new Date(s.ms).toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+', from the run started '+runTxt();return}
+ if(fcI){var s=fcSteps[fcI],stale=E&&Date.now()-Date.parse(String(E.init_utc).replace(/Z?$/,'Z'))>20*3600000;el.innerHTML='<span class="tm-dot '+(stale?'stale':'fc')+'" aria-hidden="true"></span><span class="long">Forecast · </span>'+fcWhen(s)+' · ECMWF '+runZ()+(stale?' · Out of date':'');el.title='ECMWF '+runZ()+' run, started '+runTxt()+' PT · forecast valid '+new Date(s.ms).toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+', from the run started '+runTxt()+(stale?'. This model run is more than 20 hours old.':'');return}
  var v=new Date(D.valid_utc.replace(/Z?$/,'Z')),age=(Date.now()-v)/60000,cls=age<=60?'current':age<=150?'delayed':'stale',word=cls==='current'?'Current':cls==='delayed'?'Delayed':'Out of date';
  el.innerHTML='<span class="tm-dot '+cls+'" aria-hidden="true"></span>NOAA RTMA<span class="long"> valid</span> '+v.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' · '+word;
  el.title=word+': NOAA analysis valid '+v.toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+' (not a live observation)';}
 
 // ---------- Legend, layer button, explorer ----------
-function fmt(l,v){if(!isFinite(v))return '–';if(l.signed){var n=Math.round(v);return (n>0?'+':n<0?'−':'')+Math.abs(n)+'°'}if(l.ua)return Math.round(v)+(l.k==='t850'?'°C':l.k==='r700'?'%':l.k==='w250'?' kt':'');if(l.k==='rp'||l.k==='ra')return v<.005?'0':v<.995?v.toFixed(2).replace(/^0/,''):v.toFixed(1);if(l.k==='vis')return v>=10?'10+':v<1?(Math.round(v*4)/4).toString().replace(/^0/,''):Math.round(v).toString();
- if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';return Math.round(v)+(l.k==='cc'||l.k==='rh'||l.k==='pp'?'%':(l.k==='ws'||l.k==='wg')?'':'°');}
+function fmt(l,v){if(!isFinite(v))return '–';if(l.signed){var n=Math.round(tempDisp(v)-tempDisp(0));return (n>0?'+':n<0?'−':'')+Math.abs(n)+'°'}if(l.ua){if(l.k==='t850')return Math.round(U&&U.temp()==='F'?U.tempC(v):v)+(U&&U.temp()==='F'?'°':'°C');if(l.k==='w250')return Math.round(windDispKt(v))+(U&&U.wind()==='mph'?' mph':' kt');return Math.round(v)+(l.k==='r700'?'%':'')}if(l.k==='rp'||l.k==='ra')return v<.005?'0':v<.995?v.toFixed(2).replace(/^0/,''):v.toFixed(1);if(l.k==='vis')return v>=10?'10+':v<1?(Math.round(v*4)/4).toString().replace(/^0/,''):Math.round(v).toString();
+ if((l.k==='ws'||l.k==='wg')&&v<1)return 'Calm';if(l.k==='ws'||l.k==='wg')return Math.round(windDispMph(v));if(l.col===TEMP||l.k==='td'||l.k==='t'||l.k==='fl')return Math.round(tempDisp(v))+'°';return Math.round(v)+(l.k==='cc'||l.k==='rh'||l.k==='pp'?'%':'°');}
 function rampCss(l,lo,hi){var st=[],n=l.col===TEMP?75:24;for(var i=0;i<=n;i++){var v=lo+(hi-lo)*i/n,c=l.col(v),a=Math.max(alphaOf(l,v)/255,.55);st.push('rgba('+c.join(',')+','+a.toFixed(2)+') '+(i/n*100).toFixed(1)+'%');}return 'linear-gradient(90deg,'+st.join(',')+')';}
 function legend(){var l=cur,rg=range(l),lo=rg[0],hi=rg[1];$('tm-ramp').style.background=l.k==='or'?'linear-gradient(90deg,'+DBZ_ST.map(function(a,i){return a[1]+' '+(i/(DBZ_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rr'?'linear-gradient(90deg,'+RR_ST.map(function(a,i){return a[1]+' '+(i/(RR_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='rp'?'linear-gradient(90deg,'+RAIN_ST.map(function(a,i){return a[1]+' '+(i/(RAIN_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':l.k==='ra'?'linear-gradient(90deg,'+RAINT_ST.map(function(a,i){return a[1]+' '+(i/(RAINT_ST.length-1)*100).toFixed(1)+'%'}).join(',')+')':rampCss(l,lo,hi);
  var div=l.k==='t850'?10:l.k==='z500'?18:l.k==='th'?30:l.k==='r700'?25:l.k==='w250'?26:l.k==='rp'?.25:l.k==='cc'||l.k==='rh'||l.k==='pp'?25:l.k==='vis'?1:l.col===TEMP?30:(hi-lo>90?20:10),tk=[];for(var t=lo;t<=hi+1e-9;t+=div)tk.push(t);
- var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?t+' mph':String(t);if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.k==='ra')return last?'8+ in':String(t).replace(/^0/,'');if(l.k==='rr'||l.k==='or')return t;if(l.ua)return Math.round(t)+(last?' '+l.unit:'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+t+'°';if(l.col===TEMP&&t===hi&&rg.over)return t+'°+';return t+'°';};var i0=function(t){return t===lo};
+ var lab=function(t,last){if(l.k==='vis')return t===7?'7+ mi':String(t);if(l.k==='ws'||l.k==='wg')return last?Math.round(windDispMph(t))+' '+(U?U.windUnit():'mph'):String(Math.round(windDispMph(t)));if(l.k==='cc'||l.k==='rh'||l.k==='pp')return t+'%';if(l.k==='rp')return last?'2+ in':String(t).replace(/^0/,'');if(l.k==='ra')return last?'8+ in':String(t).replace(/^0/,'');if(l.k==='rr'||l.k==='or')return t;if(l.k==='t850')return Math.round(U&&U.temp()==='F'?U.tempC(t):t)+(last?(U&&U.temp()==='F'?' °F':' °C'):'');if(l.k==='w250')return Math.round(windDispKt(t))+(last?' '+(U?U.windUnit():'kt'):'');if(l.ua)return Math.round(t)+(last?' '+l.unit:'');if(l.col===TEMP&&i0(t)&&rg.under)return '<'+Math.round(tempDisp(t))+'°';if(l.col===TEMP&&t===hi&&rg.over)return Math.round(tempDisp(t))+'°+';return Math.round(l.col===TEMP||l.k==='td'?tempDisp(t):t)+'°';};var i0=function(t){return t===lo};
  if(l.k==='rp')tk=[.01,.1,.5,1,2];if(l.k==='ra')tk=[.01,.1,.5,1,2,4,8];if(l.k==='rr')tk=['Light','Moderate','Heavy'];if(l.k==='or')tk=['5','25','45','65 dBZ'];
  // Temperature: labels sit at their true place on the (fixed) scale.
  var tt=$('tm-ticks');tt.classList.toggle('abs',l.col===TEMP);
- if(l.col===TEMP)tt.innerHTML=[-20,0,20,40,60,80,100,130].map(function(t){var x=(t-lo)/(hi-lo)*100;return '<span style="left:'+x.toFixed(2)+'%'+(x<=0?';transform:none':x>=100?';transform:translateX(-100%)':'')+'">'+(t<0?'−'+(-t):t)+'°</span>'}).join('');
+ if(l.col===TEMP)tt.innerHTML=[-20,0,20,40,60,80,100,130].map(function(t){var x=(t-lo)/(hi-lo)*100,d=Math.round(tempDisp(t));return '<span style="left:'+x.toFixed(2)+'%'+(x<=0?';transform:none':x>=100?';transform:translateX(-100%)':'')+'">'+(d<0?'−'+(-d):d)+'°</span>'}).join('');
  else tt.innerHTML=tk.map(function(t,i){return '<span>'+lab(t,i===tk.length-1)+'</span>'}).join('');
  $('tm-ramp').setAttribute('aria-label',l.name+' color scale from '+lab(lo)+' to '+lab(hi,true));
  var v=D?new Date(D.valid_utc.replace(/Z?$/,'Z')).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
@@ -419,7 +423,7 @@ function SZ(z){return z<7?{c:26,f:11,cls:' s1'}:z<9?{c:29,f:11.5,cls:' s2'}:{c:3
 function circleW(l,v){var c=SZ(map.getZoom()).c;return (l.k==='cc'||l.k==='vis'||l.k==='rh'||l.k==='rp'||l.k==='ra'||l.k==='pp'||((l.k==='ws'||l.k==='wg')&&v<1))?c+8:c}
 function nameW(n,f){return n?Math.round(n.length*(f||12.5)*.6)+8:0}
 // pos: where the name sits relative to the circle (r, l, b, t), chosen by layout() to avoid collisions.
-function bubble(lat,lon,v,isLive,key,onTap,name,pos,tier){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,z=map.getZoom(),sz=SZ(z),cw=circleW(l,v),wide=cw>sz.c;
+function bubble(lat,lon,v,isLive,key,onTap,name,pos,tier){var l=cur,c=l.col(v)||[90,110,130],dark=inkDark(c),z=map.getZoom(),sz=SZ(z),cw=circleW(l,v),wide=cw>sz.c;
  // Name hierarchy: major cities bright, secondary towns softer, neighborhoods smallest; each steps up a level once zoomed in.
  var nt=tier?Math.max(1,Math.min(3,z>=9?tier-1:tier)):1;
  var html='<div class="tm-mk'+sz.cls+' n'+nt+' at-'+(pos||'r')+(key===selKey?' sel':'')+'"><div class="tm-bub'+(isLive?' live':'')+(dark?' dark':'')+(wide?' wide':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'</div>'+(name?'<span class="tm-nm">'+esc(name)+'</span>':'')+'</div>';
@@ -469,7 +473,7 @@ var stnOn=true;try{stnOn=localStorage.getItem('dwl-map-stn')!=='0'}catch(_){}
 function obsLayerOn(){return stnOn&&!fcI&&!!cur.live&&cur.k!=='vis'}
 // A station reading uses the same round bubble as everything else, with a small dot marking it as a measurement
 // (a hollow ring for third-party stations). The inspector spells out observation vs. analysis.
-function stnMarker(e,v){var l=cur,c=l.col(v)||[90,110,130],dark=lum(c)>.72,key='stn:'+e.s.id,wu=thirdParty(e.o),sz=SZ(map.getZoom()),cw=circleW(l,v);
+function stnMarker(e,v){var l=cur,c=l.col(v)||[90,110,130],dark=inkDark(c),key='stn:'+e.s.id,wu=thirdParty(e.o),sz=SZ(map.getZoom()),cw=circleW(l,v);
  var html='<div class="tm-mk'+sz.cls+(key===selKey?' sel':'')+'"><div class="tm-bub obs'+(dark?' dark':'')+(wu?' wu':'')+(cw>sz.c?' wide':'')+'" style="background:'+css(c)+'">'+fmt(l,v)+'<i class="tm-od" aria-hidden="true"></i></div></div>';
  var m=L.marker([e.s.lat,e.s.lon],{icon:L.divIcon({className:'',html:html,iconSize:[cw,cw],iconAnchor:[cw/2,cw/2]}),keyboard:true,title:'Station '+e.s.name+' ('+e.s.id+')',riseOnHover:true,zIndexOffset:200});
  m.on('click',function(ev){L.DomEvent.stopPropagation(ev);inspectStn(e.s.id)});m.on('keypress',function(ev){if(ev.originalEvent.key==='Enter')inspectStn(e.s.id)});return m}
@@ -942,6 +946,7 @@ var lastObs=Date.now();
 setInterval(function(){if(document.hidden)return;status();if(Date.now()-lastOk>10*60000){refreshGrid().then(loadEps);loadRadar().then(function(){attachRadar();if(cur.k==='or'&&!NOW.or&&!fcI)setLayer('t')})}if(Date.now()-lastObs>10*60000){lastObs=Date.now();fetchObs();}},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){status();if(Date.now()-lastOk>10*60000)refreshGrid();if(Date.now()-lastObs>10*60000){lastObs=Date.now();fetchObs();}}});
 window.addEventListener('storage',function(e){if(e.key==='dwl-theme')location.reload()});
+(function(){var b=$('tm-units');if(!b||!U)return;var paint=function(){b.textContent=U.temp()==='C'?'°C':'°F'};paint();b.onclick=function(){U.setTemp(U.temp()==='C'?'F':'C');U.setWind(U.wind()==='kt'?'mph':'kt');paint();legend();layout();status()};window.addEventListener('dwl-units',function(){paint();legend();layout()})})();
 $('tm-rl-play').onclick=function(){if(loopT){stopLoop();return}if(!loopOn())return;stopPlay();this.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';this.setAttribute('aria-label','Pause the radar loop');
  if(RI>=RFR.length-1)showFrame(0);loopT=setTimeout(loopTick,650)};
 $('tm-rl-slider').addEventListener('input',function(){stopLoop();showFrame(+this.value)});

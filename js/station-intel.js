@@ -17,7 +17,7 @@
   'use strict';
   var LAT = 37.82, LON = -122.12, TZ = 'America/Los_Angeles';
   var STALE_MIN = 45, MAX_AGE_MIN = 180, QUIET_MIN = 60, LINGER_MIN = 120;
-  var LIMITS = { temp: [-30, 130], dew: [-60, 100], rh: [0, 100], wind: [0, 150], gust: [0, 200], dir: [0, 360], press: [27, 32], rate: [0, 20], solar: [0, 1600], uv: [0, 16] };
+  var LIMITS = { temp: [-30, 130], dew: [-60, 100], rh: [0, 100], wind: [0, 150], gust: [0, 200], dir: [0, 360], press: [27, 32], rate: [0, 20], solar: [0, 1400], uv: [0, 16] };
   var ok = function (v) { return typeof v === 'number' && isFinite(v); };
   var good = function (k, v) { return ok(v) && (!LIMITS[k] || (v >= LIMITS[k][0] && v <= LIMITS[k][1])); };
   var avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; };

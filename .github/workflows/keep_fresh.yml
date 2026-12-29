@@ -9,6 +9,7 @@ name: Keep live feeds on schedule
 #   mrms_radar.yml   observed radar     minutes 3,13,23,33,43,53
 #   temp_map.yml     temperature map    minutes 22,52
 #   widget_feed.yml  widget snapshots   minutes 14,44
+#   eps_map.yml      ECMWF map layers   minute 41 every 3 hours
 on:
   workflow_dispatch:
   schedule:
@@ -47,6 +48,7 @@ jobs:
               [ $((m % 10)) -eq 3 ] && fire mrms_radar.yml
               { [ "$m" -eq 22 ] || [ "$m" -eq 52 ]; } && fire temp_map.yml
               { [ "$m" -eq 14 ] || [ "$m" -eq 44 ]; } && fire widget_feed.yml
+              [ "$m" -eq 41 ] && [ $((10#$(date -u +%H) % 3)) -eq 0 ] && fire eps_map.yml
             fi
             sleep 20
           done

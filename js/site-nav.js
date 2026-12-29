@@ -18,13 +18,15 @@
   var inpage = host.getAttribute('data-inpage') === '1';
   var compact = host.getAttribute('data-compact') === '1';
   var loc = null;
-  try { loc = new URLSearchParams(location.search).get('loc'); } catch (e) {}
+  try { loc = new URLSearchParams(location.search).get('loc') || new URLSearchParams(location.search).get('city'); } catch (e) {}
 
   function cityNow() {
-    // The location the person is looking at (Local page), else the one opened on the map, else their favourite.
+    // The location the person is looking at, else the saved selection, else their favourite.
     try {
       var k = document.querySelector('.public-location-choice[aria-pressed="true"]');
-      return (k && k.dataset.publicCity) || loc || localStorage.getItem('wx-favorite-city');
+      if (k && k.dataset.publicCity) return k.dataset.publicCity;
+      if (window.DWLPlace) return DWLPlace.get();
+      return loc || localStorage.getItem('wx-selected-city') || localStorage.getItem('wx-favorite-city');
     } catch (e) { return loc; }
   }
   // Icons show in the bottom bar only.
@@ -36,15 +38,17 @@
       return '<button type="button" data-weather-view="' + (key === 'lab' ? 'observatory' : 'public') + '" data-tab="' + key + '"' + cur + (extra || '') + ' aria-label="' + full + '">' + label + '</button>';
     return '<a href="' + href + '" data-tab="' + key + '"' + cur + (extra || '') + ' aria-label="' + full + '">' + label + '</a>';
   }
-  var localHref = 'index.html' + (loc ? '?city=' + encodeURIComponent(loc) : '') + '#local';
+  var city = cityNow();
+  var qCity = city ? '?city=' + encodeURIComponent(city) : '';
+  var localHref = 'index.html' + qCity + '#local';
   var tabs = '<nav class="dsn-tabs" aria-label="Main sections">' +
     tab('local', 'Local', 'Local Weather', localHref) +
-    tab('map', 'Map', 'Weather Map', 'map.html') +
-    tab('lab', 'Lab', 'Forecast Lab', 'index.html#lab', inpage && host.getAttribute('data-lab-id') ? ' id="' + host.getAttribute('data-lab-id') + '"' : '') +
-    tab('marine', 'Marine', 'Marine &amp; Surf', 'marine.html') +
-    tab('station', 'Station', 'My Station, KCAMORAG71', 'station.html') + '</nav>';
+    tab('map', 'Map', 'Weather Map', 'map.html' + (city ? '?loc=' + encodeURIComponent(city) : '')) +
+    tab('lab', 'Lab', 'Forecast Lab', 'index.html' + qCity + '#lab', inpage && host.getAttribute('data-lab-id') ? ' id="' + host.getAttribute('data-lab-id') + '"' : '') +
+    tab('marine', 'Marine', 'Marine &amp; Surf', 'marine.html' + qCity) +
+    tab('station', 'Station', 'My Station, KCAMORAG71', 'station.html' + qCity) + '</nav>';
   var brand = compact ? '' :
-    '<a class="dsn-brand" href="index.html#local" aria-label="Diablo Labs home">' +
+    '<a class="dsn-brand" href="' + localHref + '" aria-label="Diablo Labs home">' +
     MARK.replace(/-SFX/g, '-' + (host.id || 'dsn')) +
     '<span class="dsn-txt"><span class="dsn-wm">Diablo Labs</span><span class="dsn-tag">Hyperlocal Weather Intelligence</span></span></a>';
   host.className = 'dsn-host dsn' + (compact ? ' dsn-compact' : '');
@@ -53,11 +57,19 @@
   document.documentElement.classList.add(compact ? 'dsn-bar-map' : 'dsn-bar');
   if (!compact && !window.dsnScroll) { window.dsnScroll = function () { document.documentElement.classList.toggle('dsn-scrolled', window.scrollY > 8); }; addEventListener('scroll', window.dsnScroll, { passive: true }); window.dsnScroll(); }
 
-  // The Map tab opens the map on the location being viewed.
-  var m = host.querySelector('[data-tab="map"]');
-  if (m) m.addEventListener('click', function () {
-    var c = cityNow();
-    if (c) m.href = 'map.html?loc=' + encodeURIComponent(c);
+  // Every tab keeps the neighborhood currently selected.
+  host.querySelectorAll('[data-tab]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var c = cityNow();
+      if (!c) return;
+      if (window.DWLPlace) DWLPlace.set(c);
+      var key = el.getAttribute('data-tab');
+      if (key === 'map') el.href = 'map.html?loc=' + encodeURIComponent(c);
+      else if (key === 'local') el.href = 'index.html?city=' + encodeURIComponent(c) + '#local';
+      else if (key === 'lab' && el.tagName === 'A') el.href = 'index.html?city=' + encodeURIComponent(c) + '#lab';
+      else if (key === 'marine') el.href = 'marine.html?city=' + encodeURIComponent(c);
+      else if (key === 'station') el.href = 'station.html?city=' + encodeURIComponent(c);
+    });
   });
 
   if (!document.querySelector('link[href*="family=Outfit"]')) {

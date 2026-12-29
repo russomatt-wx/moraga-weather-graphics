@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const ptDate=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
-const ptTime=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(d);
+const ptTime=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(d)+' PT';
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function summary(){
  const root=$('weather-at-a-glance');if(!root)return;
@@ -68,7 +68,7 @@ function accuracy(){
    const best=scored.filter(r=>r.days>=maxDays-2).sort((a,b)=>a.mae-b.mae)[0];
    const winner=document.createElement('div');
    winner.style.cssText='padding:8px 10px;margin:6px 0 8px;border:1px solid #38566b;border-radius:10px;background:#112a39;font-size:13px;color:#c6e2ed';
-   winner.textContent=best?'🏆 Best overall: '+best.name.toUpperCase()+' · '+best.mae.toFixed(1)+'°F average high/low error · '+best.days+' days':'Not enough comparable daily verification to rank models';
+   winner.textContent=best?'🏆 Best overall, '+period+' days: '+best.name.toUpperCase()+' · '+best.mae.toFixed(1)+'°F average high/low error · '+best.days+' days':'Not enough comparable daily verification to rank models';
    area.append(winner);
    if(!rows){const p=document.createElement('p');p.className='skill-disclaimer';p.textContent='Historical daily records are awaiting publication. The current all-time averages are shown below.';area.append(p);}
    for(const name of names){

@@ -28,7 +28,7 @@ window.StationCharts = (function () {
   function empty(el, text) { el.className = 'empty'; el.textContent = text; }
   // Beside the selected point, level with it, and always inside the chart.
   function tipAt(p, x, y, html) { p.tip.innerHTML = html; p.tip.className = 'tip on'; var tw = p.tip.offsetWidth, th = p.tip.offsetHeight, lx = x + 14 + tw > p.w ? x - tw - 14 : x + 14; p.tip.style.transform = 'translate(' + Math.round(Math.max(0, Math.min(p.w - tw, lx))) + 'px,' + Math.round(Math.max(0, Math.min(p.h - th - 4, y - th / 2))) + 'px)'; }
-  function stamp(t) { return fmt(t, { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + time(t) + ' ' + fmt(t, { timeZoneName: 'short' }).split(' ').pop(); }
+  function stamp(t) { return fmt(t, { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + time(t) + ' PT'; }
   function row(color, name, value, unit) { return '<div><span>' + (color ? '<i style="background:' + color + '"></i>' : '') + name + '</span><b>' + value + (unit ? '<small>' + unit.trim() + '</small>' : '') + '</b></div>'; }
   var held = null; // on a touch screen the reading stays up after the finger lifts, until the next tap elsewhere
   document.addEventListener('pointerdown', function (e) { if (held && !held.el.contains(e.target)) { held.hide(); held = null; } });

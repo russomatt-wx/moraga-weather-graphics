@@ -56,15 +56,19 @@ def exists(url):
 
 
 def latest_run(now):
-    """Newest run (00/06/12/18 UTC) whose files reach far enough ahead."""
+    """Newest 00/12 UTC run whose opening files are already published.
+
+    06/18 UTC ensembles stop at 144 h, so the 7-day map stays on 00/12. A new
+    cycle is accepted as soon as the 0-hour index exists; later lead times can
+    arrive afterwards. Waiting for a 180-hour file used to skip a run that was
+    already usable, which left the map on the previous cycle.
+    """
     t = now.replace(minute=0, second=0, microsecond=0)
-    t -= timedelta(hours=t.hour % 6)
+    t -= timedelta(hours=t.hour % 12)
     for _ in range(8):
-        ahead = (now - t).total_seconds() / 3600 + AHEAD_H
-        need = max(s for s in STEPS if s <= ahead)
-        if exists(url_for(t, need, "index")):
+        if exists(url_for(t, 0, "index")):
             return t
-        t -= timedelta(hours=6)
+        t -= timedelta(hours=12)
     raise SystemExit("No recent ECMWF ensemble run found")
 
 
@@ -137,7 +141,10 @@ def main():
         print("ECMWF run", run.isoformat(), "already published; nothing to do")
         return
     lead = lambda s: ((run + timedelta(hours=s)) - now).total_seconds() / 3600
-    steps = [s for s in STEPS if -PAST_H <= lead(s) <= AHEAD_H and (lead(s) <= FINE_H or s % 6 == 0)]
+    steps = [s for s in STEPS if -PAST_H <= lead(s) <= AHEAD_H and (lead(s) <= FINE_H or s % 6 == 0)
+             and exists(url_for(run, s, "index"))]
+    if not steps:
+        raise SystemExit("ECMWF run " + run.isoformat() + " has no published forecast steps yet")
     print("run", run.isoformat(), "steps", steps[0], "..", steps[-1], len(steps))
     K = lambda a: (a - 273.15) * 9 / 5 + 32
     MPH = 2.23694
