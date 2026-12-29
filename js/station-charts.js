@@ -94,13 +94,17 @@ window.StationCharts = (function () {
     timeTicks(o.t0, o.t1, x1 - x0).forEach(function (k) { var x = X(k[0]); if (x > x0 + 12 && x < x1 - 12) g += '<text x="' + x + '" y="' + (p.h - 5) + '" text-anchor="middle">' + k[1] + '</text>'; });
     rows.forEach(function (r) { g += '<circle cx="' + X(r.t).toFixed(1) + '" cy="' + Y(r.dir).toFixed(1) + '" r="' + Math.min(5.5, 1.9 + r.wind * 0.45).toFixed(1) + '" fill="' + T0.wind + '" opacity="' + Math.min(0.95, 0.5 + r.wind * 0.09).toFixed(2) + '"/>'; });
     p.svg.innerHTML = g + '<g></g>'; var xg = p.svg.lastChild;
-    hover(p, function (mx) { var t = o.t0 + (mx - x0) / (x1 - x0) * (o.t1 - o.t0), r = rows.reduce(function (a, b) { return Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a; }); xg.innerHTML = '<circle cx="' + X(r.t) + '" cy="' + Y(r.dir) + '" r="6" fill="none" class="ring" stroke="' + T0.hi + '" stroke-width="1.6"/>'; tipAt(p, X(r.t), Y(r.dir), '<time>' + stamp(r.t) + '</time>' + row(null, 'From ' + compass(r.dir), Math.round(r.dir) + '°') + row(null, 'Mean speed', r.wind.toFixed(1), 'mph')); }, function () { xg.innerHTML = ''; p.tip.className = 'tip'; });
+    hover(p, function (mx) { var t = o.t0 + (mx - x0) / (x1 - x0) * (o.t1 - o.t0), r = rows.reduce(function (a, b) { return Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a; }); var spd = window.DWLUnits ? DWLUnits.windMph(r.wind) : r.wind, unit = window.DWLUnits ? DWLUnits.windUnit() : 'mph'; xg.innerHTML = '<circle cx="' + X(r.t) + '" cy="' + Y(r.dir) + '" r="6" fill="none" class="ring" stroke="' + T0.hi + '" stroke-width="1.6"/>'; tipAt(p, X(r.t), Y(r.dir), '<time>' + stamp(r.t) + '</time>' + row(null, 'From ' + compass(r.dir), Math.round(r.dir) + '°') + row(null, 'Mean speed', spd.toFixed(1), unit)); }, function () { xg.innerHTML = ''; p.tip.className = 'tip'; });
   }
   var PTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
   function compass(d) { return PTS[Math.round(d / 22.5) % 16]; }
   // Wind rose: a petal's length is the share of all readings with wind from that direction, split by speed. Rings carry the scale.
-  var BANDS = [2, 5, 10], BNAME = ['Under 2 mph', '2 to 5', '5 to 10', '10 and over'];
-  function roseKey() { return '<div class="key">' + BNAME.map(function (b, i) { return '<span><i class="b" style="background:' + T0.steps[i] + '"></i>' + b + '</span>'; }).join('') + '</div>'; }
+  var BANDS = [2, 5, 10];
+  function bandNames() {
+    var U = window.DWLUnits, unit = U ? U.windUnit() : 'mph', n = function (mph) { return Math.round(U ? U.windMph(mph) : mph); };
+    return ['Under ' + n(2) + ' ' + unit, n(2) + ' to ' + n(5), n(5) + ' to ' + n(10), n(10) + ' and over'];
+  }
+  function roseKey() { return '<div class="key">' + bandNames().map(function (b, i) { return '<span><i class="b" style="background:' + T0.steps[i] + '"></i>' + b + '</span>'; }).join('') + '</div>'; }
   function rose(el, o) {
     var all = o.rows.filter(function (r) { return r.t >= o.t0 && r.t <= o.t1 && ok(r.wind); }), rows = all.filter(function (r) { return r.wind >= 0.5 && ok(r.dir); }); if (rows.length < 6) { empty(el, 'Too little wind in this period for a rose.'); return ''; }
     var N = Array.from({ length: 16 }, function () { return [0, 0, 0, 0]; }); rows.forEach(function (r) { var b = BANDS.findIndex(function (x) { return r.wind < x; }); N[Math.round(r.dir / 22.5) % 16][b < 0 ? 3 : b]++; });
@@ -112,7 +116,7 @@ window.StationCharts = (function () {
     [['N', cx, cy - Q - 6, 'middle'], ['E', cx + Q + 7, cy + 4, 'start'], ['S', cx, cy + Q + 14, 'middle'], ['W', cx - Q - 7, cy + 4, 'end']].forEach(function (k) { g += '<text x="' + k[1] + '" y="' + k[2] + '" text-anchor="' + k[3] + '" class="ink">' + k[0] + '</text>'; });
     p.svg.innerHTML = g + '<g></g>'; var xg = p.svg.lastChild, best = tot.indexOf(max);
     var pick = function (e) { var b = p.svg.getBoundingClientRect(), x = e.clientX - b.left - cx, y = e.clientY - b.top - cy; if (Math.hypot(x, y) > Q + 16) return hide(); var i = Math.round((Math.atan2(x, -y) * 180 / Math.PI + 360) / 22.5) % 16; xg.innerHTML = '<path d="M' + cx + ' ' + cy + 'L' + (cx + Q * Math.sin(i * Math.PI / 8)) + ' ' + (cy - Q * Math.cos(i * Math.PI / 8)) + '" class="ax"/>';
-      tipAt(p, cx + Q * tot[i] / top * Math.sin(i * Math.PI / 8), cy - Q * tot[i] / top * Math.cos(i * Math.PI / 8), '<time>Wind from ' + PTS[i] + '</time>' + row(null, 'All speeds', tot[i].toFixed(1), '%') + N[i].map(function (n, b) { return n ? row(T0.steps[b], BNAME[b], (n / all.length * 100).toFixed(1), '%') : ''; }).join('')); }, hide = function () { xg.innerHTML = ''; p.tip.className = 'tip'; };
+      tipAt(p, cx + Q * tot[i] / top * Math.sin(i * Math.PI / 8), cy - Q * tot[i] / top * Math.cos(i * Math.PI / 8), '<time>Wind from ' + PTS[i] + '</time>' + row(null, 'All speeds', tot[i].toFixed(1), '%') + N[i].map(function (n, b) { return n ? row(T0.steps[b], bandNames()[b], (n / all.length * 100).toFixed(1), '%') : ''; }).join('')); }, hide = function () { xg.innerHTML = ''; p.tip.className = 'tip'; };
     p.el.onpointermove = pick; p.el.onpointerdown = function (e) { if (held && held.el !== p.el) held.hide(); held = { el: p.el, hide: hide }; pick(e); }; p.el.onpointerleave = function (e) { if (e.pointerType === 'mouse') hide(); }; p.el.onpointercancel = hide;
     return 'Most often from the ' + PTS[best] + ', ' + Math.round(max) + '% of readings. Calm ' + Math.round((all.length - rows.length) / all.length * 100) + '%.';
   }

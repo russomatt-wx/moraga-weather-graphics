@@ -88,12 +88,12 @@
       return '<div class="pad-tide ' + (slack ? 'lo' : 'hi') + '"><span>' + label + '</span><b>' + clock(d) + '</b><small>' + (dayName(d, now) === 'Today' ? '' : d.toLocaleDateString('en-US', { weekday: 'short' }) + ' · ') + (slack ? 'turning' : Math.abs(e.kt).toFixed(1) + ' kt') + '</small></div>';
     }).join('');
     const stats = [
-      ['Wind mph', (c.dir ? c.dir + ' ' : '') + (c.gust > c.wind + 2 ? c.wind + '–' + c.gust : c.wind)],
+      ['Wind mph', (c.dir ? c.dir + ' ' : '') + (c.gust > c.wind + 2 ? windVal(c.wind) + '–' + windVal(c.gust) : windVal(c.wind))],
       spot.kind === 'coast' ? ['Waves', c.wave_ft == null ? '—' : c.wave_ft + ' ft' + (c.period_s ? ' · ' + c.period_s + 's' : '')] : null,
       spot.kind === 'coast' ? null : (spot.current_src && c.current_kt != null ? ['Current kt', currentTxt(c)] : ['Chop (est.)', chopTxt(c)]),
       ['Water', spot.water_f != null ? spot.water_f + '°' : '—'],
       ['Rain', c.thunder ? 'Storms' : c.rain_pct != null ? Math.round(c.rain_pct / 10) * 10 + '%' : '—'],
-    ].filter(Boolean).map(([k, v]) => '<div><span>' + (STAT_ICON[k] || '') + k.replace(' mph', ' <small>(mph)</small>').replace(' kt', ' <small>(kt)</small>').replace(' (est.)', ' <small>(est.)</small>') + '</span><b>' + esc(v) + '</b></div>').join('');
+    ].filter(Boolean).map(([k, v]) => '<div><span>' + (STAT_ICON[k] || '') + k.replace(' mph', ' <small>(' + windUnit() + ')</small>').replace(' kt', ' <small>(kt)</small>').replace(' (est.)', ' <small>(est.)</small>') + '</span><b>' + esc(v) + '</b></div>').join('');
     const alerts = (spot.alerts || []).filter((x) => MARINE.test(x)).map((a) => '<span class="pad-alert ' + level(a) + '">⚠ ' + esc(a) + '</span>').join('');
     const nAlerts = (spot.alerts || []).filter((x) => MARINE.test(x));
     return '<details class="pad-card r' + c.rating + '" data-id="' + esc(spot.id) + '"' + (openCards.has(spot.id) ? ' open' : '') + '>' +
@@ -151,7 +151,15 @@
   document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('pad-alertbar')) alertsOpen = e.target.open; }, true);
   const openCards = new Set();
   document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('pad-card')) { d.open ? openCards.add(d.dataset.id) : openCards.delete(d.dataset.id); } }, true);
+  function paintLegend() {
+    const u = windUnit(), n = (mph) => windVal(mph);
+    const keys = document.querySelectorAll('.pad-legend .pad-key p');
+    if (keys[0]) keys[0].innerHTML = 'Wind &lt; ' + n(12) + ' ' + u + ', gusts &lt; ' + n(18) + '<br>Surf &lt; 3½ ft<br>Rain &lt; 50%';
+    if (keys[1]) keys[1].innerHTML = 'Wind ' + n(12) + '–' + n(16) + ' ' + u + ' or gusts ' + n(18) + '–' + n(24) + '<br>Surf 3½–6 ft<br>Rain ≥ 50%';
+    if (keys[2]) keys[2].innerHTML = 'Wind ≥ ' + n(17) + ' ' + u + ' or gusts ≥ ' + n(25) + '<br>Surf ≥ 6 ft<br>Lightning';
+  }
   function render() {
+    paintLegend();
     const box = document.getElementById('pad-spots');
     if (!data || !data.spots || !data.spots.length) { box.innerHTML = '<p class="pad-empty">Marine and surf conditions are not available right now.</p>'; return; }
     const now = pacificNow();
@@ -196,4 +204,5 @@
   document.querySelectorAll('.pad-filter button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
   load();
   setInterval(load, 15 * 60 * 1000);
+  window.addEventListener('dwl-units', () => { if (data) render(); else paintLegend(); });
 })();
