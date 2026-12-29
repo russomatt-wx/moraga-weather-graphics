@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import os
-from publish_auto_outlooks import attire_ok, edition_for, gemini_key, model_chain, outlook_ok, publish, rule_attire, wear_date
+from publish_auto_outlooks import attire_ok, edition_for, gemini_key, model_chain, outlook_ok, plain_text, publish, rule_attire, sanitize_outlook, wear_date
 
 PT = ZoneInfo("America/Los_Angeles")
 
@@ -60,8 +60,24 @@ def main():
     assert attire_ok(attire, "2026-12-29")
     assert attire["umbrella"]["use"] == "none"
 
-    assert outlook_ok({"headline": "A wet week settles in", "full_narrative": "x" * 200})
+    story = (
+        "A High Wind Warning is active for Danville as the next storm arrives this afternoon. "
+        "Rain will turn heavy by evening and the strongest gusts may bring down small branches.\n\n"
+        "Midweek stays unsettled, with another round of showers and soggy ground across the neighborhood. "
+        "A short break is possible later, but the hills will stay damp.\n\n"
+        "The weekend brings one more wet system, so travel plans should leave extra time and avoid standing water. "
+        "Keep checking local warnings through the weekend, because the ground will already be saturated."
+    )
+    assert outlook_ok({"headline": "A wet week settles in", "full_narrative": story})
     assert not outlook_ok({"headline": "Too short", "full_narrative": "Rain."})
+    dirty = story.replace("\n\nMidweek", "\n<div></div>\nMidweek")
+    cleaned = sanitize_outlook({"headline": "Storms **ahead**", "full_narrative": "```\n" + dirty + "\n```"})
+    assert "<" not in cleaned["full_narrative"] and "div" not in cleaned["full_narrative"]
+    assert cleaned["headline"] == "Storms ahead"
+    assert cleaned["full_narrative"].count("\n\n") == 2
+    assert outlook_ok(cleaned)
+    assert not outlook_ok({"headline": "Storms ahead", "full_narrative": dirty})
+    assert plain_text("Rain <b>soon</b>.", paragraphs=False) == "Rain soon."
     chain = model_chain()
     assert chain[0]
     assert len(chain) == len(set(chain))
