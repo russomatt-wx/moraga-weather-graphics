@@ -1255,6 +1255,11 @@ function gptValid(e,fileTime){
 async function loadGptOutlooks(){
  const out={},add=f=>{for(const k in f?.outlooks||{}){const v=gptValid(f.outlooks[k],f.generated_at);if(v&&!(out[k]?.at>=v.at))out[k]=v;}};
  add(await gptFile('chatgpt-outlooks/weather-outlooks.json'));
+ // Automatic 6 AM / 4 PM editions. Newest valid outlook wins, so a late ChatGPT file still shows.
+ let autoOutlooks=null;
+ try{const r=await fetch('public/auto-outlooks.json?t='+Date.now(),{cache:'no-store'});if(r.ok)autoOutlooks=await r.json();}catch(e){}
+ if(!autoOutlooks)autoOutlooks=await gptFile('main/public/auto-outlooks.json');
+ add(autoOutlooks);
  if(DWL_LOCATIONS.some(l=>!out[l.key]))add(await gptFile('forecast-package/last-good-outlooks.json'));
  for(const k in gptOutlooks)if(!out[k]&&Date.now()-gptOutlooks[k].at<GPT_SHOW_H*3600000)out[k]=gptOutlooks[k]; // offline for a moment
  gptOutlooks=out;
@@ -3844,5 +3849,5 @@ status.textContent='RRFS · Updated '+new Intl.DateTimeFormat('en-US',{timeZone:
  pop.addEventListener('click',e=>{const b=e.target.closest('[data-theme-choice]');if(b){apply(b.dataset.themeChoice);close();}});
  document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target))close();});mark();})();
 </script>
-<script src="js/rain-models.js?v=10" defer></script><script src="js/regional-lab.js?v=21" defer></script><script src="js/lab-tabs.js?v=1" defer></script><script src="js/nws-discussion.js?v=2" defer></script><script src="js/lab-intel.js?v=5" defer></script>
+<script src="js/rain-models.js?v=10" defer></script><script src="js/regional-lab.js?v=22" defer></script><script src="js/lab-tabs.js?v=1" defer></script><script src="js/nws-discussion.js?v=2" defer></script><script src="js/lab-intel.js?v=5" defer></script>
 </body></html>

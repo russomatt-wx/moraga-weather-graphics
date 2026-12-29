@@ -173,7 +173,9 @@
   function drawRain(j) { var e = document.getElementById('rl-c-rain'); if (e) DWLRain.mount(e, j, { colors: C, state: rainState, today: new Date(nowLocal()).toISOString().slice(0, 10) }); }
 
   function loadAccuracy(id) {
-    var tries = id === 'moraga' ? ['verification/moraga_model_daily_verification_noaa.json', 'model_daily_verification_latest.json'] : ['verification/' + id + '_model_daily_verification_noaa.json', 'verification/' + id + '_model_daily_verification_public.json'];
+    // Moraga is verified against the local station in model_daily_verification_latest.json.
+    // The town NOAA/public files are written for every other location, never for Moraga.
+    var tries = id === 'moraga' ? ['model_daily_verification_latest.json'] : ['verification/' + id + '_model_daily_verification_noaa.json', 'verification/' + id + '_model_daily_verification_public.json'];
     (function next(k) {
       if (k >= tries.length) { var a = document.getElementById('rl-acc'); if (a) a.innerHTML = '<p class="rl-empty">Accuracy builds as verified days accumulate.</p>'; return; }
       getJSON(tries[k]).then(function (v) { if (id !== state.id) return; if (!v.calibration) throw 0; var a = document.getElementById('rl-acc'); if (a) a.innerHTML = accuracy(v); }).catch(function () { next(k + 1); });
@@ -185,7 +187,7 @@
     }).sort(function (a, b) { return (a.hc + a.lc) - (b.hc + b.lc); });
     var most = Math.max.apply(null, rows.map(function (r) { return r.d; }).concat([0])); rows = rows.filter(function (r) { return r.d >= most * .6; });
     if (!rows.length) return '<p class="rl-empty">Accuracy builds as verified days accumulate.</p>';
-    var src = v.verified_against === 'station' ? 'the local weather station' : v.verified_against === 'public_stations' ? 'nearby public weather stations' : 'NOAA\'s observed temperatures';
+    var src = v.verified_against === 'station' || v.station === 'KCAMORAG71' ? 'the local weather station' : v.verified_against === 'public_stations' ? 'nearby public weather stations' : 'NOAA\'s observed temperatures';
     rows.forEach(function (r) { r.avg = (r.hc + r.lc) / 2; r.raw = (r.hr + r.lr) / 2; });
     var top = Math.max.apply(null, rows.map(function (r) { return r.avg; })) * 1.08;
     var rawAll = rows.reduce(function (a, r) { return a + r.raw; }, 0) / rows.length, corAll = rows.reduce(function (a, r) { return a + r.avg; }, 0) / rows.length;

@@ -1,0 +1,67 @@
+name: Publish automatic Weather Outlooks
+# Twice a day at 6 AM and 4 PM Pacific. GitHub cron is UTC and often late, so
+# each edition has one slot for PST and one for PDT, both a little early. The
+# script publishes only inside the Pacific window, or later the same day if
+# that edition is still missing. ChatGPT can still write chatgpt-outlooks;
+# the site shows whichever outlook is newer.
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: morning or afternoon
+        required: false
+        default: ""
+  schedule:
+    # 5:40 AM PST / 6:40 AM PDT, then 6:40 AM PST / 7:40 AM PDT
+    - cron: "40 13 * * *"
+    - cron: "40 14 * * *"
+    # 3:40 PM PST / 4:40 PM PDT, then 4:40 PM PST / 5:40 PM PDT
+    - cron: "40 23 * * *"
+    - cron: "40 0 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: auto-weather-outlooks
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Write outlooks
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          args=()
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            args+=(--force)
+            if [ -n "${{ github.event.inputs.edition }}" ]; then
+              args+=(--edition "${{ github.event.inputs.edition }}")
+            fi
+          fi
+          python scripts/publish_auto_outlooks.py "${args[@]}"
+      - name: Commit outlooks
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/auto-outlooks.json
+          if git diff --cached --quiet; then
+            echo "No new outlook file to publish."
+            exit 0
+          fi
+          git commit -m "Publish automatic Weather Outlooks"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main
+            sleep 3
+          done
+          exit 1
