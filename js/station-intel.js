@@ -160,11 +160,12 @@
 
     var ev = function (label, v, unit, digits) { if (v !== null) out.evidence.push({ label: label, value: (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(digits) + unit }); };
     ev('Temp, 3 h', t3, '°F', 1); ev('Dew point, 3 h', d3, '°F', 1); ev('Pressure, 3 h', p3 === null ? null : Math.round(p3 * 100) / 100, ' inHg', 2);
-    if (wind1 !== null) out.evidence.push({ label: 'Mean wind, 1 h', value: wind1.toFixed(1) + ' mph' });
+    if (wind1 !== null) out.evidence.push({ label: 'Mean wind, 1 h', value: windTxt(wind1, 1) });
     return out;
   }
 
   /* ---- prose ---- */
+  function windTxt(mph, digits) { var U = typeof window !== 'undefined' ? window.DWLUnits : null, v = U ? U.windMph(mph) : mph, unit = U ? U.windUnit() : 'mph'; return (digits ? v.toFixed(digits) : Math.round(v)) + ' ' + unit; }
   function deg(v) { var n = Math.round(Math.abs(v)); return n + (n === 1 ? ' degree' : ' degrees'); }
   function inch(v) { return v.toFixed(2) + (v > 1 ? ' inches' : ' inch'); }
   function pick(list, seed) { return list[seed % list.length]; }
@@ -186,8 +187,8 @@
         'Pressure is ' + Math.abs(d.d24).toFixed(2) + ' inHg lower than a day ago, although the fall has paused over the past three hours.'], seed);
       case 'pressure:higher': return 'Pressure has settled ' + d.d24.toFixed(2) + ' inHg higher than a day ago.';
       case 'shift:' + f.cls: return 'The wind has ' + (d.veer ? 'veered' : 'backed') + ' from the ' + d.from + ' into the ' + d.to + (has.pressure ? '.' : ', with no matching pressure signal so far, so a local terrain or marine-air effect is as likely as a larger change.');
-      case 'wind:rising': return 'Winds are picking up' + (d.from ? ' from the ' + d.from : '') + (d.gust ? ', with gusts to ' + Math.round(d.gust) + ' mph in the past hour.' : '.');
-      case 'wind:gusty': return 'Gusts have reached ' + Math.round(d.gust) + ' mph within the past hour, strong for this sheltered site.';
+      case 'wind:rising': return 'Winds are picking up' + (d.from ? ' from the ' + d.from : '') + (d.gust ? ', with gusts to ' + windTxt(d.gust) + ' in the past hour.' : '.');
+      case 'wind:gusty': return 'Gusts have reached ' + windTxt(d.gust) + ' within the past hour, strong for this sheltered site.';
       case 'wind:calmed': return a.phase === 'evening' || a.phase === 'overnight' ? 'The breeze has died away, which is typical as the surface layer cools and decouples from the flow above.' : 'The breeze has died away to near calm.';
       case 'wind:easing': return 'Winds are easing back from their earlier pace.';
       case 'temp:drop': return 'Temperature has dropped ' + deg(d.d) + ' within the hour, an abrupt change for this part of the day.';

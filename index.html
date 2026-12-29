@@ -172,7 +172,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
      return '<span class="v2-op'+(i?' v2-op-more':'')+'">'+(m?e(m[1])+'<span class="v2-op-more"> '+e(x.slice(m[0].length))+'</span>':e(x))+'</span>';}).join('');
    node.closest('section')?.classList.toggle('v2-has-more',!!node.querySelector('.v2-op-more'));return;}
   if(id==='public-current-condition')value=DWL.titleCase(value);
-  if(id==='public-wind'&&!document.documentElement.classList.contains('v2'))value=String(value).replace(/ mph$/,'');
+  if(id==='public-wind'&&!document.documentElement.classList.contains('v2'))value=String(value).replace(/ mph$/,''); // mph stays unlabeled; knots keep the kt label
   if(id==='public-current-time'&&document.documentElement.classList.contains('v2'))value=String(value).replace(/^.*•\s*/,'').replace(/\s*PT$/,'');
   // Current temperature reads like the Observation Lab card: 64 with a raised °F.
   if(id==='public-current-temp'){const m=String(value).match(/^(-?\d+)°?$/);if(m){node.innerHTML=m[1]+'<span class="dwl-cc-deg">°</span>';return;}value=String(value).replace('°','');}
@@ -184,6 +184,9 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
  el('observatory-return').onclick=showPublic;
  document.addEventListener('click',event=>{const button=event.target.closest('[data-weather-view]');if(!button)return;event.preventDefault();button.dataset.weatherView==='observatory'?showObservatory():showPublic();});
  const fmt=v=>Number.isFinite(v)?(window.DWLUnits?DWLUnits.formatTempF(v):Math.round(v)+'°'):'—';
+const windUnit=()=>window.DWLUnits?DWLUnits.windUnit():'mph';
+const windNum=mph=>window.DWLUnits?Math.round(DWLUnits.windMph(mph)):Math.round(mph);
+const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')+windNum(mph)+' '+windUnit();
  // Forecast rainfall is shown to the nearest 0.05″; anything that rounds to zero reads '<0.05″'.
  const rain=v=>!Number.isFinite(v)?'—':v<=0?'0.00″':v<0.025?'<0.05″':(Math.round(v/0.05)*0.05).toFixed(2)+'″';
  function icon(code){if(code===0)return '☀️';if(code<=2)return '🌤️';if(code===3)return '☁️';if(code===45||code===48)return '🌫️';if(code>=95)return '⛈️';if(code>=51&&code<=67)return '🌧️';if(code>=80&&code<=82)return '🌧️';if(code>=71&&code<=77)return '🌨️';return '🌤️'}
@@ -326,7 +329,8 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
   // Range runs from the quieter daytime wind up to the day's peak gust (no separate gust figure).
   const top=Math.max(hi,gust);
   if(top<20)return ''; // 10-day rows only call out windy days
-  return (dom?dom+' ':'')+(top-lo>=3?lo+'–'+top:top)+' mph';
+  const a=windNum(lo),b=windNum(top);
+  return (dom?dom+' ':'')+(b-a>=3?a+'–'+b:b)+' '+windUnit();
  }
  // 10-day condition text: the largest size (up to 16px) at which every visible row's condition fits on one line.
  function fitDayConds(){const host=el('public-days');if(!host||innerWidth>=700)return;
@@ -641,7 +645,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    else if(o.pop>=30)s.push('A chance of rain'+(m.rainFrom!==undefined?', most likely '+when(m.rainFrom,m.rainTo):'')+(amt?'; totals '+amt+' where it falls':'')+'.');
    else s.push('Only a slight chance of a passing shower'+(amt?'; amounts stay light':'')+'.');
   }
-  if(Number.isFinite(m.gust)&&m.gust>=30)s.push('Gusty'+(m.wdir?' '+m.wdir:'')+' winds, with gusts near '+(Math.round(m.gust/5)*5)+' mph'+(m.gustAt!=null?' around '+v2Hr(m.gustAt):'')+'.');
+  if(Number.isFinite(m.gust)&&m.gust>=30)s.push('Gusty'+(m.wdir?' '+m.wdir:'')+' winds, with gusts near '+windNum(Math.round(m.gust/5)*5)+' '+windUnit()+(m.gustAt!=null?' around '+v2Hr(m.gustAt):'')+'.');
   else if(Number.isFinite(m.wsHi)&&m.wsHi>=15)s.push('Breezy at times'+(m.wdir?' from the '+m.wdir:'')+'.');
   if(!o.night&&Number.isFinite(o.prevHi)&&Number.isFinite(o.hi)&&Math.abs(o.hi-o.prevHi)>=5)s.push((o.hi>o.prevHi?'Noticeably warmer':'Noticeably cooler')+' than '+o.prevDay+', with a high near '+Math.round(o.hi)+'°.');
   // Sky trend, only when rain is not the story: 'more sunshine in the afternoon' contradicts a rainy afternoon.
@@ -661,7 +665,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    return '<div class="v2-slot" style="--c:'+v2Temp(x.t)+'"><span class="v2-s-time">'+v2Hr(x.h)+'</span><span class="v2-s-ic">'+x.icon+'</span>'
    +'<b class="v2-s-v v2-vt">'+deg(x.t)+'</b><small class="v2-s-sub v2-vt">'+(p!==null?drop+p+'%':'&nbsp;')+'</small>'
    +'<b class="v2-s-v v2-vr">'+(p!==null?p+'%':'—')+'</b><small class="v2-s-sub v2-vr">'+(x.amt>=0.01?rain(x.amt):'&nbsp;')+'</small>'
-   +'<b class="v2-s-v v2-vw">'+(Number.isFinite(x.ws)?(x.ws<1?'Calm':Math.round(x.ws)):'—')+'</b><small class="v2-s-sub v2-vw">'+((Number.isFinite(x.ws)&&x.ws>=1&&Number.isFinite(x.wd)?compassOf(x.wd):'')+(Number.isFinite(x.wg)&&x.wg>=Math.max(10,(x.ws||0)+5)?' G'+Math.round(x.wg):'')||'&nbsp;')+'</small></div>';};
+   +'<b class="v2-s-v v2-vw">'+(Number.isFinite(x.ws)?(x.ws<1?'Calm':windNum(x.ws)):'—')+'</b><small class="v2-s-sub v2-vw">'+((Number.isFinite(x.ws)&&x.ws>=1&&Number.isFinite(x.wd)?compassOf(x.wd):'')+(Number.isFinite(x.wg)&&x.wg>=Math.max(10,(x.ws||0)+5)?' G'+windNum(x.wg):'')||'&nbsp;')+'</small></div>';};
   return '<div class="v2-dx-in"><div class="v2-dx-card">'+(o.hol?'<p class="v2-dx-hol">'+v2Esc(o.hol)+'</p>':'')+'<p class="v2-dx-story">'+v2Esc(o.story)+'</p>'
    +'</div>'
    +(o.slots.length?'<div class="v2-dx-hh"><span class="v2-dx-lbl">Hourly Forecast</span><div class="v2-seg" role="tablist" aria-label="Hourly detail">'
@@ -1037,7 +1041,7 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    // Raining now: this hour's icon is the observed one, and steady rain is not drawn as drizzle in the next hour.
    const icon=DWL.icon(i===start&&wetSky&&skyOk?wetSky.code:i===start+1&&wetSky&&wetSky.code>=63&&wetSky.code<=65&&chance>=60&&modelCode<71?61:hourIconCode(baseCode,chance,cardHours.reduce((a,k)=>a+Math.max(0,Number(hourly.precipitation?.[k])||0),0)/cardHours.length,i===start&&skyOk?NaN:cc),'',(i===start&&skyOk?lastSky.isDay===0:hourly.is_day?.[i]===0));
    cards.push({key:hourly.time[i],hour:new Date(hourly.time[i]).toLocaleTimeString('en-US',{hour:'numeric'}),day:new Date(hourly.time[i]).toLocaleDateString('en-US',{weekday:'short'}).toUpperCase(),color:v2Temp(tempAt(i)),temp:fmt(tempAt(i)),
-     wind:Number.isFinite(hourly.wind_speed_10m?.[i])?'<div class="public-hour-wind">'+(hourly.wind_speed_10m[i]<1?'Calm':compassOf(hourly.wind_direction_10m?.[i])+' '+Math.round(hourly.wind_speed_10m[i])+'<small> mph</small>')+'</div>':'',
+     wind:Number.isFinite(hourly.wind_speed_10m?.[i])?'<div class="public-hour-wind">'+(hourly.wind_speed_10m[i]<1?'Calm':compassOf(hourly.wind_direction_10m?.[i])+' '+windNum(hourly.wind_speed_10m[i])+'<small> '+windUnit()+'</small>')+'</div>':'',
      qpf:cardHours.reduce((a,k)=>{const v=Number(hourly.precipitation?.[k]);return a+(Number.isFinite(v)&&v>0?v:0);},0),
      src:icon.match(/src="([^"]+)"/)[1],alt:(icon.match(/alt="([^"]*)"/)||[])[1]||'',icon,rain:'<div class="public-hour-rain'+(V2&&!(Math.round(chance/10)*10>=20)&&Number.isFinite(chance)?' v2-lowpop">'+Math.round(chance/10)*10:'">'+(Number.isFinite(chance)&&Math.round(chance/10)*10>=20?Math.min(100,Math.round(chance/10)*10)+'%':'&nbsp;'))+'</div>'});
   }
@@ -1181,12 +1185,12 @@ try{var o0=JSON.parse(localStorage.getItem('dwl-obs-last')||'null');if(o0&&o0.id
    if(/^$|unavailable|Loading/i.test((el('public-current-condition')?.textContent||'').trim())){set('public-current-condition',lastSky&&lastSky.city===chosen?skyWords(lastSky):publishedSky(chosen));if(/live observations temporarily unavailable/.test(el('public-summary')?.textContent||''))set('public-summary','');}if(lastHourly&&lastHourly.city===chosen)renderHourly(lastHourly.hourly,lastHourly.currentTime);
    set('public-current-temp',fmt(ob.temperature_f));updatePublicCurrentAccent(ob.temperature_f);set('public-humidity',Number.isFinite(ob.humidity_pct)?Math.round(ob.humidity_pct)+'%':'—');set('public-dew',Number.isFinite(ob.dew_point_f)?fmt(ob.dew_point_f):'—');set('public-pressure',Number.isFinite(ob.pressure_inhg)?ob.pressure_inhg.toFixed(2):'—');const compass=deg=>Number.isFinite(deg)?['N','NE','E','SE','S','SW','W','NW'][Math.round(((deg%360)+360)%360/45)%8]+' ':'';
    const windDir=compass(ob.wind_direction_deg)||(typeof ob.wind_direction==='string'&&/^[NESW]{1,3}$/i.test(ob.wind_direction)?ob.wind_direction.toUpperCase()+' ':'');
-   set('public-wind',Number.isFinite(ob.wind_mph)?(ob.wind_mph<1?'Calm':windDir+Math.round(ob.wind_mph)+' mph'):'—');
+   set('public-wind',Number.isFinite(ob.wind_mph)?windLabel(ob.wind_mph,windDir):'—');
    pressureTrend(chosen,ob.pressure_inhg,stamp);
    el('public-live')&&(el('public-live').hidden=!(lastObs&&Date.now()-lastObs.at<30*60000));set('public-current-time',new Date(stamp).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Los_Angeles'}).toUpperCase()+' \u2022 '+new Date(stamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})+' PT');
    const ext=ob.daily_extrema;
    const gust=Number(ob.wind_gust_mph??ob.wind_gust_speed_mph??ob.gust_mph);
-   set('public-gust',Number.isFinite(gust)&&gust>=10&&gust>=Number(ob.wind_mph||0)+4?'G'+Math.round(gust):'');
+   set('public-gust',Number.isFinite(gust)&&gust>=10&&gust>=Number(ob.wind_mph||0)+4?'G'+windNum(gust):'');
    if(chosen==='Moraga'){
     try{
      const sr=await fetch('moraga_station_today.json?t='+Date.now(),{cache:'no-store'});
@@ -1721,8 +1725,8 @@ function nwsWeatherOutlook(afd,d,h){
    mset('public-humidity',Number.isFinite(mc.relative_humidity_2m)?Math.round(mc.relative_humidity_2m)+'%':'—');
    mset('public-dew',Number.isFinite(mc.dew_point_2m)?fmt(mc.dew_point_2m):'—');
    mset('public-pressure',Number.isFinite(mc.pressure_msl)?(mc.pressure_msl*0.029529983).toFixed(2):'—');
-   mset('public-wind',Number.isFinite(mc.wind_speed_10m)?(mc.wind_speed_10m<1?'Calm':Math.round(mc.wind_speed_10m)+' mph'):'—');
-   mset('public-gust',Number.isFinite(mc.wind_gusts_10m)&&mc.wind_gusts_10m>=10&&mc.wind_gusts_10m>=(mc.wind_speed_10m||0)+4?'G'+Math.round(mc.wind_gusts_10m):'');
+   mset('public-wind',Number.isFinite(mc.wind_speed_10m)?windLabel(mc.wind_speed_10m):'—');
+   mset('public-gust',Number.isFinite(mc.wind_gusts_10m)&&mc.wind_gusts_10m>=10&&mc.wind_gusts_10m>=(mc.wind_speed_10m||0)+4?'G'+windNum(mc.wind_gusts_10m):'');
    };
    // Give the station up to 5 seconds before showing modeled 'current' values, so they never flash first.
    if(stationSettled||freshNow())paintModel();
@@ -3146,7 +3150,7 @@ window.MORAGA_LIVE_OBSERVATIONS_URL='https://moraga-live-observations.russo-matt
      // Current temperature never substitutes for authoritative daily extrema.
      live.querySelector('#live-humidity').textContent='Humidity '+num(d.humidity_pct,'%');
      const direction=Number.isFinite(d.wind_direction_deg)?['N','NE','E','SE','S','SW','W','NW'][Math.round(((d.wind_direction_deg%360)+360)%360/45)%8]:(typeof d.wind_direction==='string'&&/^(N|NNE|NE|ENE|E|ESE|SE|SSE|S|SSW|SW|WSW|W|WNW|NW|NNW)$/i.test(d.wind_direction)?d.wind_direction.toUpperCase():'');
-     live.querySelector('#live-wind').textContent=Number.isFinite(d.wind_mph)&&d.wind_mph<1?'Wind Calm':'Wind '+(direction?direction+' ':'')+num(d.wind_mph,' mph');
+     live.querySelector('#live-wind').textContent=Number.isFinite(d.wind_mph)&&d.wind_mph<1?'Wind Calm':'Wind '+(direction?direction+' ':'')+(window.DWLUnits?DWLUnits.formatWindMph(d.wind_mph):num(d.wind_mph,' mph'));
      live.querySelector('#live-dew').textContent=num(d.dew_point_f,'°');
      live.querySelector('#live-pressure').textContent=num(d.pressure_inhg,' inHg',2);
      // A single live pressure value has no trend. Compare with a verified
@@ -3168,13 +3172,14 @@ window.MORAGA_LIVE_OBSERVATIONS_URL='https://moraga-live-observations.russo-matt
        }else trendEl.textContent='';
      }else trendEl.textContent='';
      const gustDirection=Number.isFinite(d.wind_gust_direction_deg)?['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round((((d.wind_gust_direction_deg%360)+360)%360)/22.5)%16]:(typeof d.wind_gust_direction==='string'&&/^(N|NNE|NE|ENE|E|ESE|SE|SSE|S|SSW|SW|WSW|W|WNW|NW|NNW)$/i.test(d.wind_gust_direction)?d.wind_gust_direction.toUpperCase():'');
-     live.querySelector('#live-gust').textContent=Number.isFinite(d.wind_gust_mph)&&d.wind_gust_mph<1?'Calm':(gustDirection||direction?(gustDirection||direction)+' ':'')+num(d.wind_gust_mph,' mph');
+     live.querySelector('#live-gust').textContent=Number.isFinite(d.wind_gust_mph)&&d.wind_gust_mph<1?'Calm':(gustDirection||direction?(gustDirection||direction)+' ':'')+(window.DWLUnits?DWLUnits.formatWindMph(d.wind_gust_mph):num(d.wind_gust_mph,' mph'));
      live.querySelector('#live-observed-at').textContent=t.toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric'}).toUpperCase()+'\n'+when.toUpperCase()+' PT';
      live.hidden=false;
    }catch(e){live.hidden=true;console.warn('Live station unavailable; historical summary retained',e.message)}
  };
  refresh();
  setInterval(refresh,60*1000);
+ window.addEventListener('dwl-units',()=>{try{refresh()}catch(e){}});
 })();
 </script>
 <script>
