@@ -15,3 +15,14 @@ eq('axis steps', [0, .04, .3, .8, 1.7, 3.3, 8.4, 24].map(x => R.scale(x)).map(s 
 const real = JSON.parse(fs.readFileSync(path.join(__dirname, '../moraga_rainfall_10day.json'))), X = R.model(real, {});
 eq('published file: totals match the data', X.rows.map(r => r.total.toFixed(2)), X.rows.map(r => real.model_daily_inches[r.name].slice(0, 14).filter(v => v !== null).reduce((a, b) => a + b, 0).toFixed(2)));
 eq('chance color: dark blue, green, light green; missing has none', [0, 50, 100, null].map(R.chanceColor), ['rgb(28,54,112)', 'rgb(22,118,92)', 'rgb(150,240,160)', 'none']);
+const marks = totals => R.runMarks(totals.map(total => ({ total })));
+eq('wettest and driest run totals', marks([8.19, 4.92, 8.58, 5.4]), ['', 'dry', 'wet', '']);
+eq('ties mark every matching model', marks([8.19, 4.92, 8.19, 4.92, 6]), ['wet', 'dry', 'wet', 'dry', '']);
+eq('missing totals are ignored', marks([null, 1.2, undefined, 0.4, '']), ['', 'wet', '', 'dry', '']);
+eq('one model has no marks', marks([3.1]), ['']);
+eq('every shown total the same: no marks', marks([1.2, 1.2, 1.2]), ['', '', '']);
+eq('all 0.00: no marks', marks([0, 0.004, 0]), ['', '', '']);
+eq('0.00 is driest when another model has rain', marks([0, 0.004, 1.2, 0.8]), ['dry', 'dry', 'wet', '']);
+eq('compare the displayed hundredths', marks([1.004, 1.001, 2.006, 0.996]), ['dry', 'dry', 'wet', 'dry']);
+const shown = X.rows.map(r => +r.total.toFixed(2)), hi = Math.max(...shown), lo = Math.min(...shown);
+eq('published file: marks follow displayed run totals', R.runMarks(X.rows), shown.map(v => hi === lo ? '' : v === hi ? 'wet' : v === lo ? 'dry' : ''));
