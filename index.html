@@ -2643,7 +2643,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();
     }else visual.innerHTML='<h4>High and low · forecast versus observed</h4><p class="chart-meta">Awaiting verified observations and eligible archived forecasts. No values inferred.</p>';
    }
    root.innerHTML='<div style="overflow-x:auto"><table class="verification-table compact-comparison"><thead><tr><th>Source</th><th>High</th><th>Low</th></tr></thead><tbody>'+data.rows.filter(r=>!/^NAM$/i.test(r.label||'')&&!/Assistant\s*[·-]\s*(11 AM|9 PM)/i.test(r.label||'')).map(r=>'<tr'+(r.kind==='observed'?' class="comparison-observed"':'')+'><td title="'+esc((notes[r.status]||'Archived model forecast')+(timestamp(r)?' · '+timestamp(r):''))+'"><span class="comparison-source">'+esc(r.label)+'</span>'+(notes[r.status]?'<small class="comparison-note">'+esc(notes[r.status])+'</small>':'')+'</td><td>'+temp(r.high_f)+'</td><td>'+temp(r.low_f)+'</td></tr>').join('')+'</tbody></table></div><p style="font-size:12px">Forecasts archived before verification; recovered chat entries excluded from skill. Tap or hold a source for archive details. Updated '+esc(new Date(data.generated_utc).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+' PT.</p>';
-  }catch(e){root.textContent='Yesterday’s comparison will appear after the next hourly publication.';}
+  }catch(e){
+   const visual=document.getElementById('previous-day-visual');
+   if(visual)visual.innerHTML='<h4>High and low · forecast versus observed</h4><p class="chart-meta">Yesterday’s comparison will appear after the next publication.</p>';
+   root.textContent='Yesterday’s comparison will appear after the next publication.';
+  }
  }
  await previousDay();
  setInterval(previousDay,15*60*1000);
