@@ -43,17 +43,30 @@
         else if (!range && (x = l.match(/^\(([^()]{4,70})\)$/))) { range = x[1]; lines[j] = ''; }
         else if (issued && range) break;
       }
-      return { name: tidy(k.name.replace(/^PREV\b/, 'PREVIOUS')), issued: issued, at: at, range: range, blocks: blocks(lines.join('\n')) };
+      var parsed = blocks(lines.join('\n'));
+    if (/key messages/i.test(k.name)) parsed = parsed.slice().sort(function (a, b) { return locality(a.text) - locality(b.text); });
+    return { name: tidy(k.name.replace(/^PREV\b/, 'PREVIOUS')), issued: issued, at: at, range: range, blocks: parsed };
     }).filter(function (s) { return s.blocks.length && !/watches|warnings|advisories|aviation|marine|beach/i.test(s.name); });
     // When the forecast itself was last written: a new issue often changes only a section that is left out here.
     var at = secs.length && secs.every(function (s) { return s.at; }) ? Math.max.apply(null, secs.map(function (s) { return s.at; })) : null;
     return { headline: headline(secs), at: at, sections: secs };
   }
 
-  // The discussion has no headline of its own: use its first key message, or else its opening sentence.
+  // Prefer Bay Area / local key messages over distant burn-scar or far-coast items.
+  function locality(text) {
+    var t = String(text || '');
+    if (/bay area|san francisco|oakland|east bay|moraga|lamorinda|peninsula|marin|san pablo|diablo|bayshore/i.test(t)) return 0;
+    if (/pickett|plaskett|big sur|timber burn|santa lucia|burn area/i.test(t)) return 2;
+    return 1;
+  }
+
+  // The discussion has no headline of its own: use the most local key message, or else its opening sentence.
   function headline(secs) {
     var key = secs.find(function (s) { return /^key messages/i.test(s.name); }), t = '';
-    if (key) t = (key.blocks.find(function (b) { return b.kind !== 'head'; }) || {}).text || '';
+    if (key) {
+      var items = key.blocks.filter(function (b) { return b.kind !== 'head'; }).sort(function (a, b) { return locality(a.text) - locality(b.text); });
+      t = (items[0] || {}).text || '';
+    }
     if (!t) {
       var s = secs.find(function (x) { return !/aviation|marine|beaches|fire|climate|hydro/i.test(x.name) && x.blocks.some(function (b) { return b.kind === 'p'; }); });
       t = s ? s.blocks.find(function (b) { return b.kind === 'p'; }).text : '';

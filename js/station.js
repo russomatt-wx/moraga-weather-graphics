@@ -22,7 +22,7 @@
   var SCALE = [[28, [61, 140, 242]], [48, [62, 190, 226]], [66, [178, 204, 208]], [80, [226, 178, 92]], [98, [224, 142, 40]]];
   function tempColor(t) { var i = 1; while (i < SCALE.length - 1 && t > SCALE[i][0]) i++; var a = SCALE[i - 1], b = SCALE[i], f = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))); return 'rgb(' + a[1].map(function (v, k) { return Math.round(v + (b[1][k] - v) * f); }).join(',') + ')'; }
   function ramp(lo, hi) { var o = []; for (var i = 0; i <= 8; i++) o.push(tempColor(lo + (hi - lo) * i / 8) + ' ' + i * 12.5 + '%'); return 'linear-gradient(90deg,' + o.join(',') + ')'; }
-  var LIMIT = { temp: [-30, 130], dew: [-60, 100], rh: [0, 100], wind: [0, 150], gust: [0, 200], dir: [0, 360], press: [27, 32], rate: [0, 20], total: [0, 30], solar: [0, 1600], uv: [0, 16] };
+  var LIMIT = { temp: [-30, 130], dew: [-60, 100], rh: [0, 100], wind: [0, 150], gust: [0, 200], dir: [0, 360], press: [27, 32], rate: [0, 20], total: [0, 30], solar: [0, 1400], uv: [0, 16] };
   var S = { live: null, day: null, recent: [], hourly: [], daily: null, outlook: null, months: {}, rows: [], brief: null, failed: false, loaded: false };
   var set = { period: '24h', h24: false, auto: true, show: {} }; try { Object.assign(set, JSON.parse(localStorage.getItem('dwl-station-settings') || '{}')); } catch (e) { /* private browsing */ }
   C.set24(set.h24);
@@ -43,7 +43,8 @@
   var clean = function (k, v) { if (v === null || v === undefined || v === '') return null; v = Number(v); return ok(v) && v >= LIMIT[k][0] && v <= LIMIT[k][1] ? v : null; };
   var DASH = '<span class="na" title="No reading">—</span>', n = function (v, d) { return ok(v) ? v.toFixed(d) : DASH; };
   // The archive and Xweather report whole degrees; a tenth is shown only when the source measured it.
-  var deg = function (v, fine) { return ok(v) ? v.toFixed(fine ? 1 : 0) : DASH; }, fine = function (d) { return !!d && d.src !== 'archive'; };
+  var deg = function (v, fine) { if (!ok(v)) return DASH; var x = window.DWLUnits ? DWLUnits.tempF(v) : v; return x.toFixed(fine ? 1 : 0); }, fine = function (d) { return !!d && d.src !== 'archive'; };
+  var solarPct = function (solar, t) { var el = I.sunElevation(t), sky = I.clearSky(t); if (!(el >= 10) || !(sky >= 80) || !ok(solar)) return null; return Math.min(120, Math.round(solar / sky * 100)); };
   var sgn = function (v, d) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d); };
 
   // NWS heat index and wind chill; between them the air temperature is the feels-like temperature.
@@ -60,8 +61,9 @@
   function toRows(j) { return !j ? [] : j.rows.map(function (a) { var r = {}; j.cols.forEach(function (c, i) { r[c] = c === 't' ? a[i] : a[i]; }); r.feels = feels(r.temp, r.rh, r.wind); return r; }); }
   function dayRows(j) { var prev = null; return !j || !j.rows ? [] : j.rows.map(function (a) { var r = {}; j.cols.forEach(function (c, i) { r[c] = c === 't' ? a[i] : clean(c, a[i]); }); r.rain = ok(r.total) ? (prev !== null ? Math.max(0, r.total - prev) : r.total) : null; if (ok(r.total)) prev = r.total; r.feels = feels(r.temp, r.rh, r.wind); return r; }); }
   async function loadArchive() {
-    var v = '?t=' + Math.floor(Date.now() / 6e5), a = await Promise.all([quiet(get('station-data/recent.json' + v)), quiet(get('station-data/hourly.json' + v)), quiet(get('station-data/daily.json' + v)), quiet(get('moraga_outlook.json' + v))]);
-    if (a[0]) S.recent = toRows(a[0]); if (a[1]) S.hourly = toRows(a[1]); if (a[2]) S.daily = a[2]; if (a[3]) S.outlook = a[3];
+    var v = '?t=' + Math.floor(Date.now() / 6e5), a = await Promise.all([quiet(get('station-data/recent.json' + v)), quiet(get('station-data/hourly.json' + v)), quiet(get('station-data/daily.json' + v)), quiet(get('moraga_outlook.json' + v)), quiet(get('public/auto-outlooks.json' + v)), quiet(get('https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/chatgpt-outlooks/weather-outlooks.json' + v))]);
+    if (a[0]) S.recent = toRows(a[0]); if (a[1]) S.hourly = toRows(a[1]); if (a[2]) S.daily = a[2];
+    S.outlook = pickOutlook(a[4], a[5], a[3]);
   }
   async function loadLive() {
     if (PREVIEW) { S.live = PREVIEW.live; return; }
@@ -122,7 +124,17 @@
   var hd = function (ic, t, right, tag) { tag = tag || 'h2'; return '<div class="hd">' + (HIC[ic] ? hic(HIC[ic]) : icon(IC[ic])) + '<' + tag + '>' + t + '</' + tag + '>' + (right ? '<span class="cap">' + right + '</span>' : '') + '</div>'; };
   var kv = function (list) { return '<dl class="kv">' + list.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>'; };
   var ago = function (t) { return nowMin() - t < 1200 && dayKey(t) === dayKey(nowMin()) ? C.time(t) : C.fmt(t, { month: 'short', day: 'numeric' }) + ', ' + C.time(t); };
-  var zone = function (t) { return C.fmt(t, { timeZoneName: 'short' }).split(' ').pop(); };
+  var zone = function () { return 'PT'; };
+  function pickOutlook(auto, gpt, rules) {
+    var best = null, take = function (file, source) {
+      var e = file && file.outlooks && file.outlooks.Moraga; if (!e || !e.headline || !e.full_narrative) return;
+      var at = Date.parse(e.generated_at || file.generated_at || ''); if (!Number.isFinite(at) || Date.now() - at > 36 * 3600000) return;
+      if (!best || at > best.at) best = { headline: e.headline, text: e.full_narrative, written_utc: new Date(at).toISOString(), writer: source, at: at, digest: null };
+    };
+    take(gpt, 'ChatGPT outlook'); take(auto, 'Automatic outlook');
+    if (best) return best;
+    return rules || null;
+  }
 
   var ICONS = function (c, t) { return /mostly cloudy/i.test(t) ? 'cloudy' : c === 0 ? 'sun' : c === 1 ? 'mostlySun' : c === 2 ? 'partly' : c === 3 ? 'overcast' : c === 45 || c === 48 ? 'fog' : c >= 95 ? 'storm' : c >= 80 ? 'showers' : c === 65 ? 'heavyRain' : c === 61 ? 'slightRain' : c >= 61 && c < 70 ? 'rain' : c >= 51 && c < 60 ? 'drizzle' : c >= 71 ? 'snow' : null; };
   function hero(c) {
@@ -163,14 +175,14 @@
     var sun = '<div class="sun"><svg viewBox="0 0 160 90" role="img" aria-label="Solar radiation on a scale of 0 to 1100 watts per square metre"><defs><linearGradient id="sg" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="150" y2="0"><stop offset="0" stop-color="#b56a1c"/><stop offset=".55" stop-color="' + COL.solar + '"/><stop offset="1" stop-color="#f3cb74"/></linearGradient></defs><path d="M12 82A68 68 0 0 1 148 82" fill="none" class="tr" stroke-width="6" stroke-linecap="round"/>' + (ok(c.solar) && c.solar > 5 ? '<path d="M12 82A68 68 0 0 1 ' + pt(F(c.solar), 68) + '" fill="none" stroke="url(#sg)" stroke-width="6" stroke-linecap="round"/>' : '') + (ok(t.solar) && t.solar > 0 ? '<path class="mx" d="M' + pt(F(t.solar), 62) + 'L' + pt(F(t.solar), 74) + '" stroke-width="1.8" stroke-linecap="round"/>' : '') + '</svg><div class="mid"><p class="big num">' + n(c.solar, 0) + '<small>W/m²</small></p></div></div>';
     return '<div class="inst"><article class="card">' + hd('wind', 'Wind') + '<p class="big num">' + n(c.wind, c.fine ? 1 : 0) + '<small>mph</small></p><p class="lbl">' + (calm ? 'Calm' : ok(c.dir) ? 'From ' + C.compass(c.dir) + ', ' + Math.round(c.dir) + '°' : 'Direction not reported') + '</p>' + dial(c) + kv([['Gust now', ok(c.gust) ? U(c.gust.toFixed(c.fine ? 1 : 0), 'mph') : DASH], ['Max gust', ok(t.gust) ? U(t.gust.toFixed(t.full ? 1 : 0), 'mph') : DASH]]) + '</article>' +
       '<article class="card rainc">' + hd('rain', 'Rainfall') + '<div class="now"><div><p class="big num">' + n(t.rain, 2) + '<small>in</small></p><p class="lbl" style="text-align:left">Today</p></div><p class="lbl num"><b>' + (ok(c.rate) ? c.rate.toFixed(2) + ' in/hr' : 'Not reported') + '</b>Rate now</p></div>' + hourly() + '<dl class="cells">' + cell(active ? 'Current event' : e ? 'Event, ' + C.fmt(e.start, { month: 'short', day: 'numeric' }) : 'Last event', e ? amt(e.total) : DASH) + cell('This week', amt(sum(P[2].days))) + cell('This month', amt(sum(P[3].days))) + cell('Water year', amt(sum(span(waterYear(today), today)))) + cell('Calendar ' + today.slice(0, 4), amt(sum(P[4].days))) + '</dl></article>' +
-      '<article class="card">' + hd('solar', 'Solar') + sun + '<p class="lbl sunl">' + (ok(c.solar) ? (e0 < 0 ? 'Sun is down' : Math.round(c.solar / Math.max(1, I.clearSky(c.t)) * 100) + '% of clear sky') : 'Not reported') + '</p>' + kv([['Max today', ok(t.solar) ? U(Math.round(t.solar), 'W/m²') : DASH], ['UV index', n(c.uv, 0)], ['Max UV', n(t.uv, 0)]]) + '</article></div>';
+      '<article class="card">' + hd('solar', 'Solar') + sun + '<p class="lbl sunl">' + (ok(c.solar) ? (e0 < 0 ? 'Sun is down' : (solarPct(c.solar, c.t) == null ? 'Sun is low' : solarPct(c.solar, c.t) + '% of clear sky')) : 'Not reported') + '</p>' + kv([['Max today', ok(t.solar) ? U(Math.round(t.solar), 'W/m²') : DASH], ['UV index', n(c.uv, 0)], ['Max UV', n(t.uv, 0)]]) + '</article></div>';
   }
   var inch = function (v) { return ok(v) ? v.toFixed(2) + ' in' : DASH; };
   function outlook() {
     var o = S.outlook; if (!o || !o.text) return '';
     var w = Math.floor(Date.parse(o.written_utc) / 6e4), old = nowMin() - w > 18 * 60, D = o.digest, open = true; try { open = localStorage.getItem('dwl-outlook-open') !== '0'; } catch (e) { /* default open */ }
     var run = D ? Math.floor(Date.parse(D.sources.rain_and_temperature) / 6e4) : null;
-    return '<details class="card outlook" id="outlook"' + (open ? ' open' : '') + '><summary><div class="hd">' + hic('outlook') + '<h2>Weather Outlook</h2><span class="chev"></span></div><h3>' + esc(o.headline) + '</h3></summary><div class="cols"><div><p class="prose">' + esc(o.text) + '</p><p class="cap foot' + (old ? ' stale' : '') + '">' + (old ? 'Older discussion, written ' : 'Written ') + ago(w) + (run ? ' from guidance retrieved ' + ago(run) : '') + '.</p></div>' +
+    return '<details class="card outlook" id="outlook"' + (open ? ' open' : '') + '><summary><div class="hd">' + hic('outlook') + '<h2>Weather Outlook</h2><span class="chev"></span></div><h3>' + esc(o.headline) + '</h3></summary><div class="cols"><div><p class="prose">' + esc(o.text) + '</p><p class="cap foot' + (old ? ' stale' : '') + '">' + esc(o.writer || 'Outlook') + ' · ' + (old ? 'Older discussion, written ' : 'Written ') + ago(w) + ' PT' + (run ? ' from guidance retrieved ' + ago(run) : '') + '.</p></div>' +
       (D ? '<details class="more" id="basis"' + (window.innerWidth >= 900 ? ' open' : '') + '><summary>Guidance behind this discussion</summary><div id="ob"></div><p class="note">Bars show the blended rain amount for each day; tap one for the model range. Blend of ' + D.sources.models.map(esc).join(', ') + '. ' + (o.nws_discussion_utc ? 'NWS Bay Area discussion of ' + ago(Math.floor(Date.parse(o.nws_discussion_utc) / 6e4)) + ' was used as reference. ' : '') + 'Written by ' + (o.writer === 'rules' ? 'the built-in rules' : esc(o.writer)) + '. The text is rewritten when storm timing, rain, wind or temperature guidance shifts meaningfully.</p></details>' : '') + '</div></details>';
   }
   function drawBasis() { var el = $('ob'), D = S.outlook && S.outlook.digest; if (!el || !D) return; C.bars(el, { h: 170, label: 'Blended rain by day', color: COL.rain, values: true, name: 'Expected', labelWidth: 34, items: D.days.map(function (d) { return { label: dname(d.date, { weekday: 'short' }), title: dname(d.date, { weekday: 'long', month: 'short', day: 'numeric' }), v: d.rain, extra: 'Models range ' + d.model_low.toFixed(2) + ' to ' + d.model_high.toFixed(2) + ' in' }; }) }); }
@@ -236,7 +248,7 @@
     }
     if (g === 'sun') {
       var uv = m === 'uv', u = uv ? '' : 'W/m²', list = D.map(function (d) { return { d: d, v: peakOf(d, m) }; }), pk = list.reduce(function (a, b) { return ok(b.v) && (!a || b.v > a.v) ? b : a; }, null), t = midnight(dayKey(nowMin()));
-      x.stats = [['Current', U(c[m], 0, u)], ['Max today', U(last[m], 0, u)]]; if (long) x.stats.push(['Period max', pk ? U(pk.v, 0, u) : DASH]); else if (!uv) x.stats.push(['Of clear sky', ok(c.solar) && I.sunElevation(c.t) > 0 ? Math.round(c.solar / Math.max(1, I.clearSky(c.t)) * 100) + '<small>%</small>' : DASH]);
+      x.stats = [['Current', U(c[m], 0, u)], ['Max today', U(last[m], 0, u)]]; if (long) x.stats.push(['Period max', pk ? U(pk.v, 0, u) : DASH]); else if (!uv) x.stats.push(['Of clear sky', solarPct(c.solar, c.t) == null ? DASH : solarPct(c.solar, c.t) + '<small>%</small>']);
       x.key = []; x.note = long ? 'Highest reading each day' : 'Today, five-minute readings'; x.wait = long && !!S.day && !list.some(function (y) { return !y.d.partial && ok(y.v); }) && !S.monthsDone;
       x.draw = long ? { type: 'bars', label: uv ? 'Daily maximum UV index' : 'Daily maximum solar radiation', name: uv ? 'Max UV index' : 'Max solar', unit: u, digits: 0, span: uv ? 5 : 200, color: COL.solar, values: D.length <= 8, labelWidth: 46, items: list.map(function (y) { return { label: D.length <= 8 ? dname(y.d.d, { weekday: 'short' }) : dname(y.d.d), title: dname(y.d.d, { weekday: 'long', month: 'short', day: 'numeric' }), v: y.v, extra: y.d.partial ? 'So far today' : '' }; }) }
         : { rows: S.day ? S.rows.filter(function (r) { return r.t >= t; }) : [], t0: t + 300, t1: t + 1260, step: 5, zero: 1, span: uv ? 5 : 200, peak: uv ? null : m, label: uv ? 'UV index today' : 'Solar radiation today', unit: u, series: [{ k: m, name: uv ? 'UV index' : 'Solar', color: COL.solar, area: 1, digits: 0 }], none: 'Appears when the live station feed is connected.' };
@@ -346,7 +358,8 @@
   var busy = false;
   async function refresh(all) { if (busy) return; busy = true; $('refresh').classList.add('spin'); try { await Promise.all([loadLive(), all ? loadArchive() : null]); S.loaded = true; merge(); render(); } finally { busy = false; $('refresh').classList.remove('spin'); } }
   function dialogs() {
-    $('dlg-set').innerHTML = '<h2>Settings</h2><label class="row">Appearance<select id="s-t"><option value="navy">Navy</option><option value="black">Black</option><option value="light">Light</option></select></label><label class="row">Graphs open on<select id="s-p">' + PER.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label><label class="row">24-hour clock<input type="checkbox" id="s-c"></label><label class="row"><span>Refresh automatically<small>Every five minutes while open</small></span><input type="checkbox" id="s-a"></label><h3>More from the site</h3>' + [['hrrr.html', 'RRFS and HRRR', '48-hour short-range models'], ['scorecard.html', 'Forecast scorecard', 'How the forecasts have verified']].map(function (x) { return '<a class="row" href="' + x[0] + '"><span>' + x[1] + '<small>' + x[2] + '</small></span></a>'; }).join('') + '<button class="done">Done</button>';
+    $('dlg-set').innerHTML = '<h2>Settings</h2><label class="row">Appearance<select id="s-t"><option value="navy">Navy</option><option value="black">Black</option><option value="light">Light</option></select></label><label class="row">Temperature<select data-units-temp><option value="F">°F</option><option value="C">°C</option></select></label><label class="row">Wind<select data-units-wind><option value="mph">mph</option><option value="kt">knots</option></select></label><label class="row">Graphs open on<select id="s-p">' + PER.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label><label class="row">24-hour clock<input type="checkbox" id="s-c"></label><label class="row"><span>Refresh automatically<small>Every five minutes while open</small></span><input type="checkbox" id="s-a"></label><h3>More from the site</h3>' + [['hrrr.html', 'RRFS and HRRR', '48-hour short-range models'], ['scorecard.html', 'Forecast scorecard', 'How the forecasts have verified']].map(function (x) { return '<a class="row" href="' + x[0] + '"><span>' + x[1] + '<small>' + x[2] + '</small></span></a>'; }).join('') + '<button class="done">Done</button>';
+    if (window.DWLUnits) DWLUnits.bindControls($('dlg-set'));
     $('s-p').value = set.period; $('s-c').checked = set.h24; $('s-a').checked = set.auto;
     $('s-t').onchange = function () { // the same saved choice the Local page uses
       var t = this.value, d = document.documentElement; if (t === 'navy') delete d.dataset.theme; else d.dataset.theme = t; try { if (t === 'navy') localStorage.removeItem('dwl-theme'); else localStorage.setItem('dwl-theme', t); } catch (e) { /* not saved */ }

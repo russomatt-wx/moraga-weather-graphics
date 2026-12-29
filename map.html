@@ -10,13 +10,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
-<link rel="stylesheet" href="css/map.css?v=25"><link rel="stylesheet" href="css/site-nav.css?v=6">
+<link rel="stylesheet" href="css/map.css?v=26"><link rel="stylesheet" href="css/site-nav.css?v=7">
 </head>
 <body>
 <div id="map" role="application" aria-label="Weather map of California. Tap anywhere for conditions there."></div>
 
 <div class="tm-top">
- <div class="dsn-host" id="dwl-sitenav" data-page="map" data-compact="1"></div><script src="js/site-nav.js?v=7"></script>
+ <div class="dsn-host" id="dwl-sitenav" data-page="map" data-compact="1"></div><script src="js/place.js?v=1"></script><script src="js/site-nav.js?v=8"></script>
  <div class="tm-bar">
   <a class="tm-btn glass" id="tm-back" href="index.html#local" aria-label="Back to Local Weather"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
   <div class="tm-title glass">
@@ -24,6 +24,7 @@
    <div class="tm-title-txt"><b id="tm-name">Temperature</b><span class="tm-when" id="tm-when"><span class="tm-dot"></span>Loading…</span></div>
   </div>
   <button class="tm-btn glass" id="tm-locate" type="button" aria-label="Show conditions at my location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button class="tm-btn glass" id="tm-units" type="button" aria-label="Units" title="Units">°F</button>
  </div>
  <div class="tm-ext" id="tm-ext" aria-label="Extremes in view"></div>
 </div>
@@ -68,5 +69,7 @@
 <script src="js/vendor/leaflet-1.9.4.js"></script>
 <script src="js/vendor/protomaps-leaflet-5.1.0.js?v=navy4"></script>
 <script src="js/locations.js?v=5"></script>
-<script src="js/map.js?v=52"></script>
+<script src="js/place.js?v=1"></script>
+<script src="js/units.js?v=1"></script>
+<script src="js/map.js?v=53"></script>
 </body></html>

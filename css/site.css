@@ -323,6 +323,8 @@ main .card .chart-viewport img { background: transparent; border-radius: 12px; }
 
 /* Outlook source line */
 .public-outlook-source { margin-top: 16px; font-size: 12px; letter-spacing: .035em; color: var(--muted); }
+.dwl-units-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.dwl-units-row select { min-height: 36px; }
 .public-outlook-source:empty { display: none; }
 #public-shell .public-hour-rain { min-height: 1.2em; font-size: 12px; color: var(--rain); }
 #public-shell .public-notice { margin: 6px 4px 0; padding: 0; border: 0; font-size: 11px; letter-spacing: .04em; color: var(--muted); }
@@ -1433,7 +1435,8 @@ body::after { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-ev
 #public-shell .dwl-now-temp .dwl-cc-deg { font-size: .52em; top: -.62em; margin-left: 2px; font-weight: 500; }
 #public-shell .dwl-now-cond { margin-top: 2px; font-size: clamp(21px, 6vw, 28px); font-weight: 650; color: #f2f8ff; line-height: 1.15; }
 #public-shell .dwl-now-hl { margin-top: 6px; font-size: clamp(18px, 5vw, 23px); font-weight: 600; color: #8fc6f2; white-space: pre; }
-#public-shell .dwl-now-icon { flex: none; display: flex; }
+#public-shell .dwl-now-icon { flex: none; display: flex; pointer-events: none; }
+#public-shell .dwl-now-alerts, #public-shell .dwl-now-alerts .dwl-push-btn, #public-shell #public-alerts { position: relative; z-index: 3; }
 #public-shell .dwl-now-icon .dwl-icon { width: clamp(118px, 36vw, 170px) !important; height: auto !important; max-height: 150px; object-fit: contain; filter: drop-shadow(0 8px 22px rgba(255, 190, 70, .28)) drop-shadow(0 4px 10px rgba(0, 0, 0, .35)); }
 #public-shell .dwl-now-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 16px; padding: 13px 4px; border-radius: 18px; border: 1px solid rgba(120, 190, 255, .28);
   background: linear-gradient(180deg, rgba(40, 90, 150, .32), rgba(14, 40, 78, .38)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
@@ -1753,7 +1756,7 @@ body #public-shell .dwl-panel .dwl-days > .dwl-day .dwl-holiday b { font-size: 1
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #public-shell .dwl-panel.public-outlook .dwl-panel-h h2 { font-size: clamp(20px, 5.8vw, 25px) !important; background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: #f1f6fb !important; }
 #public-shell .dwl-panel.public-outlook .public-outlook-headline { text-shadow: none !important; }
-#public-shell .public-outlook-source { display: none !important; }
+#public-shell .public-outlook-source { display: block !important; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
 /* Sunrise / sunset / rainfall: outline icons in the same style as the tile icons */
 #public-shell .dwl-now-row .dwl-line-ic { width: clamp(26px, 7.4vw, 32px) !important; height: clamp(26px, 7.4vw, 32px) !important; margin-right: 3px;
   filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 45%, transparent)) !important; }
@@ -2077,7 +2080,7 @@ html[data-theme="light"] #public-shell .public-hourly .public-hour:not(.is-sun) 
 html[data-theme="light"] #public-shell .public-hourly .public-hour, html[data-theme="light"] #public-shell .public-hourly .public-hour strong:not(.public-hour-temp) { color: #0d2236 !important; }
 html[data-theme="light"] #public-shell .public-hourly .public-hour-day { color: #4a6a86 !important; }
 html[data-theme="light"] #public-shell .public-hourly .public-hour-wind { color: #2c4357 !important; border-top-color: rgba(30, 70, 110, .14) !important; }
-html[data-theme="light"] #public-shell .public-hourly .public-hour-temp { filter: saturate(1.4) brightness(.8) !important; }
+html[data-theme="light"] #public-shell .public-hourly .public-hour-temp { filter: none !important; color: color-mix(in srgb, var(--hour-color, #1a6f9a) 28%, #0d2236) !important; }
 html[data-theme="light"] #public-shell .public-hourly .public-hour-rain { color: #0a7fb8 !important; }
 html[data-theme="light"] #public-shell .public-hourly .public-hour-qpf .dwl-qpf-col span { color: #0a6f9e !important; }
 /* 10-day */

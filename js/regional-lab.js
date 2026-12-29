@@ -147,7 +147,7 @@
       '<article class="card rl-card rm-card">' + DWLRain.head() + '<div id="rl-c-rain" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '<article class="card rl-card"><h3>Upper air · 10 days</h3><div id="rl-c-up" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '<article class="card rl-card"><h3>Marine layer · 4 days</h3><div id="rl-c-marine" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
-      '<article class="card rl-card"><h3>Which model is best here?</h3><div id="rl-acc" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
+      '<article class="card rl-card"><h3>Which model is best here?</h3><p class="rl-sub">Most accurate, last verified days · local holdout</p><div id="rl-acc" class="rl-body"><p class="rl-empty">Loading…</p></div></article>' +
       '</div>';
     var put = function (el, html) { if (state.id === id) { var e = document.getElementById(el); if (e) e.innerHTML = html; } };
     var pending = '<p class="rl-empty">Chart data for ' + esc(name) + ' is being prepared — check back shortly.</p>';
@@ -194,7 +194,7 @@
     var cut = rawAll > 0 ? Math.round((1 - corAll / rawAll) * 100) : 0;
     return '<p class="rl-sub">How far off each model\'s next-day forecast has been here, on average, over the last ' + most + ' days. <b>Shorter bar = more accurate.</b></p>' +
       '<ol class="rl-rank">' + rows.map(function (r, k) {
-        return '<li' + (k === 0 ? ' class="best"' : '') + '><span class="rk-n">' + (k + 1) + '</span><span class="rk-body"><span class="rk-top"><span class="rk-m">' + esc(r.m) + (k === 0 ? ' <em>Most accurate</em>' : '') + '</span><span class="rk-v">±' + r.avg.toFixed(1) + '°</span></span>' +
+        return '<li' + (k === 0 ? ' class="best"' : '') + '><span class="rk-n">' + (k + 1) + '</span><span class="rk-body"><span class="rk-top"><span class="rk-m">' + esc(r.m) + (k === 0 ? ' <em>Most accurate, last ' + most + ' days</em>' : '') + '</span><span class="rk-v">±' + r.avg.toFixed(1) + '°</span></span>' +
           '<span class="rk-bar"><i style="width:' + Math.max(4, r.avg / top * 100).toFixed(0) + '%"></i></span>' +
           '<span class="rk-hl">Highs off by ' + r.hc.toFixed(1) + '° · Lows off by ' + r.lc.toFixed(1) + '°</span></span></li>';
       }).join('') + '</ol>' +

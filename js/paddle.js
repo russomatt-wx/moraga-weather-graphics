@@ -41,7 +41,9 @@
   const chopTxt = (b) => b.chop_ft == null ? (b.wind != null ? 'Calm' : '—') : b.chop_ft < .5 ? 'Under ½ ft' : '~' + (Math.round(b.chop_ft * 2) / 2) + ' ft';
   // Tidal current: + flood, - ebb (knots). Under 0.3 kt reads as slack.
   const currentTxt = (b) => b.current_kt == null ? null : Math.abs(b.current_kt) < 0.3 ? 'Slack' : (b.current_kt > 0 ? 'Flood ' : 'Ebb ') + Math.abs(b.current_kt).toFixed(1);
-  const wind = (b) => (b.dir ? b.dir + ' ' : '') + (b.gust > b.wind + 2 ? b.wind + '–' + b.gust : b.wind) + ' mph';
+  const windUnit = () => (window.DWLUnits ? DWLUnits.windUnit() : 'mph');
+  const windVal = (n) => window.DWLUnits ? Math.round(DWLUnits.windMph(n)) : n;
+  const wind = (b) => (b.dir ? b.dir + ' ' : '') + (b.gust > b.wind + 2 ? windVal(b.wind) + '–' + windVal(b.gust) : windVal(b.wind)) + ' ' + windUnit();
   const waves = (b) => b.wave_ft == null ? null : b.wave_ft + ' ft' + (b.period_s ? ' @ ' + b.period_s + 's' : '') + (b.swell_dir ? ' ' + b.swell_dir : '');
 
   function current(spot, now) {
@@ -97,7 +99,7 @@
     return '<details class="pad-card r' + c.rating + '" data-id="' + esc(spot.id) + '"' + (openCards.has(spot.id) ? ' open' : '') + '>' +
       '<summary><header><div><h3>' + esc(spot.city ? spot.name : spot.name.split(' · ').pop()) + '</h3><p class="pad-city">' + esc(spot.city || spot.name.split(' · ')[0]) + (c.air_f != null ? ' <span class="pad-temp-l">· ' + c.air_f + '° air</span>' : '') + '</p>' +
       (nAlerts.length ? '<p class="pad-brief-alert ' + level(nAlerts[0]) + '">⚠ ' + esc(nAlerts.join(' · ')) + '</p>' : '') + '</div>' +
-      '<div class="pad-rate"><span class="pad-pill r' + c.rating + '">' + LABEL[c.rating] + '</span><small>' + esc(c.why) + '</small></div></header><div class="pad-stats">' + stats + '</div><span class="pad-more">' + SVG(WAVE_P) + '<span class="pad-more-open">Tides &amp; 3-day forecast</span><span class="pad-more-close">Hide details</span><i aria-hidden="true">⌄</i></span></summary>' +
+      '<div class="pad-rate"><span class="pad-pill r' + c.rating + '">' + LABEL[c.rating] + '</span><small>' + esc(c.why) + ' · ' + esc(dayName(parse(c.time), now) + ' ' + clock(parse(c.time))) + '</small></div></header><div class="pad-stats">' + stats + '</div><span class="pad-more">' + SVG(WAVE_P) + '<span class="pad-more-open">Tides &amp; 3-day forecast</span><span class="pad-more-close">Hide details</span><i aria-hidden="true">⌄</i></span></summary>' +
       '<div class="pad-body"><p class="pad-kind">' + (spot.kind === 'coast' ? 'Open coast' : 'Protected water') + '</p>' +
       (spot.water_src ? '<p class="pad-water-src">Water temperature: ' + esc(spot.water_src.name) + (spot.water_src.miles != null ? ', ' + spot.water_src.miles + ' mi away' : '') + (spot.water_src.observed ? ' · read ' + clock(parse(spot.water_src.observed)) : '') + '</p>' : '') +
       (alerts ? '<div class="pad-alerts">' + alerts + '</div>' : '') +
@@ -131,7 +133,7 @@
     const kind = warn ? 'Warning' : items.every((a) => /advisory/i.test(a.event)) ? 'Advisor' : 'Alert';
     const head = items.length + ' Active ' + (kind === 'Advisor' ? (items.length === 1 ? 'Advisory' : 'Advisories') : kind + (items.length === 1 ? '' : 's'));
     const now = Date.now();
-    return '<div class="pad-alertlist">' + items.map((a) => {
+    const list = items.map((a) => {
       const upcoming = a.onset && Date.parse(a.onset) > now;
       const t = upcoming ? 'Starts ' + when(a.onset) + (a.ends ? ' · until ' + when(a.ends) : '') : a.ends ? 'Until ' + when(a.ends) : 'In effect';
       const text = String(a.description || a.headline || '').replace(/\n(?!\n)/g, ' ').replace(/\n{2,}/g, '\n').replace(/^ *\* ?([A-Z][A-Z ]+?)\.\.\./gm, (m, k) => k[0] + k.slice(1).toLowerCase() + ': ').trim();
@@ -140,7 +142,8 @@
         '<span class="dwl-alert-title">' + esc(a.event) + '</span><span class="dwl-alert-when">' + esc(t) + '</span>' +
         '<span class="pad-alert-spots">' + esc(a.spots.join(' · ')) + '</span></span><span class="dwl-alert-chev" aria-hidden="true">⌄</span></summary>' +
         (text ? '<div class="dwl-alert-body"><p>' + esc(text) + '</p></div>' : '') + '</details>';
-    }).join('') + '</div>';
+    }).join('');
+    return '<details class="pad-alertbar' + (warn ? ' is-warning' : '') + '"' + (alertsOpen ? ' open' : '') + '><summary><span class="pad-alertbar-ic" aria-hidden="true">' + ICON + '</span><b>' + esc(head) + '</b><span class="pad-alertbar-list">' + esc(items.map((a) => short(a.event)).join(' · ')) + '</span><i aria-hidden="true">⌄</i></summary><div class="pad-alertbar-body pad-alertlist">' + list + '</div></details>';
   }
 
   let data = null, area = '';

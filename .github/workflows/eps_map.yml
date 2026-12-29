@@ -45,6 +45,24 @@ jobs:
           export LAST_INIT=$(curl -sf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/map-eps/norcal_eps.json" | python3 -c "import json,sys;print(json.load(sys.stdin)['init_utc'])" 2>/dev/null || true)
           echo "published run: ${LAST_INIT:-none}"
           python scripts/eps_map.py
+          # A skip used to look healthy even when a newer ECMWF cycle was already out.
+          if [ ! -f map-eps/norcal_eps.json ]; then
+            curl -sf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/map-eps/norcal_eps.json" -o /tmp/norcal_eps.json || true
+            python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          init = os.environ.get("LAST_INIT") or ""
+          try:
+              published = datetime.strptime(init.replace("Z", ""), "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
+          except ValueError:
+              published = None
+          now = datetime.now(timezone.utc)
+          age_h = (now - published).total_seconds() / 3600 if published else 999
+          print("published run age hours:", round(age_h, 1))
+          if age_h > 20:
+              raise SystemExit("Map forecast run is stale (" + (init or "missing") + "); rebuild required")
+          PY
+          fi
       - name: Update the calibration
         env:
           BACKFILL: ${{ inputs.backfill_days || 0 }}

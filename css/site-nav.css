@@ -61,4 +61,11 @@ html.dsn-bar.dsn-scrolled::before { opacity: 1; } html.dsn-bar[data-theme="black
   html[data-theme="light"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) { --dsn-bar: #fff; --dsn-bar-line: rgba(14, 140, 190, .28); --dsn-bar-ink: #56708a; --dsn-bar-on: #0a7fae; }
   html[data-theme="light"] .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs { background: var(--dsn-bar); }
 }
+@media (max-height: 500px) and (orientation: landscape) {
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact) { flex-direction: row; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 4px; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-mark { width: 3.4em; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-wm { font-size: 1.35em; }
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tag { display: none; }
+  html:is(.dsn-bar, .dsn-bar-map) { --dsn-bar-h: 44px; }
+}
 @media print { .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs { display: none; } }
