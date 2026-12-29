@@ -183,43 +183,91 @@ async function airportPressure(id, log) {
     return Number.isFinite(t) && Date.now() - t < 80 * 60000 && Number.isFinite(pa) ? Math.round(pa / 3386.39 * 100) / 100 : null;
   } catch (_) { log.push(id + ' pressure error'); return null; }
 }
+// Public NWS stations often report about once an hour, and the newest report is sometimes missing temperature.
+// Keep a reading for up to 3 hours and look back through recent reports when the latest one has no temperature.
+const PUBLIC_MAX_AGE_MS = 180 * 60000;
+// The estimate job is hourly, but GitHub often skips runs, so a 3-hour cutoff left towns with no station blank.
+const ESTIMATE_MAX_AGE_MS = 8 * 3600000;
+const NEAR_FALLBACK_MI = 15;
+function milesApart(a, b, c, d) { return Math.hypot((a - c) * 69, (b - d) * 69 * Math.cos(a * Math.PI / 180)); }
+function usablePublic(p) {
+  const t = Date.parse(p?.timestamp || ''), temp = p?.temperature?.value;
+  return Number.isFinite(t) && Number.isFinite(temp) && Date.now() - t <= PUBLIC_MAX_AGE_MS && t <= Date.now() + 5 * 60000 ? p : null;
+}
+async function readPublicStation(id, log) {
+  try {
+    const r = await fetch('https://api.weather.gov/stations/' + id + '/observations/latest', { headers: NWS_HEADERS, cf: { cacheTtl: 300, cacheEverything: true } });
+    if (r.ok) { const p = usablePublic((await r.json()).properties || {}); if (p) return p; }
+    else log.push(id + ' http ' + r.status);
+  } catch (_) { log.push(id + ' error'); }
+  try {
+    const r = await fetch('https://api.weather.gov/stations/' + id + '/observations?limit=8', { headers: NWS_HEADERS, cf: { cacheTtl: 300, cacheEverything: true } });
+    if (!r.ok) { log.push(id + ' recent http ' + r.status); return null; }
+    for (const f of (await r.json()).features || []) { const p = usablePublic(f.properties || {}); if (p) return p; }
+    log.push(id + ' stale');
+  } catch (_) { log.push(id + ' recent error'); }
+  return null;
+}
+function publicBody(s, p) {
+  const t = Date.parse(p.timestamp), rh = Number.isFinite(p.relativeHumidity?.value) ? Math.round(p.relativeHumidity.value) : null;
+  return { station: s.id, station_name: s.name, station_distance_mi: s.miles, station_selection: 'public', source: 'Public station (NWS)', observed_utc: new Date(t).toISOString(),
+    observation_age_min: Math.max(0, Math.round((Date.now() - t) / 60000)),
+    temperature_f: c2f(p.temperature.value), dew_point_f: c2f(p.dewpoint?.value), humidity_pct: rh,
+    wind_mph: kmh2mph(p.windSpeed?.value) ?? 0, wind_direction_deg: p.windDirection?.value ?? null, wind_gust_mph: kmh2mph(p.windGust?.value),
+    pressure_inhg: Number.isFinite(p.barometricPressure?.value) ? Math.round(p.barometricPressure.value / 3386.39 * 100) / 100 : null };
+}
 async function publicObservation(city, log) {
   let [choice, health] = await Promise.all([siteJson('verification/public_stations.json', 3600), siteJson('verification/public_station_health.json', 3600)]);
   // A location added within the hour isn't in the cached list yet: read a fresh copy.
   if (choice && !choice[city]) choice = await siteJson('verification/public_stations.json?for=' + city, 300) || choice;
-  const dropped = new Set((health?.stations || []).filter((s) => s.town === city && s.status === 'drop').map((s) => s.station));
+  const dropped = new Set((health?.stations || []).filter((s) => s.status === 'drop').map((s) => s.station));
   const list = (choice?.[city]?.stations || []).filter((s) => !dropped.has(s.id));
-  const nowcast = async () => { const n = await siteJson('nowcast_current.json', 600), e = n?.towns?.[city]; return e && Number.isFinite(e.estimate_f) && Date.now() - Date.parse(e.valid_utc) < 3 * 3600000 ? e : null; };
+  const nowcast = async () => { const n = await siteJson('nowcast_current.json', 600), e = n?.towns?.[city]; return e && Number.isFinite(e.estimate_f) && Date.now() - Date.parse(e.valid_utc) < ESTIMATE_MAX_AGE_MS ? e : null; };
+  const fillHumidity = async (out) => {
+    // Some public stations (fire-weather sites) don't report humidity: take it from NOAA's estimate.
+    if (out.humidity_pct == null) { const e = await nowcast(); if (e && Number.isFinite(e.humidity_pct)) { out.humidity_pct = Math.round(e.humidity_pct); out.humidity_station = 'NOAA RTMA'; } }
+    if (!Number.isFinite(out.dew_point_f) || out.humidity_station) out.dew_point_f = dewF(out.temperature_f, out.humidity_pct);
+    return out;
+  };
   let out = null;
-  for (const s of list) {
-    try {
-      const r = await fetch('https://api.weather.gov/stations/' + s.id + '/observations/latest', { headers: NWS_HEADERS, cf: { cacheTtl: 300, cacheEverything: true } });
-      if (!r.ok) { log.push(s.id + ' http ' + r.status); continue; }
-      const p = (await r.json()).properties || {};
-      const t = Date.parse(p.timestamp || ''), temp = p.temperature?.value;
-      if (!Number.isFinite(t) || Date.now() - t > 80 * 60000 || !Number.isFinite(temp)) { log.push(s.id + ' stale'); continue; }
+  const tryList = async (stations) => {
+    for (const s of stations) {
+      const p = await readPublicStation(s.id, log);
+      if (!p) continue;
       const rh = Number.isFinite(p.relativeHumidity?.value) ? Math.round(p.relativeHumidity.value) : null;
       if (out) { // filling humidity only: a nearby station that measures it
         if (rh != null && s.miles <= 6) { out.humidity_pct = rh; out.humidity_station = s.id; }
         if (out.humidity_pct != null) break; else continue;
       }
-      out = { station: s.id, station_name: s.name, station_distance_mi: s.miles, station_selection: 'public', source: 'Public station (NWS)', observed_utc: new Date(t).toISOString(),
-        temperature_f: c2f(temp), dew_point_f: c2f(p.dewpoint?.value), humidity_pct: rh,
-        wind_mph: kmh2mph(p.windSpeed?.value) ?? 0, wind_direction_deg: p.windDirection?.value ?? null, wind_gust_mph: kmh2mph(p.windGust?.value),
-        pressure_inhg: Number.isFinite(p.barometricPressure?.value) ? Math.round(p.barometricPressure.value / 3386.39 * 100) / 100 : null };
+      out = publicBody(s, p);
       if (rh != null) break;
-    } catch (_) { log.push(s.id + ' error'); }
-  }
-  if (out) {
-    // Some public stations (fire-weather sites) don't report humidity: take it from NOAA's estimate.
-    if (out.humidity_pct == null) { const e = await nowcast(); if (e && Number.isFinite(e.humidity_pct)) { out.humidity_pct = Math.round(e.humidity_pct); out.humidity_station = 'NOAA RTMA'; } }
-    if (!Number.isFinite(out.dew_point_f) || out.humidity_station) out.dew_point_f = dewF(out.temperature_f, out.humidity_pct);
-    return out;
+    }
+  };
+  await tryList(list);
+  if (out) return fillHumidity(out);
+  // No listed station is reporting: use the nearest other public station already chosen for a nearby town.
+  const here = TOWN_COORDS[city] || choice?.[city]?.point;
+  if (here && choice) {
+    const seen = new Set(list.map((s) => s.id)), near = [];
+    for (const [town, info] of Object.entries(choice)) {
+      if (town.startsWith('_') || !info || !Array.isArray(info.stations)) continue;
+      for (const s of info.stations) {
+        if (!s?.id || seen.has(s.id) || dropped.has(s.id) || !Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+        const d = milesApart(here[0], here[1], s.lat, s.lon);
+        if (d <= NEAR_FALLBACK_MI) { seen.add(s.id); near.push({ ...s, miles: Math.round(d * 100) / 100 }); }
+      }
+    }
+    near.sort((a, b) => a.miles - b.miles);
+    await tryList(near.slice(0, 6));
+    if (out) { out.station_selection = 'public'; out.source = 'Nearby public station (NWS)'; return fillHumidity(out); }
   }
   // Fallback: NOAA's estimate for this spot (hourly, from the estimate job).
   const e = await nowcast();
   if (e) {
-    return { station: 'NOAA RTMA', station_selection: 'estimate', source: 'NOAA estimate', observed_utc: e.valid_utc, temperature_f: e.corrected_f ?? e.estimate_f,
+    const t = Date.parse(e.valid_utc);
+    return { station: 'NOAA RTMA', station_selection: 'estimate', source: 'NOAA estimate', observed_utc: e.valid_utc,
+      observation_age_min: Number.isFinite(t) ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null,
+      temperature_f: e.corrected_f ?? e.estimate_f,
       humidity_pct: e.humidity_pct, dew_point_f: dewF(e.corrected_f ?? e.estimate_f, e.humidity_pct), wind_mph: e.wind_mph, wind_gust_mph: e.gust_mph, estimated: true,
       today: e.today || null };
   }

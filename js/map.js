@@ -120,7 +120,7 @@ if(home)$('tm-back').href='index.html?city='+encodeURIComponent(home.key)+'#loca
 var DESK=window.matchMedia('(min-width: 900px)');
 
 // ---------- Map + basemap ----------
-var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:5,maxZoom:12,maxBounds:window.innerWidth<900?[[28,-128],[46.5,-111.5]]:[[27,-140],[47,-95]],maxBoundsViscosity:.8,zoomSnap:.25,zoomDelta:.5,tap:false})
+var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:4,maxZoom:12,maxBounds:[[31.0,-126.8],[43.4,-107.0]],maxBoundsViscosity:.8,zoomSnap:.25,zoomDelta:.5,tap:false})
  .setView(home?[home.lat,home.lon]:(window.innerWidth<600?[36.6,-119.3]:[37.25,-119.3]),home?10:(window.innerWidth<600?5.5:6.5));
 [['field',320],['iso',326],['roads',330],['arrows',340],['labels',450]].forEach(function(p){map.createPane(p[0]);map.getPane(p[0]).style.zIndex=p[1];map.getPane(p[0]).style.pointerEvents='none'});
 var PM='basemap/california.pmtiles',theme;
@@ -214,8 +214,8 @@ function buildFields(d){d.t=fillHoles(d.t,d.nx,d.ny,d.missing,400);if(d.fl)d.fl=
 // Our neighborhood stations see what a 2.5 km analysis can't (cold hollows, sheltered valleys). The temperature
 // field is nudged toward each fresh public or own station within a few km. Third-party Weather Underground
 // stations are shown as readings only and never used to adjust the field.
-var live={},corrN=0,corrV=0,USED={},FRESH=90*60000;
-function fresh(o){return !!o&&isFinite(o.temperature_f)&&(!o.observed_utc||Date.now()-Date.parse(o.observed_utc)<=FRESH)}
+var live={},corrN=0,corrV=0,USED={},FRESH=180*60000;
+function fresh(o){if(!o||!isFinite(o.temperature_f))return false;if(!o.observed_utc)return true;var age=Date.now()-Date.parse(o.observed_utc),lim=o.station_selection==='estimate'?8*3600000:FRESH;return age<=lim}
 function thirdParty(o){return o&&o.station_selection==='weather_underground'}
 // Where each reading was measured: public stations from verification/public_stations.json (NWS station list); the
 // site's own station and the third-party Weather Underground stations are fixed here. Readings are drawn at the
@@ -610,7 +610,7 @@ $('mi-srcline').onclick=function(){sheet('exp');$('mi-method').open=true;setTime
   if(Math.abs(v)>.5){var i=order.indexOf(sheetSt)+(v<0?1:-1);best=order[Math.max(0,Math.min(2,i))]}sheet(best)};
  window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
  $('mi-method').addEventListener('toggle',function(){if(DESK.matches||MI.hidden)return;if($('mi-method').open&&sheetSt!=='exp')sheet('exp')});
- window.addEventListener('resize',function(){dockFit();if(!MI.hidden)sheet(sheetSt)});})();
+ window.addEventListener('resize',function(){dockFit();if(!MI.hidden)sheet(sheetSt);syncMapSize()});})();
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('mi').hidden)closeInspector();else if(!$('mx').hidden&&!DESK.matches)explorer(false)}});
 function stamp(iso){return iso?new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):''}
 function validTxt(){return D?stamp(D.valid_utc.replace(/Z?$/,'Z')):''}
@@ -643,10 +643,10 @@ function inspectStn(id){var e=obsStations().filter(function(x){return x.s.id===i
    windTile(o.wind_mph,o.wind_direction_deg),['wg','Gusts',isFinite(o.wind_gust_mph)?Math.round(o.wind_gust_mph)+' mph':'–'],['cc','Clouds',isFinite(g.cc)?Math.round(g.cc)+'%':'–','NOAA']],
   sec:[['vis','Visibility',visTxt(g.vis),'NOAA analysis'],['p','Pressure',isFinite(o.pressure_inhg)?o.pressure_inhg.toFixed(2)+' in':'Not reported']],
   near:cmp+nearHtml(nearby(st.lat,st.lon,id)),
-  prov:[['Station',esc(st.name)+' · '+esc(st.id)],['Network',esc(srcLabel(o))],['Observed',(o.observed_utc?stamp(o.observed_utc)+' PT · ':'')+ageTxt(o)],['Status','Reporting (within 90 min)'],
+  prov:[['Station',esc(st.name)+' · '+esc(st.id)],['Network',esc(srcLabel(o))],['Observed',(o.observed_utc?stamp(o.observed_utc)+' PT · ':'')+ageTxt(o)],['Status','Reporting (within 3 hours)'],
    ['Elevation',isFinite(st.elev_ft)?Math.round(st.elev_ft)+' ft':'–'],['Serves',serves||'–'],['Map adjustment',wu?'Not used (third-party, shown for reference)':USED[id]?'Used to adjust the map nearby':'Not used right now (elevation or reading out of range)'],
    ['Position',st.lat.toFixed(4)+', '+st.lon.toFixed(4)]],
-  method:'<b>Station observation.</b> Measured by '+esc(st.name)+' ('+esc(st.id)+', '+esc(srcLabel(o))+') at the position shown on the map. Readings older than 90 minutes are not shown.<br><br><b>Not measured here.</b> Cloud cover and visibility come from NOAA’s 2.5 km analysis.'+(wu?'<br><br><b>Third-party station.</b> Shown for reference only; it never adjusts the map.':'')});}
+  method:'<b>Station observation.</b> Measured by '+esc(st.name)+' ('+esc(st.id)+', '+esc(srcLabel(o))+') at the position shown on the map. Readings older than 3 hours are not shown.<br><br><b>Not measured here.</b> Cloud cover and visibility come from NOAA’s 2.5 km analysis.'+(wu?'<br><br><b>Third-party station.</b> Shown for reference only; it never adjusts the map.':'')});}
 map.on('click',function(e){if(!D)return;inspectPoint(e.latlng.lat,e.latlng.lng)});
 
 
@@ -662,7 +662,7 @@ function radarAge(){return RAD?(Date.now()-Date.parse(RAD.valid_utc))/60000:Infi
 function radT(){return RFR[RI]?RFR[RI].t:RAD.valid_utc}
 function radImg(u){return new Promise(function(ok,no){var im=new Image();im.crossOrigin='anonymous';im.onload=function(){ok(im)};im.onerror=no;im.src=u})}
 // Decode one or more stacked frames (red = dBZ x scale, green = precipitation type) from a PNG.
-function radFrames(im,m,n){var c=document.createElement('canvas');c.width=m.nx;c.height=m.ny*n;var g=c.getContext('2d');g.drawImage(im,0,0);
+function radFrames(im,m,n){var c=document.createElement('canvas');c.width=m.nx;c.height=m.ny*n;var g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
  var mk=function(arr,near){return {a:arr,nx:m.nx,ny:m.ny,step:m.step,scale:1,north:m.north,west:m.west,nearest:!!near}},out=[],N=m.nx*m.ny;
  for(var k=0;k<n;k++){var px=g.getImageData(0,k*m.ny,m.nx,m.ny).data,a=new Float32Array(N),t=new Float32Array(N);
   for(var i=0;i<N;i++){a[i]=px[i*4]/(m.scale||3);t[i]=px[i*4+1]}out.push({or:mk(a),oty:mk(t,true)})}return out}
@@ -911,7 +911,8 @@ function refreshGrid(first){return loadGrid().then(function(d){lastOk=Date.now()
 locs.forEach(function(l){try{var e=JSON.parse(localStorage.getItem('dwl-obs-'+l.id)||'null');if(e&&e.ob&&isFinite(e.ob.temperature_f)&&Date.now()-e.at<3*3600000)live[l.id]=e.ob}catch(_){}});
 function fetchObs(){var queue=locs.slice().sort(function(a,b){var c=map.getCenter();return (Math.abs(a.lat-c.lat)+Math.abs(a.lon-c.lng))-(Math.abs(b.lat-c.lat)+Math.abs(b.lon-c.lng))});
  var next=function(){if(document.hidden)return;var l=queue.shift(),chg=false;if(!l)return;
-  fetch(OBS+encodeURIComponent(l.id),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){if(o&&isFinite(o.temperature_f)){var w=live[l.id];chg=!w||w.temperature_f!==o.temperature_f||w.observed_utc!==o.observed_utc;live[l.id]=o;try{localStorage.setItem('dwl-obs-'+l.id,JSON.stringify({at:Date.now(),ob:o}))}catch(_){}}})
+  fetch(OBS+encodeURIComponent(l.id),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){if(o&&isFinite(o.temperature_f)){var w=live[l.id];chg=!w||w.temperature_f!==o.temperature_f||w.observed_utc!==o.observed_utc;live[l.id]=o;try{localStorage.setItem('dwl-obs-'+l.id,JSON.stringify({at:Date.now(),ob:o}))}catch(_){}}
+   else if(!live[l.id]){try{var e=JSON.parse(localStorage.getItem('dwl-obs-'+l.id)||'null');if(e&&e.ob&&isFinite(e.ob.temperature_f)&&Date.now()-e.at<3*3600000){live[l.id]=e.ob;chg=true}}catch(_){}}})
   .catch(function(){}).then(function(){if(chg)liveChanged();next();});};
  for(var k=0;k<6;k++)next();}
 loadStations().then(liveChanged);
@@ -923,8 +924,19 @@ function clearArea(){var t=document.querySelector('.tm-top').getBoundingClientRe
  return {l:4,t:t+2,r:window.innerWidth-4,b:(d.height?d.top:window.innerHeight)-2}}
 function visBounds(){var a=clearArea();return L.latLngBounds(map.containerPointToLatLng([a.l,a.b]),map.containerPointToLatLng([a.r,a.t]))}
 // Opens on all of California, fitted into that clear area.
-function fitState(){if(home||userMoved)return;var a=clearArea();
- map.fitBounds([[32.55,-124.35],[41.95,-114.2]],{paddingTopLeft:[a.l,a.t],paddingBottomRight:[window.innerWidth-a.r,window.innerHeight-a.b],animate:false})}
+function fitState(){if(home||userMoved)return;map.invalidateSize({animate:false});var a=clearArea(),sz=map.getSize();
+ // Keep padding inside the map so a short landscape window can still zoom out far enough to show California.
+ var padL=Math.max(4,Math.min(a.l,sz.x*0.18)),padT=Math.max(4,Math.min(a.t,sz.y*0.28)),
+  padR=Math.max(8,Math.min(sz.x-a.r,sz.x*0.38)),padB=Math.max(8,Math.min(sz.y-a.b,sz.y*0.36));
+ map.fitBounds([[32.55,-124.35],[41.95,-114.2]],{paddingTopLeft:[padL,padT],paddingBottomRight:[padR,padB],animate:false})}
+// Leaflet sizes itself from the map box. After a rotate, a split window, or a viewport that does not match
+// the window, that box can change without a normal resize, which left a blank strip on one side.
+var syncT=null,lastMapW=0,lastMapH=0;
+function syncMapSize(){clearTimeout(syncT);syncT=setTimeout(function(){var el=map.getContainer(),w=el.clientWidth,h=el.clientHeight;if(!w||!h||(w===lastMapW&&h===lastMapH))return;
+ lastMapW=w;lastMapH=h;map.invalidateSize({animate:false});arrows();if(!userMoved)fitState();else layout()},80)}
+window.addEventListener('orientationchange',function(){setTimeout(syncMapSize,250)});
+if(window.visualViewport)visualViewport.addEventListener('resize',syncMapSize);
+if(window.ResizeObserver)new ResizeObserver(syncMapSize).observe(map.getContainer());
 refreshGrid(true).then(function(){fitState()}).then(loadEps).then(function(){setTimeout(fitState,50);if(D&&TER&&TER.z)liveChanged()});fetchObs();loadRadar();
 var lastObs=Date.now();
 setInterval(function(){if(document.hidden)return;status();if(Date.now()-lastOk>10*60000){refreshGrid().then(loadEps);loadRadar().then(function(){attachRadar();if(cur.k==='or'&&!NOW.or&&!fcI)setLayer('t')})}if(Date.now()-lastObs>10*60000){lastObs=Date.now();fetchObs();}},60000);

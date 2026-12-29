@@ -41,7 +41,8 @@ jobs:
           ./pmtiles show basemap/norcal.pmtiles | head -20
           # All of California for the weather map (map.html); the NorCal file above stays for the home page radar.
           for z in $Z 10 9; do
-            ./pmtiles extract "https://build.protomaps.com/$KEY" basemap/california.pmtiles --bbox=-124.6,32.4,-114.0,42.05 --maxzoom=$z
+            # Wider than California itself: a desktop window fitted to the state still shows Nevada, Oregon, Arizona and nearby ocean.
+            ./pmtiles extract "https://build.protomaps.com/$KEY" basemap/california.pmtiles --bbox=-126.8,31.0,-107.0,43.4 --maxzoom=$z
             SIZE=$(stat -c %s basemap/california.pmtiles); echo "California maxzoom $z -> $SIZE bytes"
             if [ "$SIZE" -lt 90000000 ]; then break; fi
           done
