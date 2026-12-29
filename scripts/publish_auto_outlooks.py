@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Write the twice-daily Weather Outlook automatically.
+"""Write the twice-daily Weather Outlook automatically with OpenAI.
 
 ChatGPT's scheduled task has never published on its own: every chatgpt-outlooks
 commit is a manual prompt from the owner. This job reads the forecast package
-GitHub already builds, asks Gemini for the same outlook file the site already
+GitHub already builds, asks OpenAI for the same outlook file the site already
 knows how to show, and writes public/auto-outlooks.json. The site keeps showing
 the current ChatGPT text until a newer automatic edition arrives.
 
-Needs GEMINI_API_KEY. OPENAI_API_KEY is not used.
+Needs OPENAI_API_KEY from platform.openai.com. A ChatGPT subscription does not
+include API access. If the key is missing or empty, the job fails and leaves
+the current outlook file unchanged.
 
   python scripts/publish_auto_outlooks.py
   python scripts/publish_auto_outlooks.py --force --edition morning
@@ -30,27 +32,33 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public" / "auto-outlooks.json"
 PACKAGE_URL = "https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/forecast-package/forecast-package.json"
 PT = ZoneInfo("America/Los_Angeles")
-MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
-BACKUP = "gemini-3.1-flash-lite"
+MODEL = os.environ.get("OPENAI_MODEL") or "gpt-6.1-terra"
 UA = {"User-Agent": "DiabloWeatherLab-auto-outlooks/1.0"}
 BATCH = 4
 SHOW_H = 36
 
-SYSTEM = """You write the Weather Outlook for a neighborhood weather site in the San Francisco Bay Area.
+SYSTEM = """You are the meteorological writer for a neighborhood weather site in the San Francisco Bay Area.
+Write the same Weather Outlook and What to Wear card that ChatGPT publishes for this site.
+Tell the weather story; do not recite the forecast. Audience: ordinary residents.
+
 For each location return headline, full_narrative, and attire.
 
-Rules:
+Outlook:
+- Find the most significant development in the seven days, even if it is days away. If an alert is active, the first paragraph must say so plainly.
 - headline: at most 85 characters, no closing period, the main weather story, not a single detail.
 - full_narrative: exactly three paragraphs separated by a blank line, 130-150 words. Plain text, no markdown.
   1) the developing story and the next 24-36 hours
   2) the following two or three days
   3) the week ahead
-- Name the location's place. Write every location independently. Do not reuse sentences.
+- Explain why the weather is changing, in plain words. Name the location's place. Write every location independently. Do not reuse sentences.
+- Use a number only when it matters. No routine highs and lows.
 - Use only the supplied forecast. Do not invent rain amounts, wind, or days.
-- No model or agency names. No phrases about forecast confidence.
-- If an alert is active, the first paragraph must say so plainly.
-- attire.for_date must be the date given in the request.
-- attire.headline at most 60 characters. attire.narrative 25-45 words.
+- No model or agency names. No phrases about forecast confidence. No cliches.
+- Name an atmospheric river, jet stream, flooding, or thunderstorms only when the supplied discussion or alert says so.
+
+What to Wear:
+- attire.for_date must be the date given in the request. Dress for feels-like temperature.
+- attire.headline at most 60 characters, no closing period. attire.narrative 25-45 words.
 - layers.icon one of: tshirt, long-sleeve, sweater, light-jacket, windbreaker, rain-jacket, warm-coat
 - footwear.icon one of: everyday, breathable, water-resistant, waterproof
 - umbrella.use one of: bring, optional, too-windy, none. If none, omit umbrella.text.
@@ -244,49 +252,83 @@ def compact_location(key: str, location: dict, package: dict, for_date: str) -> 
     }
 
 
-def gemini(model: str, prompt: str) -> list:
-    key = os.environ["GEMINI_API_KEY"]
-    body = json.dumps({
-        "systemInstruction": {"parts": [{"text": SYSTEM}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.6, "responseMimeType": "application/json"},
-    }).encode()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    req = urllib.request.Request(url, data=body, headers={**UA, "Content-Type": "application/json", "x-goog-api-key": key})
-    with urllib.request.urlopen(req, timeout=90) as res:
-        payload = json.loads(res.read().decode())
-    text = payload["candidates"][0]["content"]["parts"][0]["text"]
+def openai_key() -> str:
+    return (os.environ.get("OPENAI_API_KEY") or "").strip()
+
+
+def openai_chat(prompt: str) -> list:
+    key = openai_key()
+    body = {
+        "model": MODEL,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": prompt},
+        ],
+    }
+    # GPT-6 writing models accept temperature; if a chosen model rejects it, retry without it.
+    body["temperature"] = 0.5
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={**UA, "Content-Type": "application/json", "Authorization": "Bearer " + key},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as res:
+            payload = json.loads(res.read().decode())
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")
+        if exc.code == 400 and "temperature" in detail.lower():
+            body.pop("temperature", None)
+            req = urllib.request.Request(
+                "https://api.openai.com/v1/chat/completions",
+                data=json.dumps(body).encode(),
+                headers={**UA, "Content-Type": "application/json", "Authorization": "Bearer " + key},
+            )
+            with urllib.request.urlopen(req, timeout=120) as res:
+                payload = json.loads(res.read().decode())
+        else:
+            raise urllib.error.HTTPError(exc.url, exc.code, detail[:500], exc.headers, None) from exc
+    text = payload["choices"][0]["message"]["content"]
     data = json.loads(text)
     if isinstance(data, dict) and "outlooks" in data:
         data = data["outlooks"]
+    if isinstance(data, dict) and "items" in data:
+        data = data["items"]
     if isinstance(data, dict):
         data = [{"key": k, **v} for k, v in data.items() if isinstance(v, dict)]
     if not isinstance(data, list):
-        raise ValueError("Gemini reply was not a list of outlooks")
+        raise ValueError("OpenAI reply was not a list of outlooks")
     return data
 
 
 def write_batch(items: list, edition: str, for_date: str) -> dict:
     prompt = (
         f"Write the {edition} outlook for each location. attire.for_date must be {for_date}. "
-        "Return a JSON array of objects with key, headline, full_narrative, and attire.\n"
+        "Return JSON: {\"outlooks\": [{\"key\", \"headline\", \"full_narrative\", \"attire\"}, ...]}.\n"
         + json.dumps(items)
     )
     last_error = None
-    for model in (MODEL, BACKUP):
-        for attempt in range(2):
-            try:
-                rows = gemini(model, prompt)
-                out = {}
-                for row in rows:
-                    key = row.get("key")
-                    if key and outlook_ok(row):
-                        out[key] = row
-                if out:
-                    return out
-            except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError, TimeoutError) as exc:
-                last_error = exc
-                time.sleep(2 + attempt * 3)
+    for attempt in range(3):
+        try:
+            rows = openai_chat(prompt)
+            out = {}
+            for row in rows:
+                key = row.get("key")
+                if key and outlook_ok(row):
+                    out[key] = row
+            if out:
+                return out
+            last_error = ValueError("OpenAI returned no usable outlooks")
+        except urllib.error.HTTPError as exc:
+            last_error = exc
+            print(f"::error::OpenAI request failed with HTTP {exc.code}: {exc.reason}", flush=True)
+            if exc.code in (401, 403):
+                break
+            time.sleep(2 + attempt * 3)
+        except (urllib.error.URLError, KeyError, ValueError, TimeoutError, json.JSONDecodeError) as exc:
+            last_error = exc
+            time.sleep(2 + attempt * 3)
     if last_error:
         print(f"batch failed: {type(last_error).__name__}: {last_error}", flush=True)
     return {}
@@ -323,8 +365,8 @@ def publish(force: bool = False, forced_edition: str | None = None, now: datetim
     if not edition:
         print("Outside the 6 AM / 4 PM Pacific windows, and this edition is already published.")
         return 0
-    if not os.environ.get("GEMINI_API_KEY"):
-        print("GEMINI_API_KEY is not set; keeping the outlooks already on the site.", file=sys.stderr)
+    if not openai_key():
+        print("::error::OPENAI_API_KEY is missing or empty. Add an OpenAI API key from platform.openai.com; a ChatGPT subscription does not include API access. The current outlook was left unchanged.", flush=True)
         return 1
 
     package = fetch_json(PACKAGE_URL)
@@ -358,7 +400,7 @@ def publish(force: bool = False, forced_edition: str | None = None, now: datetim
         "generated_at": iso(now),
         "forecast_package_generated_at": package.get("generated_at"),
         "edition": edition,
-        "writer": "gemini-auto",
+        "writer": "openai-auto",
         "outlooks": outlooks,
     }
     OUT.write_text(json.dumps(payload, indent=1) + "\n")
