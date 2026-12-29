@@ -34,7 +34,7 @@ function fromClock(t, D) { const m = String(t).match(/^(\w+) (\d+) (AM|PM)$/), d
 function factProblems(e, p, slack = 0) {
   const bad = [], text = [e.headline, e.immediate_outlook, e.weekend_outlook, e.week_ahead, e.full_narrative].filter(Boolean).join('\n'), nws = ['key_messages', 'update', 'short_term', 'long_term'].map((k) => p.nws_discussion?.[k] || '').join(' ');
   const hourly = p.next_36_hours, D = p.days, temps = D.flatMap((d) => [d.high_f, d.low_f]).concat(hourly.map((h) => h.temp_f), p.current?.temp_f), normals = D.flatMap((d) => [d.normal_high_f, d.normal_low_f]);
-  const regional = p.coast_to_inland.flatMap((x) => [x.tomorrow_high_f, x.tomorrow_low_f]), amounts = [p.next_7_days_rain_in, parseFloat(p.current?.rain_today), ...p.rain_periods.map((x) => x.inches), ...D.flatMap((d) => [d.rain_in, d.rain_in_if_wetter]), ...p.coast_to_inland.map((x) => x.tomorrow_rain_in)];
+  const rainToday = parseFloat(String(p.current?.rain_today || '').replace(/^[≈~]\s*/, '')), regional = p.coast_to_inland.flatMap((x) => [x.tomorrow_high_f, x.tomorrow_low_f]), amounts = [p.next_7_days_rain_in, rainToday, ...p.rain_periods.map((x) => x.inches), ...D.flatMap((d) => [d.rain_in, d.rain_in_if_wetter]), ...p.coast_to_inland.map((x) => x.tomorrow_rain_in)];
   for (let i = 0; i < D.length; i++) for (let j = i + 1, s = D[i].rain_in; j < D.length; j++) { s += D[j].rain_in; amounts.push(s); }
   const winds = D.flatMap((d) => [d.wind?.sustained_mph, d.wind?.gust_mph]).concat(hourly.flatMap((h) => [h.wind_mph, h.gust_mph]), parseFloat(String(p.current?.wind || '').match(/\d+/)?.[0])), chances = D.flatMap((d) => [d.rain_chance_pct, d.chance_half_inch_pct]).concat(hourly.map((h) => h.rain_chance_pct));
   const amountOk = (v, list) => near(v, list, (a) => Math.max(0.13, a * 0.15) + slack * 0.1);
@@ -55,7 +55,7 @@ function factProblems(e, p, slack = 0) {
       if (!own.some((t) => fin(t) && t >= b + a[0] - 1 - slack && t <= b + z[1] + 1 + slack)) say(`"${m[0]}" does not match the forecast temperatures`);
     }
     // Rain amounts.
-    const dayAmounts = one ? [...g.flatMap((d) => [d.rain_in, d.rain_in_if_wetter]), ...p.rain_periods.filter((x) => g.some((d) => x.start.slice(0, 10) <= d.date && x.end.slice(0, 10) >= d.date)).map((x) => x.inches), p.next_7_days_rain_in, ...(has(D[0]) ? [parseFloat(p.current?.rain_today)] : []), ...(has(D[1]) ? p.coast_to_inland.map((x) => x.tomorrow_rain_in) : [])] : amounts, isSum = /total|through|combined|altogether|in all|over the|by the end/i.test(s);
+    const dayAmounts = one ? [...g.flatMap((d) => [d.rain_in, d.rain_in_if_wetter]), ...p.rain_periods.filter((x) => g.some((d) => x.start.slice(0, 10) <= d.date && x.end.slice(0, 10) >= d.date)).map((x) => x.inches), p.next_7_days_rain_in, ...(has(D[0]) ? [rainToday] : []), ...(has(D[1]) ? p.coast_to_inland.map((x) => x.tomorrow_rain_in) : [])] : amounts, isSum = /total|through|combined|altogether|in all|over the|by the end/i.test(s);
     const checkAmount = (v, shown) => { if (!amountOk(v, isSum ? amounts : dayAmounts)) say(`${shown} does not match the forecast rain${one ? ` for ${one.day} (${one.rain_in} in)` : ''}`); };
     for (const m of s.matchAll(/(\d*\.?\d+)(?:\s*(?:to|–|-)\s*(\d*\.?\d+))?[\s-]*(?:inch|″|in\.)/gi)) [m[1], m[2]].forEach((v) => v && checkAmount(+v, v + ' inches'));
     const part = (w) => (/three/i.test(w) ? 0.75 : NUM[w.toLowerCase()]);

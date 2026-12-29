@@ -28,4 +28,5 @@ Storage is the SQLite-backed Durable Object `AlertPush` (free plan); `wrangler d
 
 - Lafayette (Reliez Valley, KCAWALNU6), Danville (Sycamore Valley) and Greenbrook readings come from the hand-picked stations in `WU_STATIONS`, with Xweather as the fallback.
 - Every `/observations` response gets a `sky` object: rain/fog/thunder from The Weather Company's current conditions; in daytime (sun ≥ 15°), the station's 30-minute sunlight average compared with the clear-sky amount; otherwise The Weather Company's sky phrase. The site falls back to nearby airport (METAR) reports when `sky` is missing.
+- Today's rain (`daily_precipitation_in`) uses the town's own gauge when it reports one, otherwise the NOAA MRMS town estimate (`daily_precipitation_estimated: true`), otherwise a nearby airport or public station. A dry day is `0`; the field is omitted only when every source is missing.
 - `diagnostics` lists any Weather Underground calls that failed.

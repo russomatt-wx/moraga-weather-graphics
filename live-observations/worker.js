@@ -4,6 +4,7 @@ import { AlertPush, handlePush, runAlertCheck } from './push.js';
 import { handleStation } from './station.js';
 import { runFreshnessCheck, freshnessReport } from './freshness.js';
 import { WU_STATIONS, WU_PRIMARY, TOWN_COORDS, LOCATION_IDS, wuCurrent, wuToday, wuDay, wuDayObs, skyFor, fogSinceDaylight, wuKeyShape, sunElevation } from './wu.js';
+import { pickDailyRain, rainFields } from './rain.js';
 // Rain the station is measuring right now beats any sky estimate (airport reports lag passing bands).
 // A station's rain rate only overrides the sky when it's believable. One bucket tip (0.01 in/hr) can come
 // from a sprinkler, dew or a stray drop and lingers for an hour, so a trace rate needs support:
@@ -157,7 +158,8 @@ async function radarRain(city, now = Date.now()) {
     if (!r.ok) return null;
     const d = await r.json(), today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(now));
     const v = d.towns?.[city];
-    return d.date === today && Number.isFinite(v) && now - Date.parse(d.valid_utc) < 3 * 3600000 && !(d.missing_hours?.length > 1) ? { inches: v, through: d.valid_utc } : null;
+    const valid = Date.parse(d.valid_utc) || Date.parse(String(d.valid_utc || '').replace(/T(\d{2}:\d{2})Z$/, 'T$1:00Z'));
+    return d.date === today && Number.isFinite(v) && Number.isFinite(valid) && now - valid < 3 * 3600000 && !(d.missing_hours?.length > 1) ? { inches: v, through: d.valid_utc } : null;
   } catch (_) { return null; }
 }
 // Rain the gauges and airports miss: the newest radar scan (scripts/rain_today.py), at most 25 minutes old. Raining means
@@ -357,20 +359,46 @@ export default {
     const extras = async (base) => {
       const out = {};
       // Station-less neighbourhoods: the public station's NWS history, or the NOAA estimate's running high/low.
-      const pubDay = WU_STATIONS[city] ? null : base.station_selection === 'public' ? await publicToday(base.station, wuLog) : base.today;
-      const today = WU_STATIONS[city] ? await wuToday(WU_STATIONS[city], env, wuLog) : pubDay;
-      if (today) Object.assign(out, { daily_high_f: today.high_f, daily_low_f: today.low_f, daily_date: today.date });
-      // Rain so far today: NOAA's radar-and-gauge estimate (scripts/rain_today.py), except where the place has its own
-      // gauge. The station and airport totals below are the backup when that file is missing or behind.
-      const radar = OWN_GAUGE.has(city) ? null : await radarRain(city);
-      if (radar) Object.assign(out, { rain_station: 'NOAA MRMS', rain_through_utc: radar.through });
-      let rain = radar?.inches ?? base.daily_precipitation_in ?? base.precip_today_in ?? pubDay?.rain_in;
-      // Neighbourhood stations rarely have a rain gauge: use the nearest airport's (ASOS) rain since midnight.
-      if (!WU_STATIONS[city] && !Number.isFinite(rain)) {
-        const ap = LOCATIONS.locations.find((l) => l.id === city)?.sky_airports?.[0];
-        if (ap) { const a = await publicToday(ap, wuLog, true); if (a && Number.isFinite(a.rain_in)) { rain = a.rain_in; out.rain_station = ap; } }
+      // Hand-picked Weather Underground towns do the same when that station (or its key) is down.
+      let pubDay = WU_STATIONS[city] ? null : base.station_selection === 'public' ? await publicToday(base.station, wuLog) : base.today;
+      const wuDayStats = WU_STATIONS[city] ? await wuToday(WU_STATIONS[city], env, wuLog) : null;
+      let today = wuDayStats || pubDay;
+      if (!today || !Number.isFinite(today.high_f) || !Number.isFinite(today.low_f)) {
+        if (!pubDay) {
+          if (base.station_selection === 'public' && base.station) pubDay = await publicToday(base.station, wuLog);
+          else {
+            const pub = await publicObservation(city, wuLog);
+            if (pub?.station_selection === 'public' && pub.station) pubDay = await publicToday(pub.station, wuLog);
+            else if (pub?.today) pubDay = pub.today;
+          }
+        }
+        if (pubDay) today = pubDay;
       }
-      if (Number.isFinite(rain)) out.daily_precipitation_in = rain;
+      if (today) Object.assign(out, { daily_high_f: today.high_f, daily_low_f: today.low_f, daily_date: today.date });
+      // Rain so far today: the place's own gauge when it reports one, otherwise the same NOAA MRMS
+      // town estimate used elsewhere, then a nearby airport or public station. 0 is a dry day; missing stays missing.
+      const radar = await radarRain(city);
+      const airports = LOCATIONS.locations.find((l) => l.id === city)?.sky_airports || [];
+      let airportRain = null;
+      const needAirport = !OWN_GAUGE.has(city) && !Number.isFinite(base.daily_precipitation_in) && !Number.isFinite(base.precip_today_in) && !Number.isFinite(wuDayStats?.rain_in) && !Number.isFinite(pubDay?.rain_in) && !radar;
+      if (needAirport) {
+        for (const ap of airports) {
+          const a = await publicToday(ap, wuLog, true);
+          if (a && Number.isFinite(a.rain_in)) { airportRain = { inches: a.rain_in, station: ap }; break; }
+        }
+      }
+      const ownGauge = OWN_GAUGE.has(city);
+      const picked = pickDailyRain([
+        ownGauge && Number.isFinite(base.daily_precipitation_in) ? { inches: base.daily_precipitation_in, source: base.daily_precipitation_source || 'station_gauge', station: base.station || city } : null,
+        ownGauge && Number.isFinite(pubDay?.rain_in) ? { inches: pubDay.rain_in, source: 'airport', station: base.station || city } : null,
+        Number.isFinite(base.precip_today_in) ? { inches: base.precip_today_in, source: 'weather_underground', station: base.station } : null,
+        Number.isFinite(wuDayStats?.rain_in) ? { inches: wuDayStats.rain_in, source: 'weather_underground', station: WU_STATIONS[city] || base.station } : null,
+        Number.isFinite(base.daily_precipitation_in) ? { inches: base.daily_precipitation_in, source: base.daily_precipitation_source || 'station', station: base.station } : null,
+        Number.isFinite(pubDay?.rain_in) ? { inches: pubDay.rain_in, source: 'public_station', station: base.station } : null,
+        radar ? { inches: radar.inches, source: 'noaa_mrms', station: 'NOAA MRMS', estimated: true, through: radar.through } : null,
+        airportRain ? { inches: airportRain.inches, source: 'airport', station: airportRain.station } : null
+      ]);
+      Object.assign(out, rainFields(picked));
       {
         const m = await wuCurrent(WU_STATIONS.moraga, env, wuLog);
         if (m && Number.isFinite(m.pressure_inhg)) Object.assign(out, { pressure_inhg: m.pressure_inhg, pressure_station: WU_STATIONS.moraga, local_pressure_inhg: base.pressure_inhg ?? null });
