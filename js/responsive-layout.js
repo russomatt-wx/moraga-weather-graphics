@@ -49,10 +49,10 @@
     if(mounted)return;
     const select=(...selectors)=>selectors.map(s=>shell.querySelector(':scope > '+s)).filter(Boolean);
     const v2=document.documentElement.classList.contains('v2');
-    const left=v2?select('.v2-days'):select('section[aria-label="10-day forecast"]','#public-sofar');
-    const right=v2?select('.v2-cards','.v2-credit','.v2-out','.v2-side'):select('#public-radar','#public-temp-map','.public-outlook','#public-wear');
+    const left=v2?select('.v2-days','.v2-out'):select('section[aria-label="10-day forecast"]','#public-sofar');
+    const right=v2?select('.v2-cards','.v2-credit','.v2-side'):select('#public-radar','#public-temp-map','.public-outlook','#public-wear');
     // A partially initialized view must stay in its known original layout.
-    if(!left.length||right.length<3)return;
+    if(!left.length||right.length<(v2?2:3))return;
     mounted=dashboard(document,shell,left,right);
   }
   function movement(){return root.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';}
@@ -108,6 +108,9 @@
     nav.parentNode.insertBefore(tools, nav);
 
     function syncTools() {
+      // ResizeObserver also catches the Lab becoming visible and the sticky nav wrapping.
+      var navHeight=nav.getBoundingClientRect().height;
+      if(navHeight>0)nav.parentElement.style.setProperty('--readout-lab-nav-height',Math.ceil(navHeight)+'px');
       var state = updateFade(nav) || { left: false, right: false, max: 0 };
       var wrapped = getComputedStyle(nav).flexWrap === 'wrap' && nav.scrollWidth <= nav.clientWidth + 4;
       tools.hidden = wrapped && window.matchMedia('(min-width: 1100px)').matches;

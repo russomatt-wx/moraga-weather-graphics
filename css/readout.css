@@ -1,10 +1,10 @@
 /* Local and Lab readout polish; no forecast or navigation logic. */
-#public-shell .dwl-now-tiles > div > span:not(:has(#public-pressure)) {
+html:not(.v2) #public-shell .dwl-now-tiles > div > span:not(:has(#public-pressure)) {
   position: static !important; width: auto !important; height: auto !important;
   overflow: visible !important; clip: auto !important; white-space: normal !important;
   font-size: 12px !important; line-height: 1.2; font-weight: 600;
 }
-#public-shell .dwl-now-tiles > div > b { font-variant-numeric: tabular-nums; }
+html:not(.v2) #public-shell .dwl-now-tiles > div > b { font-variant-numeric: tabular-nums; }
 @media (max-width: 500px) {
   html:not(.v2) #public-shell .dwl-now-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 10px; }
   html:not(.v2) #public-shell .dwl-now-tiles > div { display: grid; grid-template-columns: 28px minmax(0,1fr); grid-template-rows: auto auto; align-content: center; justify-items: start; text-align: left; padding: 3px 10px; }
@@ -12,20 +12,8 @@
   html:not(.v2) #public-shell .dwl-now-tiles > div > span,
   html:not(.v2) #public-shell .dwl-now-tiles > div > b { grid-column: 2; }
 }
-/* V2 retains its separate sunrise/sunset/rain row but restores dew point. */
-html.v2 body.public-mode #public-shell .dwl-now-tiles {
-  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
-}
-html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(2) { display: grid !important; }
-html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(3) {
-  border-left: 0 !important; padding-left: 0 !important;
-}
-html.v2 body.public-mode #public-shell .dwl-now-tiles > div:nth-child(n+3) { border-top: 1px solid var(--v2-line) !important; }
-html.v2 body.public-mode #public-shell .dwl-now-tiles > div > span {
-  position: static !important; width: auto !important; height: auto !important; clip: auto !important;
-  overflow: visible !important; white-space: normal !important;
-}
-html.v2 body.public-mode #public-shell .dwl-now-tiles > div > b { flex-wrap: wrap; }
+/* The shared v2 view retains its original app-style 3×2 observed readings, icon labels,
+   spacing, location chip, and five-hour phone strip. Dew point remains in Lab. */
 #public-shell .public-outlook #public-discussion-preview {
   white-space: pre-line; font-size: 16.5px !important; line-height: 1.65 !important; color: #edf3f9 !important;
 }
@@ -43,7 +31,7 @@ html body #public-shell .public-outlook :is(#public-discussion,#public-discussio
 #public-shell #public-outlook-disclosure:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 html[data-theme="light"] #public-shell #public-outlook-disclosure { color: #056b94; }
 /* Prevent the shorter chart card's grid tracks from stretching its control. */
-.rl-cards > .rl-card { align-content: start; grid-auto-rows: max-content; }
+.rl-cards > .rl-card { align-self: start; align-content: start; grid-auto-rows: max-content; }
 .rl-cards > .rl-card > .rl-tabs { align-self: start; margin: 0; padding: 2px; }
 .rl-cards > .rl-card > .rl-tabs button,
 .rl-cards > .rl-card .rm-modes button { min-height: 40px; padding: 6px; }
@@ -59,9 +47,9 @@ html[data-theme="light"] .rl-cards .rm-mark.is-dry { background: #88621a; }
 /* Relevant responsive presentation from #11, adapted to the current site-nav and layout. */
 /* Bottom tab labels: inactive tabs were a dim gray on navy. */
 @media (max-width: 899px) {
-  .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #c3d4e4; }
-  html[data-theme="black"] .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #c9d5e0; }
-  html[data-theme="light"] .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #3d5670; }
+  html:not(.v2) .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #c3d4e4; }
+  html:not(.v2)[data-theme="black"] .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #c9d5e0; }
+  html:not(.v2)[data-theme="light"] .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #3d5670; }
 }
 
 /* ---------- iPhone: safe areas and 44px touch targets ---------- */
@@ -72,7 +60,7 @@ main {
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
 }
 @media (max-width: 600px) {
-  #public-shell {
+  html:not(.v2) #public-shell {
     padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
     padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
   }
@@ -86,26 +74,26 @@ main {
   height: 44px !important;
 }
 #public-shell .dwl-theme-btn { min-width: 44px; min-height: 44px; }
-#public-shell .dwl-locbar-btn { min-height: 48px !important; }
+html:not(.v2) #public-shell .dwl-locbar-btn { min-height: 48px !important; }
 main > nav a { min-height: 44px; }
 .rl-tabs button { min-height: 44px; }
 .rl-picker { overflow-x: auto; }
 .rl-picker button { min-height: 44px; }
-html.v2 .v2-hbtn { width: 44px !important; height: 44px !important; }
+/* Existing v2 header chevrons and mobile dimensions are unchanged. */
 
 /* ---------- Next 24 Hours: fade the clipped edge so the strip reads as scrollable ---------- */
 #public-shell .dwl-panel[aria-label="Next 24 hours"] { position: relative; }
-#public-shell .public-hourly.is-fade-right,
+html:not(.v2) #public-shell .public-hourly.is-fade-right,
 html.v2 .v2-strip.is-fade-right {
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 40px), transparent 100%);
           mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 40px), transparent 100%);
 }
-#public-shell .public-hourly.is-fade-left,
+html:not(.v2) #public-shell .public-hourly.is-fade-left,
 html.v2 .v2-strip.is-fade-left {
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 40px, #000 100%);
           mask-image: linear-gradient(90deg, transparent 0, #000 40px, #000 100%);
 }
-#public-shell .public-hourly.is-fade-left.is-fade-right,
+html:not(.v2) #public-shell .public-hourly.is-fade-left.is-fade-right,
 html.v2 .v2-strip.is-fade-left.is-fade-right {
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 40px), transparent 100%);
           mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 40px), transparent 100%);
@@ -177,12 +165,17 @@ html[data-theme="light"] #public-shell .hourly-scroll-cue {
   html:not(.v2) #public-shell .dwl-radar-map { height: clamp(280px,32vw,420px); }
   html.v2 body.public-mode #public-shell > .public-hero,
   html.v2 body.public-mode #public-shell > .v2-h36 { grid-column: 1 / -1; }
+  html.v2 body.public-mode #public-shell #public-hourly .public-hour {
+    flex: 0 0 calc(100% / 9) !important;
+  }
   html.v2 body.public-mode #public-shell .readout-dashboard .v2-cards {
     grid-template-columns: minmax(0,1fr);
   }
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) { max-width: 1240px; }
 }
 /* ---------- Lab navigation: fades, arrows, and a section jumper ---------- */
+/* The original 72px offset was too short once the sticky navigation wrapped. */
+main > section { scroll-margin-top: calc(var(--readout-lab-nav-height,72px) + 12px + env(safe-area-inset-top,0px)); }
 main > nav {
   scroll-padding-inline: 36px;
 }
@@ -268,3 +261,6 @@ html[data-theme="light"] .lab-nav-arrow {
 
 
 @media (prefers-reduced-motion: reduce) { #public-shell .hourly-scroll-cue { transition: none; } }
+
+/* The original preview grid used display:grid even when the desktop switched to Lab. */
+html.v2 body:not(.public-mode) #public-shell { display: none !important; }
