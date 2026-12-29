@@ -1,0 +1,57 @@
+name: Temporary live Diablo mobile smoke
+on:
+  push:
+    branches: [aspen/diablo-live-mobile-smoke-20261229]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Install public browser automation
+        run: npm install --prefix /tmp/diablo-live-smoke playwright-core@1.56.1 --no-audit --no-fund
+      - name: Read-only live phone viewport check
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          cat > /tmp/diablo-live-smoke/check.cjs <<'EOF'
+          const {chromium}=require('/tmp/diablo-live-smoke/node_modules/playwright-core');
+          const fs=require('node:fs');fs.mkdirSync('/tmp/diablo-live-mobile',{recursive:true});
+          (async()=>{
+            const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+            const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Los_Angeles',serviceWorkers:'block',reducedMotion:'reduce'});
+            const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.route('**/*',r=>['GET','HEAD','OPTIONS'].includes(r.request().method())?r.continue():r.abort());
+            await page.goto('https://russomatt-wx.github.io/moraga-weather-graphics/?check=56bc27a-mobile',{waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>document.querySelectorAll('#public-days .v2-d').length===10&&document.querySelectorAll('#public-hourly .public-hour').length===24,{timeout:45000});
+            await page.waitForFunction(()=>document.querySelector('#public-current-temp')?.textContent.includes('°')&&document.querySelector('#public-alerts')?.innerText.length>20,{timeout:45000}).catch(()=>{});
+            const local=await page.evaluate(()=>({viewport:[innerWidth,innerHeight],v2:document.documentElement.classList.contains('v2'),desktopGrid:!!document.querySelector('.readout-dashboard'),greeting:document.querySelector('#v2-greet')?.textContent,readout:!!document.querySelector('link[href*="css/readout.css?v=3"]'),layout:!!document.querySelector('script[src*="js/responsive-layout.js?v=2"]'),readingCount:[...document.querySelectorAll('.dwl-now-tiles>div')].filter(x=>getComputedStyle(x).display!=='none').length,forecastRows:document.querySelectorAll('#public-days .v2-d').length,hourly:document.querySelectorAll('#public-hourly .public-hour').length,current:document.querySelector('#public-current-temp')?.textContent,rainToday:document.querySelector('#public-rain')?.textContent,alerts:document.querySelector('#public-alerts')?.innerText.slice(0,150),fixedNav:getComputedStyle(document.querySelector('.dsn-tabs')).position}));
+            if(!local.v2||local.desktopGrid||!local.readout||!local.layout||local.readingCount!==3||local.fixedNav!=='fixed')throw Error(JSON.stringify(local));
+            await page.screenshot({path:'/tmp/diablo-live-mobile/Diablo-live-mobile-top.png',animations:'disabled'});
+            await page.locator('#public-radar').scrollIntoViewIfNeeded();
+            await page.waitForFunction(()=>document.querySelectorAll('#radar-map canvas').length>0,{timeout:20000}).catch(()=>{});
+            await page.waitForTimeout(3500);
+            await page.locator('#public-radar').screenshot({path:'/tmp/diablo-live-mobile/Diablo-live-mobile-radar.png',animations:'disabled'});
+            await page.evaluate(()=>{let y=document.querySelector('.v2-h36').getBoundingClientRect().top+scrollY;scrollTo(0,y-10);});
+            await page.screenshot({path:'/tmp/diablo-live-mobile/Diablo-live-mobile-forecast.png',animations:'disabled'});
+            const radar=await page.evaluate(()=>({canvases:document.querySelectorAll('#radar-map canvas').length,time:document.querySelector('#radar-time')?.textContent,map:!!document.querySelector('#v2-tmap image')}));
+            await page.locator('#public-open-observatory').click();
+            await page.locator('#regional .rl-cards').waitFor({state:'visible',timeout:30000});
+            await page.locator('main > nav a[href="#regional"]').click();
+            const lab=await page.evaluate(()=>({localHidden:getComputedStyle(document.querySelector('#public-shell')).display==='none',regionalVisible:!!document.querySelector('#regional .rl-cards'),margin:getComputedStyle(document.querySelector('#regional')).scrollMarginTop}));
+            if(!lab.localHidden||!lab.regionalVisible)throw Error(JSON.stringify(lab));
+            console.log('LIVE MOBILE SMOKE RESULT '+JSON.stringify({local,radar,lab,errors}));
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          
+          EOF
+          node /tmp/diablo-live-smoke/check.cjs
+      - name: Keep public screenshot evidence for one day
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diablo-live-mobile-public-check
+          path: /tmp/diablo-live-mobile/
+          retention-days: 1
+          if-no-files-found: warn
