@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Write the twice-daily Weather Outlook automatically with OpenAI.
+"""Write the twice-daily Weather Outlook automatically with Gemini.
 
 ChatGPT's scheduled task has never published on its own: every chatgpt-outlooks
 commit is a manual prompt from the owner. This job reads the forecast package
-GitHub already builds, asks OpenAI for the same outlook file the site already
-knows how to show, and writes public/auto-outlooks.json. The site keeps showing
-the current ChatGPT text until a newer automatic edition arrives.
+GitHub already builds, asks Gemini for the same ChatGPT-style outlook file the
+site already knows how to show, and writes public/auto-outlooks.json. The site
+keeps showing the current text until a newer edition arrives.
 
-Needs OPENAI_API_KEY from platform.openai.com. A ChatGPT subscription does not
-include API access. If the key is missing or empty, the job fails and leaves
-the current outlook file unchanged.
+Needs GEMINI_API_KEY. If the key is missing or empty, or the API call fails,
+the job fails and leaves the current outlook file unchanged.
 
   python scripts/publish_auto_outlooks.py
   python scripts/publish_auto_outlooks.py --force --edition morning
@@ -32,7 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public" / "auto-outlooks.json"
 PACKAGE_URL = "https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/forecast-package/forecast-package.json"
 PT = ZoneInfo("America/Los_Angeles")
-MODEL = os.environ.get("OPENAI_MODEL") or "gpt-6.1-terra"
+MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+BACKUP = "gemini-3.1-flash-lite"
 UA = {"User-Agent": "DiabloWeatherLab-auto-outlooks/1.0"}
 BATCH = 4
 SHOW_H = 36
@@ -252,44 +252,26 @@ def compact_location(key: str, location: dict, package: dict, for_date: str) -> 
     }
 
 
-def openai_key() -> str:
-    return (os.environ.get("OPENAI_API_KEY") or "").strip()
+def gemini_key() -> str:
+    return (os.environ.get("GEMINI_API_KEY") or "").strip()
 
 
-def openai_chat(prompt: str) -> list:
-    key = openai_key()
-    body = {
-        "model": MODEL,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": prompt},
-        ],
-    }
-    # GPT-6 writing models accept temperature; if a chosen model rejects it, retry without it.
-    body["temperature"] = 0.5
-    req = urllib.request.Request(
-        "https://api.openai.com/v1/chat/completions",
-        data=json.dumps(body).encode(),
-        headers={**UA, "Content-Type": "application/json", "Authorization": "Bearer " + key},
-    )
+def gemini_chat(model: str, prompt: str) -> list:
+    key = gemini_key()
+    body = json.dumps({
+        "systemInstruction": {"parts": [{"text": SYSTEM}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.6, "responseMimeType": "application/json"},
+    }).encode()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    req = urllib.request.Request(url, data=body, headers={**UA, "Content-Type": "application/json", "x-goog-api-key": key})
     try:
         with urllib.request.urlopen(req, timeout=120) as res:
             payload = json.loads(res.read().decode())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")
-        if exc.code == 400 and "temperature" in detail.lower():
-            body.pop("temperature", None)
-            req = urllib.request.Request(
-                "https://api.openai.com/v1/chat/completions",
-                data=json.dumps(body).encode(),
-                headers={**UA, "Content-Type": "application/json", "Authorization": "Bearer " + key},
-            )
-            with urllib.request.urlopen(req, timeout=120) as res:
-                payload = json.loads(res.read().decode())
-        else:
-            raise urllib.error.HTTPError(exc.url, exc.code, detail[:500], exc.headers, None) from exc
-    text = payload["choices"][0]["message"]["content"]
+        raise urllib.error.HTTPError(exc.url, exc.code, detail[:500], exc.headers, None) from exc
+    text = payload["candidates"][0]["content"]["parts"][0]["text"]
     data = json.loads(text)
     if isinstance(data, dict) and "outlooks" in data:
         data = data["outlooks"]
@@ -298,7 +280,7 @@ def openai_chat(prompt: str) -> list:
     if isinstance(data, dict):
         data = [{"key": k, **v} for k, v in data.items() if isinstance(v, dict)]
     if not isinstance(data, list):
-        raise ValueError("OpenAI reply was not a list of outlooks")
+        raise ValueError("Gemini reply was not a list of outlooks")
     return data
 
 
@@ -309,28 +291,29 @@ def write_batch(items: list, edition: str, for_date: str) -> dict:
         + json.dumps(items)
     )
     last_error = None
-    for attempt in range(3):
-        try:
-            rows = openai_chat(prompt)
-            out = {}
-            for row in rows:
-                key = row.get("key")
-                if key and outlook_ok(row):
-                    out[key] = row
-            if out:
-                return out
-            last_error = ValueError("OpenAI returned no usable outlooks")
-        except urllib.error.HTTPError as exc:
-            last_error = exc
-            print(f"::error::OpenAI request failed with HTTP {exc.code}: {exc.reason}", flush=True)
-            if exc.code in (401, 403):
-                break
-            time.sleep(2 + attempt * 3)
-        except (urllib.error.URLError, KeyError, ValueError, TimeoutError, json.JSONDecodeError) as exc:
-            last_error = exc
-            time.sleep(2 + attempt * 3)
+    for model in (MODEL, BACKUP):
+        for attempt in range(2):
+            try:
+                rows = gemini_chat(model, prompt)
+                out = {}
+                for row in rows:
+                    key = row.get("key")
+                    if key and outlook_ok(row):
+                        out[key] = row
+                if len(out) == len(items):
+                    return out
+                last_error = ValueError(f"{model} returned {len(out)}/{len(items)} usable outlooks")
+            except urllib.error.HTTPError as exc:
+                last_error = exc
+                print(f"::error::Gemini request failed with HTTP {exc.code}: {exc.reason}", flush=True)
+                if exc.code in (401, 403):
+                    return {}
+                time.sleep(2 + attempt * 3)
+            except (urllib.error.URLError, KeyError, ValueError, TimeoutError, json.JSONDecodeError) as exc:
+                last_error = exc
+                time.sleep(2 + attempt * 3)
     if last_error:
-        print(f"batch failed: {type(last_error).__name__}: {last_error}", flush=True)
+        print(f"::error::Gemini batch failed: {type(last_error).__name__}: {last_error}", flush=True)
     return {}
 
 
@@ -365,15 +348,19 @@ def publish(force: bool = False, forced_edition: str | None = None, now: datetim
     if not edition:
         print("Outside the 6 AM / 4 PM Pacific windows, and this edition is already published.")
         return 0
-    if not openai_key():
-        print("::error::OPENAI_API_KEY is missing or empty. Add an OpenAI API key from platform.openai.com; a ChatGPT subscription does not include API access. The current outlook was left unchanged.", flush=True)
+    if not gemini_key():
+        print("::error::GEMINI_API_KEY is missing or empty. The current outlook was left unchanged.", flush=True)
         return 1
 
-    package = fetch_json(PACKAGE_URL)
+    try:
+        package = fetch_json(PACKAGE_URL)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError, KeyError) as exc:
+        print(f"::error::Could not read the forecast package: {type(exc).__name__}: {exc}. The current outlook was left unchanged.", flush=True)
+        return 1
     age_h = (now - datetime.fromisoformat(package["generated_at"].replace("Z", "+00:00"))).total_seconds() / 3600
     if age_h > 4:
-        print(f"Forecast package is {age_h:.1f} hours old; keeping the last outlooks.")
-        return 0
+        print(f"::error::Forecast package is {age_h:.1f} hours old. The current outlook was left unchanged.", flush=True)
+        return 1
 
     for_date = wear_date(edition, now)
     locations = package.get("locations") or {}
@@ -382,17 +369,20 @@ def publish(force: bool = False, forced_edition: str | None = None, now: datetim
     for i in range(0, len(keys), BATCH):
         batch_keys = keys[i:i + BATCH]
         items = [compact_location(k, locations[k], package, for_date) for k in batch_keys]
-        written.update(write_batch(items, edition, for_date))
+        batch = write_batch(items, edition, for_date)
+        if len(batch) != len(batch_keys):
+            print("::error::Gemini did not return a complete outlook batch. The current outlook was left unchanged.", flush=True)
+            return 1
+        written.update(batch)
         time.sleep(1.5)
 
     outlooks = {}
     for key in keys:
         entry = merge_entry(key, written.get(key), locations[key], for_date, previous, now)
-        if entry:
-            outlooks[key] = entry
-    if len(outlooks) < max(1, int(0.8 * len(keys))):
-        print(f"Only {len(outlooks)}/{len(keys)} outlooks were usable; keeping the previous file.", file=sys.stderr)
-        return 1
+        if not entry or entry.get("generated_at") != iso(now):
+            print(f"::error::No new outlook for {key}. The current outlook was left unchanged.", flush=True)
+            return 1
+        outlooks[key] = entry
 
     OUT.parent.mkdir(exist_ok=True)
     payload = {
@@ -400,7 +390,7 @@ def publish(force: bool = False, forced_edition: str | None = None, now: datetim
         "generated_at": iso(now),
         "forecast_package_generated_at": package.get("generated_at"),
         "edition": edition,
-        "writer": "openai-auto",
+        "writer": "gemini-auto",
         "outlooks": outlooks,
     }
     OUT.write_text(json.dumps(payload, indent=1) + "\n")

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import os
-from publish_auto_outlooks import attire_ok, edition_for, openai_key, outlook_ok, publish, rule_attire, wear_date
+from publish_auto_outlooks import attire_ok, edition_for, gemini_key, outlook_ok, publish, rule_attire, wear_date
 
 PT = ZoneInfo("America/Los_Angeles")
 
@@ -63,10 +63,10 @@ def main():
     assert outlook_ok({"headline": "A wet week settles in", "full_narrative": "x" * 200})
     assert not outlook_ok({"headline": "Too short", "full_narrative": "Rain."})
 
-    previous = os.environ.get("OPENAI_API_KEY")
+    previous = os.environ.get("GEMINI_API_KEY")
     try:
-        os.environ["OPENAI_API_KEY"] = "   "
-        assert openai_key() == ""
+        os.environ["GEMINI_API_KEY"] = "   "
+        assert gemini_key() == ""
         before = None
         from publish_auto_outlooks import OUT
         if OUT.exists():
@@ -77,9 +77,9 @@ def main():
             assert OUT.read_text() == before
     finally:
         if previous is None:
-            os.environ.pop("OPENAI_API_KEY", None)
+            os.environ.pop("GEMINI_API_KEY", None)
         else:
-            os.environ["OPENAI_API_KEY"] = previous
+            os.environ["GEMINI_API_KEY"] = previous
     print("ok")
 
 

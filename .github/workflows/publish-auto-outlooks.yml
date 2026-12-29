@@ -2,9 +2,10 @@ name: Publish automatic Weather Outlooks
 # Twice a day at 6 AM and 4 PM Pacific. GitHub cron is UTC and often late, so
 # each edition has one slot for PST and one for PDT, both a little early. The
 # script publishes only inside the Pacific window, or later the same day if
-# that edition is still missing. Outlooks are written with the OpenAI API.
-# Needs the OPENAI_API_KEY repository secret. If that secret is missing or
-# empty, this job fails and leaves the current outlook unchanged.
+# that edition is still missing. Outlooks are written with Gemini, in the same
+# ChatGPT outlook style the site already shows. Needs the GEMINI_API_KEY
+# repository secret. If that secret is missing or empty, or the API call fails,
+# this job fails and leaves the current outlook unchanged.
 # A manually published ChatGPT outlook still works; the site shows whichever
 # outlook is newer.
 on:
@@ -39,8 +40,8 @@ jobs:
           python-version: "3.12"
       - name: Write outlooks
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
           args=()
