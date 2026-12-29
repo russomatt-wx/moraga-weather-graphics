@@ -1,0 +1,303 @@
+/* Diablo Labs — App Store polish.
+   Layout, contrast, overflow cues, and chart framing. Loaded after the main stylesheets.
+   Phone layout stays the same; wide screens use the extra space. */
+
+:root {
+  --muted: #c5d6e4;
+  --polish-fade: #03182d;
+  --polish-secondary: #d5e4f0;
+}
+html[data-theme="black"] { --muted: #c9d6e2; --polish-fade: #000; --polish-secondary: #d7e2ec; }
+html[data-theme="light"] { --muted: #3d5670; --polish-fade: #eef3f8; --polish-secondary: #2c4357; }
+html.v2 { --v2-muted: #c5d4e2; --v2-text-2: #d5e2ee; }
+
+/* ---------- Contrast: secondary labels stay quieter than titles, but meet WCAG AA ---------- */
+#public-shell .dwl-panel-sub,
+#public-shell .dwl-panel[aria-label="10-day forecast"] > .dwl-panel-sub,
+#public-shell .dwl-panel[aria-label="Next 24 hours"] > .dwl-panel-sub,
+#public-shell .dwl-ph-tag,
+#public-shell .dwl-map-txt small,
+#public-shell .dwl-radar-legend small,
+#public-shell .dwl-radar-credit,
+#public-shell .dwl-rt-ticks,
+#public-shell .dwl-rs-ticks,
+#public-shell .dwl-radar-cells li.dwl-rc-motion,
+#public-shell .dwl-radar-loading,
+#public-shell .dwl-wear-sub,
+#public-shell .dwl-wear-grid small,
+#public-shell .public-hour-day,
+#public-shell .public-hour-wind small,
+.intro p,
+.rl-meta, .rl-sub, .rl-note, .rl-odds, .rl-empty, .rl-h4, .rl-dow,
+.sy-time, .sy-period small, main p.sy-by, main p.sy-foot, main p.li-meta,
+.rm-range, .rm-sum small, .rl-card .rm-table thead th,
+.rs-table thead th, .rs-table thead th:first-child,
+.dwl-score-link {
+  color: var(--polish-secondary) !important;
+}
+#public-shell .dwl-radar-credit { font-size: 12px !important; }
+#public-shell .dwl-ph-tag { color: var(--polish-secondary) !important; }
+.intro p { color: var(--polish-secondary) !important; }
+html.v2 body #public-shell .dwl-panel-sub,
+html.v2 .v2-muted,
+html.v2 body #public-shell .v2-credit { color: var(--v2-text-2) !important; opacity: 1 !important; }
+
+html[data-theme="light"] #public-shell .dwl-panel-sub,
+html[data-theme="light"] #public-shell .dwl-ph-tag,
+html[data-theme="light"] #public-shell .dwl-map-txt small,
+html[data-theme="light"] #public-shell .dwl-radar-legend small,
+html[data-theme="light"] #public-shell .dwl-radar-credit,
+html[data-theme="light"] .intro p {
+  color: #2c4357 !important;
+}
+
+/* Bottom tab labels: inactive tabs were a dim gray on navy. */
+@media (max-width: 899px) {
+  .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #c3d4e4; }
+  html[data-theme="black"] .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #c9d5e0; }
+  html[data-theme="light"] .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { --dsn-bar-ink: #3d5670; }
+}
+
+/* ---------- iPhone: safe areas and 44px touch targets ---------- */
+#public-shell,
+body > header,
+main {
+  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+@media (max-width: 600px) {
+  #public-shell {
+    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+  }
+}
+#public-shell .dwl-radar-play {
+  width: 44px !important;
+  height: 44px !important;
+}
+#public-shell .dwl-locsheet-close {
+  width: 44px !important;
+  height: 44px !important;
+}
+#public-shell .dwl-theme-btn { min-width: 44px; min-height: 44px; }
+#public-shell .dwl-locbar-btn { min-height: 48px !important; }
+main > nav a { min-height: 44px; }
+.rl-tabs button { min-height: 44px; }
+.rl-picker { overflow-x: auto; }
+.rl-picker button { min-height: 44px; }
+html.v2 .v2-hbtn { width: 44px !important; height: 44px !important; }
+
+/* ---------- Next 24 Hours: fade the clipped edge so the strip reads as scrollable ---------- */
+#public-shell .dwl-panel[aria-label="Next 24 hours"] { position: relative; }
+#public-shell .public-hourly.is-fade-right,
+html.v2 .v2-strip.is-fade-right {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 40px), transparent 100%);
+          mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 40px), transparent 100%);
+}
+#public-shell .public-hourly.is-fade-left,
+html.v2 .v2-strip.is-fade-left {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 40px, #000 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 40px, #000 100%);
+}
+#public-shell .public-hourly.is-fade-left.is-fade-right,
+html.v2 .v2-strip.is-fade-left.is-fade-right {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 40px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 40px), transparent 100%);
+}
+#public-shell .hourly-scroll-cue {
+  position: absolute;
+  right: 8px;
+  bottom: 18px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #e8f6ff;
+  background: rgba(6, 24, 40, .72);
+  border: 1px solid rgba(150, 210, 240, .35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+#public-shell .dwl-panel[aria-label="Next 24 hours"].can-scroll-right .hourly-scroll-cue { opacity: 1; }
+html.v2 #public-shell .hourly-scroll-cue { display: none !important; }
+#public-shell .hourly-scroll-cue::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  margin-left: -2px;
+}
+html[data-theme="light"] #public-shell .hourly-scroll-cue {
+  color: #0d2236;
+  background: rgba(255, 255, 255, .88);
+  border-color: rgba(14, 140, 190, .3);
+}
+
+/* ---------- Wide screens: use the empty sides, keep the phone stack ---------- */
+@media (min-width: 1100px) {
+  html:not(.v2) body.public-mode #public-shell,
+  html:not(.v2) body > header,
+  html:not(.v2) main {
+    max-width: 1240px !important;
+  }
+  html:not(.v2) body.public-mode #public-shell {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr);
+    grid-auto-flow: row dense;
+    column-gap: 18px;
+    align-items: start;
+  }
+  html:not(.v2) #public-shell > * { grid-column: 1 / -1; min-width: 0; }
+  html:not(.v2) #public-shell > section[aria-label="10-day forecast"],
+  html:not(.v2) #public-shell > section.public-outlook { grid-column: 1; }
+  html:not(.v2) #public-shell > .local-side {
+    grid-column: 2;
+    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  html:not(.v2) #public-shell > .local-side > * { margin-top: 0 !important; }
+  html:not(.v2) #public-shell .public-hourly {
+    grid-auto-columns: calc((100% - 9 * 8px) / 9.35) !important;
+  }
+  html:not(.v2) #public-shell .dwl-radar-map { height: clamp(280px, 32vw, 420px); }
+
+  /* Lab: wider canvas and two-up charts where the cards already support it */
+  html:not(.v2) main { max-width: 1240px !important; }
+  html:not(.v2) body > header { max-width: 1240px !important; }
+  .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { max-width: 1240px; }
+}
+
+/* v2 already has a desktop grid; just let the header match the wider shell */
+@media (min-width: 980px) {
+  html.v2 .dsn-host:is(#dwl-sitenav, #dwl-sitenav-lab) { max-width: 1180px; }
+}
+
+/* ---------- Lab navigation: fades, arrows, and a section jumper ---------- */
+main > nav {
+  scroll-padding-inline: 36px;
+}
+main > nav.is-fade-right {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 42px), transparent 100%);
+          mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 42px), transparent 100%);
+}
+main > nav.is-fade-left {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 42px, #000 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 42px, #000 100%);
+}
+main > nav.is-fade-left.is-fade-right {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 42px, #000 calc(100% - 42px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 42px, #000 calc(100% - 42px), transparent 100%);
+}
+.lab-nav-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.lab-nav-tools[hidden] { display: none !important; }
+.lab-jump {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(70, 170, 210, .5);
+  background: rgba(8, 30, 48, .88);
+  color: #e6f3fb;
+  font: 600 15px/1 var(--font-ui);
+}
+.lab-nav-arrow {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(70, 170, 210, .5);
+  background: rgba(8, 30, 48, .88);
+  color: #e8f6ff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lab-nav-arrow:disabled { opacity: .35; cursor: default; }
+.lab-nav-arrow:focus-visible, .lab-jump:focus-visible { outline: 2px solid #4fb3ff; outline-offset: 2px; }
+html[data-theme="light"] .lab-jump,
+html[data-theme="light"] .lab-nav-arrow {
+  background: #fff;
+  color: #0d2236;
+  border-color: rgba(14, 140, 190, .35);
+}
+
+.rl-tabs-scroll.is-fade-right,
+.rl-tabs.is-fade-right,
+.rl-picker.is-fade-right {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 44px), transparent 100%);
+          mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 44px), transparent 100%);
+}
+.rl-tabs-scroll.is-fade-left,
+.rl-tabs.is-fade-left,
+.rl-picker.is-fade-left {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 44px, #000 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 44px, #000 100%);
+}
+.rl-tabs-scroll.is-fade-left.is-fade-right,
+.rl-tabs.is-fade-left.is-fade-right,
+.rl-picker.is-fade-left.is-fade-right {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 44px, #000 calc(100% - 44px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 44px, #000 calc(100% - 44px), transparent 100%);
+}
+
+@media (min-width: 1100px) {
+  main > nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    -webkit-mask-image: none !important;
+            mask-image: none !important;
+  }
+  .lab-nav-arrow { display: none; }
+}
+
+/* ---------- NOAA / model maps: dark rounded frames, slight dimming, still readable ---------- */
+main .card img:not(.goes-live):not(.dwl-hic):not(.dwl-icon),
+main .chart-viewport img,
+#opc-surface-image,
+#pacific-synoptic-image {
+  background: #081624 !important;
+  border-radius: 14px !important;
+  padding: 8px;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 1px rgba(150, 200, 240, .28), 0 12px 28px -18px rgba(0, 0, 0, .85);
+}
+html:not([data-theme="light"]) main .card img:not(.goes-live):not(.dwl-hic):not(.dwl-icon),
+html:not([data-theme="light"]) #opc-surface-image,
+html:not([data-theme="light"]) #pacific-synoptic-image,
+html:not([data-theme="light"]) #cpc-outlook img,
+html:not([data-theme="light"]) #westcoast img,
+html:not([data-theme="light"]) #pattern img {
+  filter: brightness(.95) contrast(1.03);
+}
+.satellite-crop, .satellite-pacific, .satellite-pacific-full, .chart-viewport {
+  border-radius: 14px;
+  overflow: hidden;
+  background: #081624;
+  box-shadow: 0 0 0 1px rgba(150, 200, 240, .22);
+}
+html[data-theme="light"] main .card img:not(.goes-live):not(.dwl-hic):not(.dwl-icon),
+html[data-theme="light"] #opc-surface-image,
+html[data-theme="light"] #pacific-synoptic-image {
+  background: #f4f8fc !important;
+  box-shadow: 0 0 0 1px rgba(14, 140, 190, .22), 0 8px 20px -14px rgba(20, 60, 100, .35);
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #public-shell .hourly-scroll-cue { transition: none; }
+}
