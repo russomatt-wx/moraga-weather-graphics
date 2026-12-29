@@ -28,6 +28,10 @@ jobs:
             await page.waitForFunction(()=>document.querySelector('#public-current-temp')?.textContent.includes('°')&&document.querySelector('#public-alerts')?.innerText.length>20,{timeout:45000}).catch(()=>{});
             const local=await page.evaluate(()=>({viewport:[innerWidth,innerHeight],v2:document.documentElement.classList.contains('v2'),desktopGrid:!!document.querySelector('.readout-dashboard'),greeting:document.querySelector('#v2-greet')?.textContent,readout:!!document.querySelector('link[href*="css/readout.css?v=3"]'),layout:!!document.querySelector('script[src*="js/responsive-layout.js?v=2"]'),readingCount:[...document.querySelectorAll('.dwl-now-tiles>div')].filter(x=>getComputedStyle(x).display!=='none').length,forecastRows:document.querySelectorAll('#public-days .v2-d').length,hourly:document.querySelectorAll('#public-hourly .public-hour').length,current:document.querySelector('#public-current-temp')?.textContent,rainToday:document.querySelector('#public-rain')?.textContent,alerts:document.querySelector('#public-alerts')?.innerText.slice(0,150),fixedNav:getComputedStyle(document.querySelector('.dsn-tabs')).position}));
             if(!local.v2||local.desktopGrid||!local.readout||!local.layout||local.readingCount!==3||local.fixedNav!=='fixed')throw Error(JSON.stringify(local));
+            await page.waitForFunction(()=>{const n=document.querySelector('#public-hero-icon img');return n&&n.complete&&n.naturalWidth>0;},{timeout:20000}).catch(()=>{});
+            await page.waitForTimeout(1200);
+            const hero=await page.evaluate(()=>({markup:document.querySelector('#public-hero-icon')?.innerHTML.slice(0,400),visible:!!document.querySelector('#public-hero-icon img')?.naturalWidth}));
+            console.log('LIVE HERO ICON '+JSON.stringify(hero));
             await page.screenshot({path:'/tmp/diablo-live-mobile/Diablo-live-mobile-top.png',animations:'disabled'});
             await page.locator('#public-radar').scrollIntoViewIfNeeded();
             await page.waitForFunction(()=>document.querySelectorAll('#radar-map canvas').length>0,{timeout:20000}).catch(()=>{});
