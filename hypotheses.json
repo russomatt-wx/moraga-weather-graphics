@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-28T22:46:17Z",
+ "updated_at": "2026-12-29T19:15:52Z",
  "items": [
   {
    "id": "2026-12-26-front-slows-midweek",
@@ -271,6 +271,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-29T19:15:52Z",
+     "package_id": "9068a2dcd15258ab",
+     "gfs_run": "2026-12-29T00:00Z",
+     "ecmwf_run": "2026-12-29T00:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        279.0,
+        "opposes"
+       ],
+       [
+        1006.9,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        292.0,
+        "opposes"
+       ],
+       [
+        1005.1,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -480,6 +513,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-29T19:15:52Z",
+     "package_id": "9068a2dcd15258ab",
+     "gfs_run": "2026-12-29T00:00Z",
+     "ecmwf_run": "2026-12-29T00:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "neutral"
+     },
+     "readings": {
+      "GFS": [
+       [
+        388,
+        "supports"
+       ],
+       [
+        549.0,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        426,
+        "neutral"
+       ],
+       [
+        548.1,
+        "supports"
+       ]
+      ]
+     }
     }
    ],
    "status": "unresolved",
@@ -656,6 +722,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-29T19:15:52Z",
+     "package_id": "9068a2dcd15258ab",
+     "gfs_run": "2026-12-29T00:00Z",
+     "ecmwf_run": "2026-12-29T00:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        253.0,
+        "supports"
+       ],
+       [
+        166.0,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        282.0,
+        "supports"
+       ],
+       [
+        131.0,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -799,6 +898,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-29T19:15:52Z",
+     "package_id": "9068a2dcd15258ab",
+     "gfs_run": "2026-12-29T00:00Z",
+     "ecmwf_run": "2026-12-29T00:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "neutral",
+      "ECMWF": "supports"
+     },
+     "readings": {
+      "GFS": [
+       [
+        603.0,
+        "supports"
+       ],
+       [
+        0.94,
+        "neutral"
+       ]
+      ],
+      "ECMWF": [
+       [
+        621.0,
+        "supports"
+       ],
+       [
+        0.97,
+        "supports"
+       ]
+      ]
+     }
     }
    ],
    "status": "unresolved",
@@ -873,6 +1005,116 @@
        [
         321.0,
         "supports"
+       ]
+      ]
+     }
+    },
+    {
+     "at": "2026-12-29T19:15:52Z",
+     "package_id": "9068a2dcd15258ab",
+     "gfs_run": "2026-12-29T00:00Z",
+     "ecmwf_run": "2026-12-29T00:00Z",
+     "status": "supported",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "supports"
+     },
+     "readings": {
+      "GFS": [
+       [
+        992.9,
+        "supports"
+       ],
+       [
+        404.0,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        990.1,
+        "supports"
+       ],
+       [
+        361.0,
+        "supports"
+       ]
+      ]
+     }
+    }
+   ],
+   "status": "supported",
+   "basis": "forecasts",
+   "settled": false
+  },
+  {
+   "id": "2026-12-29-friday-evening-supply",
+   "title": "Friday's low lingers offshore and keeps the Bay supplied",
+   "statement": "Friday's low will stay offshore to the southwest long enough to keep substantial moisture transport over the Bay Area until late Friday evening.",
+   "mechanism": "While the center remains over the water, the Bay lies in the southeasterly flow ahead of it, which draws moisture north and keeps pressure low. Once the center moves over the Bay, that flow weakens and drier air can wrap in behind it.",
+   "strengthen": "The next ECMWF run keeps the center offshore and raises Bay transport to 300 kg/m/s or more at 10 PM Friday, with pressure still at 996 mb or less early Saturday.",
+   "weaken": "New GFS runs bring the low ashore by Friday afternoon, with evening transport below 180 kg/m/s and pressure back to 1000 mb by early Saturday.",
+   "tests": [
+    {
+     "metric": "bay_ivt",
+     "from": "2027-01-02T06:00Z",
+     "to": "2027-01-02T06:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      300
+     ],
+     "opposes": [
+      "<",
+      180
+     ]
+    },
+    {
+     "metric": "bay_pressure_mb",
+     "from": "2027-01-02T12:00Z",
+     "to": "2027-01-02T12:00Z",
+     "stat": "mean",
+     "supports": [
+      "<=",
+      996
+     ],
+     "opposes": [
+      ">=",
+      1000
+     ]
+    }
+   ],
+   "created_at": "2026-12-29T19:15:52Z",
+   "history": [
+    {
+     "at": "2026-12-29T19:15:52Z",
+     "package_id": "9068a2dcd15258ab",
+     "gfs_run": "2026-12-29T00:00Z",
+     "ecmwf_run": "2026-12-29T00:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "supports",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        317.0,
+        "supports"
+       ],
+       [
+        995.2,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        133.0,
+        "opposes"
+       ],
+       [
+        999.6,
+        "neutral"
        ]
       ]
      }
