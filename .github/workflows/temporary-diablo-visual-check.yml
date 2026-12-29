@@ -46,22 +46,31 @@ jobs:
               await page.evaluate(()=>document.fonts.ready).catch(()=>{});
               const facts=await page.evaluate(()=>({width:innerWidth,height:innerHeight,canvas:Math.round(document.querySelector('#public-shell').getBoundingClientRect().width),columns:!!document.querySelector('.readout-dashboard'),location:document.querySelector('#loc-current')?.textContent,temp:document.querySelector('#public-current-temp')?.textContent,forecast:document.querySelector('#public-days')?.innerText.slice(0,90),outlookButton:document.querySelector('#public-outlook-disclosure')?.hidden===false,labels:[...document.querySelectorAll('.dwl-now-tiles > div > span')].map(x=>x.textContent)}));
               if(facts.columns!==(name==='desktop'))throw Error('Wrong responsive mode: '+JSON.stringify(facts));
+              await page.locator('#public-radar').scrollIntoViewIfNeeded();
+              await page.waitForTimeout(3500);
+              await page.evaluate(()=>scrollTo(0,0));
+              await page.screenshot({path:'/tmp/diablo-screens/Diablo-Local-'+name+'-viewport.png',animations:'disabled'});
               await page.screenshot({path:'/tmp/diablo-screens/Diablo-Local-'+name+'.png',fullPage:true,animations:'disabled'});
               await page.locator('#public-open-observatory').click();
               await page.locator('#regional .rl-cards').waitFor({state:'visible',timeout:60000});
-              await page.waitForFunction(()=>document.querySelector('#regional .rl-chart')||document.querySelector('#regional .rm-svg'),{timeout:45000}).catch(()=>{});
+              let tempMode='Models';
+              try { await page.locator('#rl-c-temp .rl-chart').waitFor({state:'visible',timeout:45000}); }
+              catch { await page.locator('#regional [data-tab="tg:ens"]').click(); tempMode='Ensemble spread'; await page.locator('#rl-c-ens .rl-chart').waitFor({state:'visible',timeout:30000}).catch(()=>{}); }
+              await page.locator('#regional .rm-svg').waitFor({state:'visible',timeout:45000}).catch(()=>{});
+              await page.waitForTimeout(1000);
               await page.evaluate(()=>document.fonts.ready).catch(()=>{});
               const lab=await page.evaluate(()=>({width:innerWidth,regionalVisible:!!document.querySelector('#regional .rl-cards'),temperature:!!document.querySelector('#regional .rl-chart'),rainfall:!!document.querySelector('#regional .rm-svg'),jump:!!document.querySelector('.lab-jump'),tabWidths:[...document.querySelectorAll('#regional .rl-card .rl-tabs')].slice(0,2).map(x=>Math.round(x.getBoundingClientRect().height))}));
               await page.locator('#regional').scrollIntoViewIfNeeded();
               const cards=page.locator('#regional .rl-cards > .rl-card');
               if(name==='desktop'){
-                // Actual chart region, rather than the much longer full Lab page.
-                const a=await cards.nth(0).boundingBox(),b=await cards.nth(1).boundingBox();
-                if(a&&b){const scrollY=await page.evaluate(()=>scrollY);await page.screenshot({path:'/tmp/diablo-screens/Diablo-Lab-desktop.png',clip:{x:Math.max(0,Math.floor(Math.min(a.x,b.x)-5)),y:Math.max(0,Math.floor(Math.min(a.y,b.y)+scrollY-5)),width:Math.min(width,Math.ceil(Math.max(a.x+a.width,b.x+b.width)-Math.min(a.x,b.x)+10)),height:Math.ceil(Math.max(a.y+a.height,b.y+b.height)-Math.min(a.y,b.y)+10)},animations:'disabled'});}
-              }else{
+                await page.locator('#regional .rl-cards').screenshot({path:'/tmp/diablo-screens/Diablo-Lab-desktop.png',animations:'disabled'});
+                await page.locator('#regional').scrollIntoViewIfNeeded();
+                await page.screenshot({path:'/tmp/diablo-screens/Diablo-Lab-desktop-viewport.png',animations:'disabled'});
+              } else {
                 await cards.nth(0).screenshot({path:'/tmp/diablo-screens/Diablo-Lab-mobile-temperature.png',animations:'disabled'});
                 await cards.nth(1).screenshot({path:'/tmp/diablo-screens/Diablo-Lab-mobile-rainfall.png',animations:'disabled'});
               }
+              lab.temperatureMode=tempMode;
               reports.push({name,local:facts,lab,errors:errors.slice(0,15)});
               await ctx.close();
             }
