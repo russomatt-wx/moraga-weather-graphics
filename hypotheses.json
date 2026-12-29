@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-28T11:45:50Z",
+ "updated_at": "2026-12-28T22:46:17Z",
  "items": [
   {
    "id": "2026-12-26-front-slows-midweek",
@@ -238,6 +238,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-28T22:46:17Z",
+     "package_id": "9e0206d3c4860b86",
+     "gfs_run": "2026-12-28T12:00Z",
+     "ecmwf_run": "2026-12-28T12:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        339.0,
+        "opposes"
+       ],
+       [
+        1006.9,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        360.0,
+        "opposes"
+       ],
+       [
+        1005.7,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -414,9 +447,42 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-28T22:46:17Z",
+     "package_id": "9e0206d3c4860b86",
+     "gfs_run": "2026-12-28T12:00Z",
+     "ecmwf_run": "2026-12-28T12:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "neutral",
+      "ECMWF": "supports"
+     },
+     "readings": {
+      "GFS": [
+       [
+        451,
+        "neutral"
+       ],
+       [
+        551.3,
+        "neutral"
+       ]
+      ],
+      "ECMWF": [
+       [
+        353,
+        "supports"
+       ],
+       [
+        548.9,
+        "supports"
+       ]
+      ]
+     }
     }
    ],
-   "status": "weakened",
+   "status": "unresolved",
    "basis": "forecasts",
    "settled": false
   },
@@ -557,6 +623,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-28T22:46:17Z",
+     "package_id": "9e0206d3c4860b86",
+     "gfs_run": "2026-12-28T12:00Z",
+     "ecmwf_run": "2026-12-28T12:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        332.0,
+        "supports"
+       ],
+       [
+        220.0,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        281.0,
+        "supports"
+       ],
+       [
+        237.0,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -663,6 +762,116 @@
        ],
        [
         0.95,
+        "supports"
+       ]
+      ]
+     }
+    },
+    {
+     "at": "2026-12-28T22:46:17Z",
+     "package_id": "9e0206d3c4860b86",
+     "gfs_run": "2026-12-28T12:00Z",
+     "ecmwf_run": "2026-12-28T12:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "neutral",
+      "ECMWF": "supports"
+     },
+     "readings": {
+      "GFS": [
+       [
+        577.0,
+        "neutral"
+       ],
+       [
+        1.05,
+        "supports"
+       ]
+      ],
+      "ECMWF": [
+       [
+        629.0,
+        "supports"
+       ],
+       [
+        1.03,
+        "supports"
+       ]
+      ]
+     }
+    }
+   ],
+   "status": "unresolved",
+   "basis": "forecasts",
+   "settled": false
+  },
+  {
+   "id": "2026-12-28-friday-bay-low",
+   "title": "Friday's low crosses the Bay instead of passing south",
+   "statement": "A compact surface low will cross the Bay Area on Friday morning, close enough to bring the lowest pressure of the week and a renewed supply of moisture.",
+   "mechanism": "If the leading wave on Thursday stays weak, more of the trough's energy remains offshore. Vorticity advection and divergence aloft can then deepen a low near the coast, and the flow ahead of its center draws moisture north.",
+   "strengthen": "The next GFS runs drop their Thursday evening surge and lower Bay pressure to 996 mb or less at 10 AM Friday.",
+   "weaken": "The ECMWF takes the low south, leaving Bay pressure at 1003 mb or more and moisture transport under 100 kg/m/s.",
+   "tests": [
+    {
+     "metric": "bay_pressure_mb",
+     "from": "2027-01-01T18:00Z",
+     "to": "2027-01-01T18:00Z",
+     "stat": "mean",
+     "supports": [
+      "<=",
+      996
+     ],
+     "opposes": [
+      ">=",
+      1003
+     ]
+    },
+    {
+     "metric": "bay_ivt",
+     "from": "2027-01-01T18:00Z",
+     "to": "2027-01-01T18:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      250
+     ],
+     "opposes": [
+      "<",
+      100
+     ]
+    }
+   ],
+   "created_at": "2026-12-28T22:46:17Z",
+   "history": [
+    {
+     "at": "2026-12-28T22:46:17Z",
+     "package_id": "9e0206d3c4860b86",
+     "gfs_run": "2026-12-28T12:00Z",
+     "ecmwf_run": "2026-12-28T12:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "supports"
+     },
+     "readings": {
+      "GFS": [
+       [
+        1006.4,
+        "opposes"
+       ],
+       [
+        28.0,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        993.3,
+        "supports"
+       ],
+       [
+        321.0,
         "supports"
        ]
       ]
