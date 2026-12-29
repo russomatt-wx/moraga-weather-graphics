@@ -131,8 +131,14 @@ jobs:
           for wf,hours in JOBS:
               try:
                   ok,runs=recent_run(wf,hours)
-                  if ok: continue
                   if any(r['status'] in ('queued','in_progress','waiting') for r in runs): continue
+                  # A failed outlook publish should be retried soon; a recent failure must not count as healthy.
+                  if wf=='publish-auto-outlooks.yml' and runs and runs[0].get('conclusion')=='failure':
+                      started=datetime.fromisoformat(runs[0]['created_at'].replace('Z','+00:00'))
+                      if now-started>=timedelta(minutes=20):
+                          dispatch(wf)
+                      continue
+                  if ok: continue
                   dispatch(wf)
               except Exception as exc: print('watchdog',wf,type(exc).__name__,exc)
           # Other locations' 10-day forecasts: off-hour scheduled runs succeed without doing any work, so

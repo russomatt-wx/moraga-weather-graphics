@@ -22,6 +22,13 @@ on:
     # 3:40 PM PST / 4:40 PM PDT, then 4:40 PM PST / 5:40 PM PDT
     - cron: "40 23 * * *"
     - cron: "40 0 * * *"
+    # Catch-up if the main run failed or Gemini was overloaded.
+    # 8:10 AM PST / 9:10 AM PDT, then 9:10 AM PST / 10:10 AM PDT
+    - cron: "10 16 * * *"
+    - cron: "10 17 * * *"
+    # 5:10 PM PST / 6:10 PM PDT, then 6:10 PM PST / 7:10 PM PDT
+    - cron: "10 1 * * *"
+    - cron: "10 2 * * *"
 permissions:
   contents: write
 concurrency:
@@ -30,7 +37,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
         with:

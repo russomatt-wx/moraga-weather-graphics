@@ -32,7 +32,9 @@ OUT = ROOT / "public" / "auto-outlooks.json"
 PACKAGE_URL = "https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/forecast-package/forecast-package.json"
 PT = ZoneInfo("America/Los_Angeles")
 MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
-BACKUP = "gemini-3.1-flash-lite"
+# Tried in order when a model is overloaded (HTTP 503) or rate-limited (HTTP 429).
+FALLBACKS = ["gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
+RETRY_WAITS = (8, 20, 40)
 UA = {"User-Agent": "DiabloWeatherLab-auto-outlooks/1.0"}
 BATCH = 4
 SHOW_H = 36
@@ -284,6 +286,14 @@ def gemini_chat(model: str, prompt: str) -> list:
     return data
 
 
+def model_chain() -> list[str]:
+    models = [MODEL]
+    for name in FALLBACKS:
+        if name not in models:
+            models.append(name)
+    return models
+
+
 def write_batch(items: list, edition: str, for_date: str) -> dict:
     prompt = (
         f"Write the {edition} outlook for each location. attire.for_date must be {for_date}. "
@@ -291,8 +301,8 @@ def write_batch(items: list, edition: str, for_date: str) -> dict:
         + json.dumps(items)
     )
     last_error = None
-    for model in (MODEL, BACKUP):
-        for attempt in range(2):
+    for model in model_chain():
+        for attempt, wait in enumerate(RETRY_WAITS):
             try:
                 rows = gemini_chat(model, prompt)
                 out = {}
@@ -301,17 +311,25 @@ def write_batch(items: list, edition: str, for_date: str) -> dict:
                     if key and outlook_ok(row):
                         out[key] = row
                 if len(out) == len(items):
+                    if model != MODEL:
+                        print(f"Used fallback Gemini model {model} for {len(out)} outlooks.", flush=True)
                     return out
                 last_error = ValueError(f"{model} returned {len(out)}/{len(items)} usable outlooks")
             except urllib.error.HTTPError as exc:
                 last_error = exc
-                print(f"::error::Gemini request failed with HTTP {exc.code}: {exc.reason}", flush=True)
+                print(f"::warning::Gemini {model} failed with HTTP {exc.code}: {exc.reason}", flush=True)
                 if exc.code in (401, 403):
+                    print("::error::Gemini rejected the API key. The current outlook was left unchanged.", flush=True)
                     return {}
-                time.sleep(2 + attempt * 3)
+                # Overload and rate limits: wait, then try this model again or the next flash model.
+                if exc.code not in (429, 500, 503) and attempt == len(RETRY_WAITS) - 1:
+                    break
             except (urllib.error.URLError, KeyError, ValueError, TimeoutError, json.JSONDecodeError) as exc:
                 last_error = exc
-                time.sleep(2 + attempt * 3)
+            if attempt < len(RETRY_WAITS) - 1:
+                print(f"Waiting {wait}s before retrying {model}.", flush=True)
+                time.sleep(wait)
+        print(f"::warning::{model} did not finish this batch; trying the next Gemini model.", flush=True)
     if last_error:
         print(f"::error::Gemini batch failed: {type(last_error).__name__}: {last_error}", flush=True)
     return {}

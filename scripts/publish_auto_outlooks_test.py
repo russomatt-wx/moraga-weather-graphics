@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import os
-from publish_auto_outlooks import attire_ok, edition_for, gemini_key, outlook_ok, publish, rule_attire, wear_date
+from publish_auto_outlooks import attire_ok, edition_for, gemini_key, model_chain, outlook_ok, publish, rule_attire, wear_date
 
 PT = ZoneInfo("America/Los_Angeles")
 
@@ -62,6 +62,12 @@ def main():
 
     assert outlook_ok({"headline": "A wet week settles in", "full_narrative": "x" * 200})
     assert not outlook_ok({"headline": "Too short", "full_narrative": "Rain."})
+    chain = model_chain()
+    assert chain[0]
+    assert len(chain) == len(set(chain))
+    assert any("flash" in name for name in chain[1:])
+    # A later morning catch-up still publishes if the 6 AM edition never landed.
+    assert edition_for(utc("2026-12-29T16:15:00"), None) == "morning"  # 8:15 AM PST
 
     previous = os.environ.get("GEMINI_API_KEY")
     try:
