@@ -69,6 +69,18 @@ The hourly icons start from the observed sky (the current-conditions report) and
 hourly detail. Without a report from the last 90 minutes the forecast is used as it is. Icons only: temperatures, rain
 chances and rain amounts do not change.
 
+## Radar decides "raining now" when gauges and airports miss it (Dec 28, 2026)
+
+A gauge tips only after 0.01 inch, and the airports can be dry while a shower sits over town. The live-observations worker
+(`radarSky`) also reads the newest MRMS precipitation-rate scan (`now` in map-radar/rain.json, refreshed about every 10 minutes)
+and says it is raining when at least 25% of the 9x9 cells around the place (about 2.5 miles each way) have rain. The rate
+overhead sets light (<0.1 in/hr), moderate, or heavy (0.3+). Scans over 25 minutes old are ignored, and rain or thunder already
+reported is kept. Rain totals are not affected.
+
+Tested against 12 Northern California airports' own reports, 6 days, 1,741 pairs (699 raining; rainy times deliberately
+over-sampled, so the false-alarm share will differ on drier days): caught 91%, right in 88% of its calls. The single cell
+overhead: 82% and 92%.
+
 ## Rain chances while it is raining (Dec 28, 2026)
 
 `withObservedRain` in index.html. The hour in progress shows 100% while rain is observed, and stays there for the rest of that clock hour. The next hour

@@ -160,6 +160,20 @@ async function radarRain(city, now = Date.now()) {
     return d.date === today && Number.isFinite(v) && now - Date.parse(d.valid_utc) < 3 * 3600000 && !(d.missing_hours?.length > 1) ? { inches: v, through: d.valid_utc } : null;
   } catch (_) { return null; }
 }
+// Rain the gauges and airports miss: the newest radar scan (scripts/rain_today.py), at most 25 minutes old. Raining means
+// a quarter or more of the area within about 2.5 miles has rain in it. Rain or thunder already reported is kept.
+export function radarSky(sky, scan, city, now = Date.now()) {
+  const t = scan?.towns?.[city], age = now - Date.parse(scan?.utc || '');
+  if (Number(sky?.code) >= 51 || !Array.isArray(t) || !(t[0] >= 0.25) || !(age >= -300000 && age <= 25 * 60000)) return sky;
+  const c = TOWN_COORDS[city], [text, code] = t[1] >= 0.3 ? ['Heavy rain', 65] : t[1] >= 0.1 ? ['Rain', 63] : ['Light rain', 61];
+  return { text, code, is_day: c ? sunElevation(c[0], c[1]) > 0 : true, source: 'radar', radar_utc: scan.utc, radar_share: t[0], sky_without_rain: sky?.text || null };
+}
+async function radarScan() {
+  try {
+    const r = await fetch('https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/map-radar/rain.json', { cf: { cacheTtl: 120, cacheEverything: true } });
+    return r.ok ? (await r.json()).now || null : null;
+  } catch (_) { return null; }
+}
 // An airport's latest pressure (inHg), or null when missing or over 80 minutes old.
 async function airportPressure(id, log) {
   try {
@@ -323,7 +337,7 @@ export default {
       }
       return out;
     };
-    const sky = async solar => { try { return await skyFor(city, env, solar, wuLog); } catch (_) { wuLog.push('sky: error'); return null; } finally { if (wuLog.some(x => / 401$/.test(x)) && !wuLog.some(x => x.startsWith('key format'))) wuLog.push(wuKeyShape(env)); } };
+    const sky = async solar => { try { const [seen, scan] = await Promise.all([skyFor(city, env, solar, wuLog), radarScan()]); return radarSky(seen, scan, city); } catch (_) { wuLog.push('sky: error'); return null; } finally { if (wuLog.some(x => / 401$/.test(x)) && !wuLog.some(x => x.startsWith('key format'))) wuLog.push(wuKeyShape(env)); } };
     // Neighborhoods without a station of their own: the nearest health-checked public station (NWS feed),
     // else NOAA's corrected current-conditions estimate. Both are licence-free.
     if (!WU_STATIONS[city]) {
