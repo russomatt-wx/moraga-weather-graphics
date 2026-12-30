@@ -123,3 +123,17 @@ test('unchanged minute feed preserves marker/list state, revisions and new or re
  assert.equal(D.sameRecentEvents(a,D.parseGeoJSON(fc([event('nc1'),event('nc2')])).events),false);
  assert.equal(D.sameRecentEvents(a,[]),false);
 });
+
+test('cartographic magnitude marker radius increases continuously inside magnitude bins and is practically capped',()=>{
+  const mags=[1.4,2.8,3.1,4.8,5.1,6.8,7.1,7.9];
+  const radii=mags.map(D.magnitudeMarkerRadius);
+  assert(radii.every((r,i)=>i===0||r>radii[i-1]));
+  assert(D.magnitudeMarkerRadius(2.8)-D.magnitudeMarkerRadius(1.4)>2);
+  assert(D.magnitudeMarkerRadius(7.1)-D.magnitudeMarkerRadius(5.1)>3);
+  assert.equal(D.magnitudeMarkerRadius(-2),3);assert.equal(D.magnitudeMarkerRadius(null),3);
+  assert.equal(D.magnitudeMarkerRadius(20),17);
+  assert.notEqual(D.magnitudeMarkerColor(2.8),D.magnitudeMarkerColor(3.1));
+  assert.notEqual(D.magnitudeMarkerColor(4.9),D.magnitudeMarkerColor(5));
+  assert.notEqual(D.magnitudeMarkerColor(6.9),D.magnitudeMarkerColor(7));
+  assert.equal(D.magnitudeMarkerColor(null),'#9eb0bd');
+});

@@ -183,3 +183,49 @@
 .eq-title-a{transform:translateY(.085em) rotate(5deg)}
 .eq-title-t{transform:translateY(.025em) rotate(-4deg)}
 .eq-elevation-scale i{flex:none;min-height:7px}
+
+/* Earthquake Watch only: a concise brand masthead keeps the map front and
+   center without changing the shared navigation or its safe-area behavior. */
+.eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact){padding:calc(env(safe-area-inset-top,0px) + 8px) 0 7px}
+.eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-brand{font-size:13px}
+.eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tag{font-size:.76em}
+@media(max-width:899px){
+  .eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact){padding:calc(env(safe-area-inset-top,0px) + 5px) 0 5px}
+  .eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-brand{font-size:clamp(9px,calc((100vw - 34px) / 34),11px)}
+  .eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tag{font-size:.83em;letter-spacing:.09em}
+  .eq-map-wrap #eq-map{height:clamp(360px,calc(100svh - 275px),595px)}
+}
+@media(max-width:360px){.eq-map-wrap #eq-map{height:clamp(335px,calc(100svh - 255px),565px)}}
+
+/* Dot symbols are the same CSS-pixel diameter as the map's continuous
+   magnitude-marker radius function, not classifications of shaking. */
+#eq-mag-legend .eq-dot{flex:none;min-width:0;min-height:0;box-sizing:border-box;border:1px solid #f1fbfc}
+#eq-mag-legend .eq-fault-line{height:2.85px;background:#ffb18c;box-shadow:0 0 0 1px #241e20}
+#eq-mag-legend .eq-minor-fault-line{height:1.2px;background:#dfb49f;opacity:.8}
+.eq-map-wrap .eq-fault-label{color:#ffbd9e;text-shadow:0 1px 2px #17161a,0 0 4px #17161a}
+.eq-map-wrap .eq-secondary-fault-label{color:#f0c0a9}
+.eq-map-wrap .eq-fault-label-selected{color:#fff0cb}
+
+.eq-map-wrap .eq-event-popup .leaflet-popup-content-wrapper,.eq-map-wrap .eq-event-popup .leaflet-popup-tip{background:#0c2133;color:var(--eq-ink);border:1px solid #456879;box-shadow:0 5px 18px #05121e70}
+.eq-map-wrap .eq-event-popup .leaflet-popup-content-wrapper{border-radius:12px;padding:0}
+.eq-map-wrap .eq-event-popup .leaflet-popup-content{margin:11px 24px 12px 12px;line-height:1.3;max-width:212px}
+.eq-map-wrap .eq-event-popup .leaflet-popup-close-button{color:#d6e7ef;font-size:20px;width:24px;height:24px;line-height:23px;right:2px;top:2px;display:grid;place-items:center;border-radius:8px}
+.eq-map-wrap .eq-event-popup .leaflet-popup-close-button:hover,.eq-map-wrap .eq-event-popup .leaflet-popup-close-button:focus-visible{background:#254457;color:#fff}
+.eq-popup-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.eq-popup-mag{font-size:21px;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.eq-popup-date{font-weight:700;font-size:12px;color:#edf4f7}
+.eq-popup-place{font-size:13px;font-weight:650;margin-top:6px;overflow-wrap:anywhere}
+.eq-popup-time{font-size:11px;color:var(--eq-muted);margin-top:3px}
+.eq-popup-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.eq-popup-actions button{border:1px solid #416778;border-radius:7px;background:#17374a;color:var(--eq-cyan);font:650 11px/1.25 Inter,system-ui,sans-serif;padding:6px 8px;min-height:32px;cursor:pointer;white-space:nowrap}
+.eq-popup-actions button.eq-popup-details{background:transparent;color:#cbd9e2}
+.eq-popup-actions button:focus-visible{outline:2px solid #9eedfb;outline-offset:2px}
+.eq-popup-status{font-size:11px;line-height:1.35;color:#b9dbe6;margin-top:7px;overflow-wrap:anywhere}
+/* Blend the boundary of the true high-resolution Bay relief over the broader
+   statewide raster instead of showing an abrupt rectangular rendering seam. */
+.eq-map .eq-bay-detail,.eq-map-wrap .eq-bay-detail {
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent),linear-gradient(to bottom,transparent,#000 7%,#000 93%,transparent);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent),linear-gradient(to bottom,transparent,#000 7%,#000 93%,transparent);
+  mask-composite:intersect;
+}
