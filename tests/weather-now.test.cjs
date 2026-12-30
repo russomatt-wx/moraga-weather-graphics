@@ -7,7 +7,7 @@ const radar={now:{utc:'2026-12-30T04:50Z',towns:{moraga:[1,.13]}}};
 const wet={observed_utc:'2026-12-30T04:52Z',temperature_f:49.8,station_selection:'public',sky:{text:'Heavy rain'},wind_mph:0,gust_mph:0};
 test('front and radar contextualize local rain in plain language; forecast and evidence times explicit',()=>{
  const b=I.build(loc,{radar,regional,short:mk(),observation:wet},now);assert.ok(b);
- assert.match(b.text,/Radar shows rain around Moraga, with heavy rain reported locally/);assert.match(b.text,/strong cold front/);assert.match(b.text,/Rain remains likely/);
+ assert.match(b.text,/Radar shows rain near Moraga, locally heavy according to observations/);assert.match(b.text,/strong cold front/);assert.match(b.text,/More showers are likely/);
  assert.doesNotMatch(b.text,/MRMS|850 mb|in\/hr|frontal passage|NWS|jet/);assert.ok(b.text.split(/\s+/).length<=60);
  assert.equal(b.sources.radar,Date.parse(radar.now.utc));assert.equal(b.sources.discussion,Date.parse(regional.regional.nws_discussions.MTR.issued));
  assert.equal(b.sources.forecast,Date.parse(mk().generated_utc));assert.equal(b.sources.observations,Date.parse(wet.observed_utc));assert.equal(b.at,Date.parse(mk().generated_utc));
@@ -45,9 +45,9 @@ test('active local High Wind Warning leads even when a station reports calm wind
  const p={event:'High Wind Warning',sent:'2026-12-30T02:35Z',onset:'2026-12-30T02:35Z',ends:'2026-12-30T09:00Z',status:'Actual'};
  const alerts={checked:now,items:[{properties:p}]};
  const b=I.build(loc,{radar,regional,short:mk(),observation:wet,alerts},now);
- assert.match(b.text,/^Strong, potentially damaging gusts remain possible until 1 AM under the High Wind Warning, even though winds are light locally right now\./);
- assert.match(b.text,/Radar shows rain/);assert.match(b.text,/Rain remains likely/);
- assert.ok(b.text.split(/\s+/).length<=66,b.text);
+ assert.match(b.text,/^Damaging gusts remain possible until 1 AM despite light winds locally\./);
+ assert.match(b.text,/Radar shows rain/);assert.match(b.text,/More showers are likely/);
+ assert.ok(b.text.split(/\s+/).length<=42,b.text);
  assert.equal(b.sources.alerts,Date.parse(p.sent));
 });
 test('expired, future, nearby and stale checked wind alerts are never presented as local active warnings',()=>{
