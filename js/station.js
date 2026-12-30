@@ -200,7 +200,7 @@
     return hero(c) + '<div class="station-core' + (discussion ? '' : ' station-core-single') + '">' + rainfall() + discussion + '</div>' + instruments(c) + stationExplore();
   }
   var NAME = { temp: 'Temperature', dew: 'Dew point', feels: 'Feels like', rh: 'Relative humidity', press: 'Pressure', wind: 'Wind speed', gust: 'Gust' };
-  function key(l) { return '<div class="key">' + l.map(function (k) { return '<span><i class="' + (k === 'feels' ? 'd' : k === 'gust' ? 'b' : '') + '" style="border-color:' + COL[k] + (k === 'gust' ? ';background:' + COL.gust : '') + '"></i>' + NAME[k] + '</span>'; }).join('') + '</div>'; }
+  function key(l) { return '<div class="key">' + l.map(function (k) { return '<span><i class="' + ((k === 'feels' || k === 'rh') ? 'd' : k === 'gust' ? 'b' : '') + '" style="border-color:' + COL[k] + (k === 'gust' ? ';background:' + COL.gust : '') + '"></i>' + NAME[k] + '</span>'; }).join('') + '</div>'; }
   function ranges(P) {
     var all = P.reduce(function (a, p) { return a.concat(p.days); }, []), H = top(all, 'hi'), L = top(all, 'lo', true); if (!H || !L) return '<div class="empty">No archive history is available.</div>'; var lo = Math.floor(L.lo / 10) * 10, hi = Math.ceil(H.hi / 10) * 10, W = hi - lo;
     return '<div class="ranges" style="--ramp:' + ramp(lo, hi) + '">' + P.map(function (p) { var h = top(p.days, 'hi'), l = top(p.days, 'lo', true); if (!h || !l) return '<div><span>' + p.name + '</span><span class="num">' + DASH + '</span><span class="bar"></span><span class="num">' + DASH + '</span></div>'; var a = (l.lo - lo) / W * 100, w = (h.hi - l.lo) / W * 100; return '<div><span>' + p.name + '</span><span class="num lo">' + deg(l.lo, fine(l)) + '</span><span class="bar"><i style="left:' + a + '%;width:' + w + '%;--w:' + 1e4 / w + '%;--x:' + (w > 99 ? 0 : a / (100 - w) * 100) + '%"></i></span><span class="num hi">' + deg(h.hi, fine(h)) + '</span></div>'; }).join('') + '</div>';
@@ -209,13 +209,26 @@
   function win(p) { var end = S.rows.length ? Math.max(S.rows[S.rows.length - 1].t, nowMin() - 1440) : nowMin(), d = PER.find(function (x) { return x[0] === p; }) || PER[0], long = d[2] === 0 || d[2] > 8, rows = long ? S.hourly.concat(S.rows.filter(function (r) { return !S.hourly.length || r.t > S.hourly[S.hourly.length - 1].t + 59; })) : S.rows; return { rows: rows, t1: end, t0: d[2] ? end - d[2] * 1440 : (S.hourly.length ? S.hourly[0].t : end - 1440), step: long ? 60 : 10, long: long }; }
   /* Graphs: five instrument groups, one shared period. A group's selector changes its chart and its figures, never its size. */
   var GROUPS = {
-    th: { icon: 'temp', title: 'Temperature & Moisture', tabs: [['temp', 'Temperature'], ['rh', 'Humidity'], ['dew', 'Dew point']] },
+    th: { icon: 'temp', title: 'Temperature, RH, DPt', tabs: [['temp', 'Temperature'], ['rh', 'RH'], ['dew', 'DPt']] },
     wind: { icon: 'wind', title: 'Wind', tabs: [['speed', 'Speed & gusts'], ['dir', 'Direction'], ['rose', 'Wind rose']] },
     press: { icon: 'press', title: 'Barometric Pressure', tabs: [['press', 'Pressure']] },
     rain: { icon: 'rain', title: 'Precipitation', tabs: [['rate', 'Rain rate'], ['accum', 'Accumulation'], ['daily', 'Daily totals']] },
     sun: { icon: 'solar', title: 'Solar & UV', tabs: [['solar', 'Solar radiation'], ['uv', 'UV index']] }
   };
   function shown(g) { var t = GROUPS[g].tabs, v = set.show && set.show[g]; return t.some(function (x) { return x[0] === v; }) ? v : t[0][0]; }
+  // The temperature/moisture graph is a multi-select; use a new settings key so
+  // legacy exclusive selectors do not silently add a second trace after upgrade.
+  function thShown() {
+    var a = set.show && set.show.thSeries, keys = GROUPS.th.tabs.map(function (t) { return t[0]; });
+    var selected = Array.isArray(a) ? keys.filter(function (k) { return a.indexOf(k) !== -1; }) : [];
+    return selected.length ? selected : ['temp'];
+  }
+  function thToggle(k) {
+    var a = thShown();
+    if (!GROUPS.th.tabs.some(function (t) { return t[0] === k; })) return null;
+    if (a.indexOf(k) === -1) return a.concat(k);
+    return a.length > 1 ? a.filter(function (v) { return v !== k; }) : null;
+  }
   function inWindow(W) { return days().filter(function (d) { var m = midnight(d.d); return m + 1440 > W.t0 && m <= W.t1; }); }
   function peakOf(d, k) { var m = S.months[d.d.slice(0, 7)], x = m && m[d.d] ? m[d.d][k] : null; return d.partial && ok(d[k]) ? Math.max(d[k], x || 0) : x; }
   // What a group shows for the chosen measurement: figures, legend, a line about sampling, and the chart.
@@ -225,10 +238,21 @@
     var U = function (v, d, u) { return ok(v) ? v.toFixed(d) + (u === '°' ? u : u ? '<small>' + u + '</small>' : '') : DASH; }, dp = S.day ? 1 : 0, total = vals('rain').length ? vals('rain').reduce(function (a, b) { return a + b; }, 0) : null, last = days()[days().length - 1];
     var every = W.long ? 'Hourly means' : S.day ? 'Ten-minute means, five-minute today' : 'Ten-minute means', o = { rows: W.rows, t0: W.t0, t1: W.t1, step: W.step }, x = { note: every };
     if (g === 'th') {
-      var k = m, unit = m === 'rh' ? '%' : '°', dg = function (v) { return m === 'rh' || (long && v % 1 === 0) ? 0 : dp; }, hi = max(vals(k).concat(k === 'temp' ? whole.map(function (d) { return d.hi; }) : k === 'rh' ? whole.map(function (d) { return d.rhmax; }) : [])), lo = min(vals(k).concat(k === 'temp' ? whole.map(function (d) { return d.lo; }) : k === 'rh' ? whole.map(function (d) { return d.rhmin; }) : []));
-      x.stats = [['Current', U(c[k], m === 'rh' ? 0 : c.fine ? 1 : 0, unit)], ['Maximum', U(hi, dg(hi), unit)], ['Minimum', U(lo, dg(lo), unit)]]; x.key = m === 'temp' ? ['temp', 'dew', 'feels'] : [m];
-      x.draw = m === 'temp' ? { series: [{ k: 'temp', name: 'Temperature', color: COL.temp, range: 1 }, { k: 'dew', name: 'Dew point', color: COL.dew }, { k: 'feels', name: 'Feels like', color: COL.feels, dash: 1 }], unit: '°F', span: 10, label: 'Temperature, dew point and feels-like temperature' }
-        : m === 'rh' ? { series: [{ k: 'rh', name: 'Humidity', color: COL.rh, area: 1, range: 1, digits: 0 }], unit: '%', span: 20, max: 100, label: 'Relative humidity' } : { series: [{ k: 'dew', name: 'Dew point', color: COL.dew, range: 1 }], unit: '°F', span: 10, label: 'Dew point' };
+      var selected = thShown(), k = selected.indexOf('temp') !== -1 ? 'temp' : selected.indexOf('dew') !== -1 ? 'dew' : 'rh',
+        unit = k === 'rh' ? '%' : '°', dg = function (v) { return k === 'rh' || (long && v % 1 === 0) ? 0 : dp; },
+        hi = max(vals(k).concat(k === 'temp' ? whole.map(function (d) { return d.hi; }) : k === 'rh' ? whole.map(function (d) { return d.rhmax; }) : [])),
+        lo = min(vals(k).concat(k === 'temp' ? whole.map(function (d) { return d.lo; }) : k === 'rh' ? whole.map(function (d) { return d.rhmin; }) : [])),
+        prefix = selected.length > 1 ? (k === 'temp' ? 'Temp ' : k === 'dew' ? 'DPt ' : 'RH ') : '',
+        mixed = selected.indexOf('rh') !== -1 && selected.length > 1;
+      x.stats = [[prefix ? prefix + 'now' : 'Current', U(c[k], k === 'rh' ? 0 : c.fine ? 1 : 0, unit)], [prefix ? prefix + 'max' : 'Maximum', U(hi, dg(hi), unit)], [prefix ? prefix + 'min' : 'Minimum', U(lo, dg(lo), unit)]];
+      x.key = selected;
+      var series = selected.map(function (v) {
+        if (v === 'rh') return { k: 'rh', name: 'Relative humidity', color: COL.rh, range: 1, digits: 0, dash: 1, unit: '%', axis: mixed ? 'right' : 'left' };
+        return { k: v, name: NAME[v], color: COL[v], range: 1, unit: '°F' };
+      });
+      x.draw = { series: series, unit: k === 'rh' ? '%' : '°F', axisUnit: k === 'rh' ? '%' : '°F',
+        span: k === 'rh' ? 20 : 10, max: k === 'rh' ? 100 : null, rightAxis: mixed ? { min: 0, max: 100, unit: '%', color: COL.rh } : null,
+        label: selected.map(function (v) { return NAME[v]; }).join(', ') };
     }
     if (g === 'wind') {
       x.stats = [['Speed now', U(windV(c.wind), c.fine ? 1 : 0, windU())], ['Direction', ok(c.wind) && c.wind === 0 ? 'Calm' : ok(c.dir) ? C.compass(c.dir) + '<small>' + Math.round(c.dir) + '°</small>' : DASH], ['Gust now', U(windV(c.gust), c.fine ? 1 : 0, windU())], ['Max gust', U(windV(max(vals('gust').concat(whole.map(function (d) { return peakOf(d, 'gust'); })))), dp, windU())]];
@@ -259,19 +283,19 @@
     if (W.long && !x.draw.type && x.draw.series && x.draw.series.some(function (y) { return y.range; }) && set.period === 'all') x.note += '; the shaded band spans each group of hours';
     if (set.period === 'all' && S.daily) x.note += (x.note ? '. ' : '') + 'Archive begins ' + dname(S.daily.archive_from);
     if (long && !S.hourly && g !== 'sun') x.note += '. Older readings could not be loaded';
-    if (c.stale) x.stats.forEach(function (y) { y[0] = y[0].replace('Current', 'Last').replace(/^(Speed|Gust|Rate) now$/, function (z, w) { return 'Last ' + w.toLowerCase(); }); });
+    if (c.stale) x.stats.forEach(function (y) { y[0] = y[0].replace('Current', 'Last').replace(/^(Speed|Gust|Rate|Temp|DPt|RH) now$/, function (z, w) { return 'Last ' + w.toLowerCase(); }); });
     x.draw = Object.assign(o, x.draw); return x;
   }
   function groupBody(g) {
-    var G = GROUPS[g], x = reading(g), on = shown(g);
+    var G = GROUPS[g], x = reading(g), on = shown(g), multi = g === 'th' ? thShown() : null;
     return '<dl class="gs n' + x.stats.length + '">' + x.stats.map(function (y) { return '<div><dt>' + y[0] + '</dt><dd>' + y[1] + '</dd></div>'; }).join('') + '</dl>' +
-      (G.tabs.length > 1 ? '<div class="seg pick" role="group" aria-label="' + G.title.replace('&', 'and') + '">' + G.tabs.map(function (y) { return '<button data-g="' + g + '" data-m="' + y[0] + '" aria-pressed="' + (y[0] === on) + '">' + y[1].replace('&', '&amp;') + '</button>'; }).join('') + '</div>' : '') +
+      (G.tabs.length > 1 ? '<div class="seg pick" role="group" aria-label="' + G.title.replace('&', 'and') + (multi ? ' series' : '') + '">' + G.tabs.map(function (y) { var pressed = multi ? multi.indexOf(y[0]) !== -1 : y[0] === on; return '<button data-g="' + g + '" data-m="' + y[0] + '" aria-pressed="' + pressed + '"' + (multi ? ' aria-label="' + NAME[y[0]] + '"' + (pressed && multi.length === 1 ? ' aria-disabled="true"' : '') : '') + '>' + y[1].replace('&', '&amp;') + '</button>'; }).join('') + '</div>' : '') +
       '<div class="slot"><div data-slot></div></div><div class="gf">' + (x.key.length ? key(x.key) : on === 'rose' ? C.roseKey() : '') + '<p class="cap" data-note>' + x.note + '</p></div>';
   }
   function drawGroup(card) {
     var g = card.dataset.group, x = reading(g), el = card.querySelector('[data-slot]'), h = el.parentNode.clientHeight, note = card.querySelector('[data-note]'); x.draw.h = h;
     if (x.wait) C.empty(el, 'Loading daily peaks…'); else if (x.draw.type === 'bars') C.bars(el, x.draw); else if (x.draw.type === 'dir') C.direction(el, x.draw); else if (x.draw.type === 'rose') { var say = C.rose(el, x.draw); if (say) note.textContent = say; } else C.lines(el, x.draw);
-    card.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { if (shown(g) === b.dataset.m) return; set.show = set.show || {}; set.show[g] = b.dataset.m; save(); var body = card.querySelector('.gb'); body.innerHTML = groupBody(g); drawGroup(card); body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap'); var f = body.querySelector('[data-m="' + b.dataset.m + '"]'); if (f) f.focus({ preventScroll: true }); }; });
+    card.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { set.show = set.show || {}; if (g === 'th') { var next = thToggle(b.dataset.m); if (!next) return; set.show.thSeries = next; } else { if (shown(g) === b.dataset.m) return; set.show[g] = b.dataset.m; } save(); var body = card.querySelector('.gb'); body.innerHTML = groupBody(g); drawGroup(card); body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap'); var f = body.querySelector('[data-m="' + b.dataset.m + '"]'); if (f) f.focus({ preventScroll: true }); }; });
   }
   function vGraphs() {
     if (!S.rows.length) return '<div class="empty">The station’s readings could not be loaded. Use the refresh button to try again.</div>';
