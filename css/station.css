@@ -209,3 +209,63 @@ dialog h2 { font: 700 20px/1.3 var(--head); margin-bottom: 8px; } dialog h3 { fo
  #v-overview .rainbar dt { margin-bottom:0; }
  #v-overview .rainbar .i { width:23px;height:23px; }
 }
+
+/* Station overview typography: primary temperature stays dominant; put the
+   rain figures and the supporting readings on a more balanced, legible scale. */
+#v-overview .sec { column-gap: 16px; }
+#v-overview .sec div { font-size: 16px; gap: 5px; padding: 9px 0; }
+#v-overview .sec dt { font-size: 15px; color: var(--ink2); white-space: normal; }
+#v-overview .sec dd { font-size: 16px; font-weight: 600; }
+#v-overview .sec .w small { font-size: 14px; color: var(--ink2); }
+#v-overview .rainbar dt { color: var(--ink2); font-size: 14px; }
+#v-overview .rainbar dd { font-size: 21px; font-weight: 650; }
+#v-overview .rainbar dd small { font-size: 14px; color: var(--ink2); }
+#v-overview .station-rain .rain-event .big { font-size: 32px; }
+#v-overview .station-rain .rain-event .big small { font-size: 15px; color: var(--ink2); }
+#v-overview .station-rain .rain-event .lbl,
+#v-overview .rain-subheading, #v-overview .rain-graphs,
+#v-overview .hd .cap { font-size: 14px; }
+#v-overview .station-rain .cells dt { font-size: 14px; color: var(--ink2); white-space: normal; }
+#v-overview .station-rain .cells dd { font-size: 18px; font-weight: 600; }
+#v-overview .station-rain .cells dd small { font-size: 14px; color: var(--ink2); }
+#v-overview .brief .sub { font-size: 13px; color: var(--ink2); white-space: normal; flex-wrap: wrap; }
+#v-overview .brief .prose { font-size: 17px; line-height: 1.55; }
+#v-overview .brief .foot { font-size: 13px; color: var(--ink2); }
+#v-overview .brief .ev h3 { font-size: 14px; color: var(--ink2); }
+#v-overview .brief .ev dl { column-gap: 14px; }
+#v-overview .brief .ev dl div { font-size: 15px; gap: 5px; flex-wrap: wrap; }
+#v-overview .brief .ev dt { white-space: normal; color: var(--ink2); }
+#v-overview .brief .ev dd { margin-left: auto; color: var(--ink); font-weight: 600; }
+#v-overview .brief .more > summary, #v-overview .brief .log li { font-size: 15px; }
+#v-overview .brief .log time { font-size: 13px; }
+#v-overview .inst .lbl, #v-overview .inst .kv dt { font-size: 14px; color: var(--ink2); white-space: normal; }
+#v-overview .inst .kv dd { font-size: 15px; font-weight: 600; }
+#v-overview .inst .kv div { flex-wrap: wrap; gap: 4px; }
+#v-overview .inst .kv dd { margin-left: auto; }
+#v-overview .station-links a small { font-size: 14px; color: var(--ink2); }
+@media(max-width:374px) {
+  #v-overview .sec div:not(.w) { flex-direction: column; align-items: flex-start; gap: 2px; }
+  #v-overview .sec div:not(.w) dd { text-align: left; }
+  #v-overview .sec div.w { flex-wrap: wrap; }
+  #v-overview .sec div.w dd { margin-left: auto; }
+  #v-overview .rainbar dd { font-size: 20px; }
+  #v-overview .rainbar dt { line-height: 1.3; }
+  #v-overview .brief .ev dl div { flex-direction: column; align-items: flex-start; gap: 1px; }
+  #v-overview .brief .ev dd { margin-left: 0; }
+}
+@media(min-width:900px) {
+  #v-overview .hero .sec { column-gap: 18px; }
+  #v-overview .sec dt { font-size: 15px; }
+  #v-overview .sec dd { font-size: 17px; }
+  #v-overview .rainbar dd { font-size: 23px; }
+  #v-overview .station-rain .rain-event .big { font-size: 34px; }
+  #v-overview .station-core .brief .prose { font-size: 17px; }
+  #v-overview .station-core .brief .ev dl div { font-size: 15px; }
+}
+
+/* Independent chart series selectors need visible pressed states in every theme. */
+#v-graphs [data-group=th] .pick button { min-height: 40px; font-size: 14px; }
+#v-graphs [data-group=th] .pick button[aria-pressed=true] { font-weight: 600; }
+#v-graphs [data-group=th] .gs dt { font-size: 14px; color: var(--ink2); }
+#v-graphs [data-group=th] .key, #v-graphs [data-group=th] .gf .cap { font-size: 13px; }
+#v-graphs [data-group=th] .gf .cap { color: var(--ink2); }
