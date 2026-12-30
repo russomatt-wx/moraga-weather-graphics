@@ -1,7 +1,7 @@
 /* Diablo Labs: Atmospheric Intelligence.
  *
- * Turns the station's own observations into a short discussion. Rules only: no AI service, no API calls, no cost,
- * and the same observations always give the same words. Runs in the browser and in Node (tests).
+ * Turns station observations and optional fresh regional context into a short discussion. Rules only: no AI service,
+ * and no paid calls. The same observations and context always give the same words. Runs in the browser and in Node (tests).
  *
  *   StationIntel.analyze(rows, now)              what the instruments show: trends and findings
  *   StationIntel.step(rows, now, previous)       the discussion, rewritten only when something meaningful changed
@@ -11,7 +11,7 @@
  * A trend is reported only when its window is at least 70% covered. A finding that lacks data is left out.
  *
  * External sources (METARs, NWS discussions, marine layer, models) go through StationIntel.context: register
- * {id, label, read(now) -> [{text, valid_utc}]}. Their text is returned in `external`, never mixed into the station prose.
+ * {id, label, read(now) -> [{text, valid_utc}]}. Historical prose remains station-only. regionalBrief adds current, time-checked MRMS/NWS context.
  */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.StationIntel = make(); })(this, function () {
   'use strict';
@@ -114,7 +114,7 @@
     var t1 = D.temp[1], t3 = D.temp[3], d3 = D.dew[3], h3 = D.rh[3], spread = cur.temp !== null && cur.dew !== null ? cur.temp - cur.dew : null;
     var raining = out.findings.some(function (f) { return f.key === 'rain' && f.cls !== 'ended'; });
     // Observational context for the writer, not an additional finding or trigger.
-    out.observed = { temp3: t3, spread: spread, rh: cur.rh };
+    out.observed = { temp3: t3, spread: spread, rh: cur.rh, rainPeak1: r1.length >= 3 ? Math.max.apply(null, r1.map(function (r) { return r.rate; })) : null, latestRainRate: r1.length && now - r1[r1.length - 1].t <= 20 ? r1[r1.length - 1].rate : null };
     if (t3 !== null) {
       if (t1 !== null && t1 <= -5 && !(ph === 'evening')) add('temp', 'drop', 84, 0, { d: t1 });
       else if (raining) { /* rain sentence covers it */ }
@@ -179,7 +179,7 @@
       case 'rain:onset': return 'Rain returned around ' + clock(d.since) + ' after a dry stretch.';
       case 'rain:heavier': return 'Rain has picked up ' + dayword + ', with peak rates near ' + rateTxt(d.peak) + ' in the past hour.';
       case 'rain:easing': return 'Rain has eased from its earlier intensity, although the gauge still registered rain in the past hour.';
-      case 'rain:steady': return 'Rain has continued over the past hour without a substantial change in its peak rate.';
+      case 'rain:steady': return d.peak >= 0.3 ? 'The station recorded heavy rain in the past hour, with a peak near ' + rateTxt(d.peak) + '.' : 'Rain has continued over the past hour, with little change in its peak intensity.';
       case 'rain:ended': return 'The gauge last recorded rain around ' + clock(d.at) + '; the recent lull does not establish that the storm is over.';
       case 'pressure:fall-fast': return (has.rain && has.rain.cls !== 'ended' ? 'The barometer has been falling at the same time' : 'Pressure has fallen quickly') + ', down about ' + Math.abs(d.d).toFixed(2) + ' inHg in three hours. ' + (has.shift ? 'The concurrent change in wind direction is consistent with a change in the weather pattern, though the station alone cannot identify a front.' : has.rain && has.rain.cls !== 'ended' ? 'The concurrent rain and falling pressure suggest continued storm activity, but these measurements alone cannot establish when the rain will let up.' : 'That is a larger fall than the typical daily pressure fluctuation.');
       case 'pressure:rise-fast': return 'Pressure has risen about ' + d.d.toFixed(2) + ' inHg in three hours' + (has.rain && has.rain.cls === 'easing' ? ' as the rain has eased; neither trend by itself confirms an end to the storm.' : has.shift ? ', and the wind has also changed direction.' : ', faster than the typical daily pressure fluctuation.');
@@ -261,7 +261,9 @@
     var fresh = a.findings.filter(function (f) { return !seen[f.key + ':' + f.cls]; })[0] || null;
     a.findings.forEach(function (f) { var k = f.key + ':' + f.cls; here[k] = 1; seen[k] = now; started[k] = started[k] || now; });
     var age = live ? now - live.written : Infinity;
-    var changed = age >= MAX_AGE_MIN || (fresh && fresh.priority >= STRONG && age >= 10) ||
+    // A narrative about a measurable developing event cannot keep an obsolete claim beside new contradictory evidence.
+    var lostMaterial = live && live.used.some(function (k) { return /^(rain|pressure|temp|shift|wind):/.test(k) && !here[k]; });
+    var changed = age >= MAX_AGE_MIN || (age >= 10 && lostMaterial) || (fresh && fresh.priority >= STRONG && age >= 10) ||
       (age >= QUIET_MIN && ((fresh && fresh.priority >= 54) || (live.lead && !here[live.lead]) || !live.used.every(function (k) { return here[k]; }) || phaseAt(live.written) !== a.phase));
     var NAMES = { rain: 'Rain', pressure: 'Pressure', shift: 'Wind shift', wind: 'Wind', temp: 'Temperature', moist: 'Moisture', sun: 'Sunlight', recent: 'Temperature', yesterday: null };
     var rec = { version: 1, status: 'ok', checked: now, through: a.through, started: started, seen: seen, evidence: a.evidence, phase: a.phase, rewritten: !!changed, external: [] };
@@ -282,6 +284,65 @@
     for (var t = from; t <= to; t += every || 10) { prev = step(rows, t, prev, daily); if (prev.rewritten && prev.status === 'ok') log.push(prev); }
     return { log: log, last: prev };
   }
+
+  // Current context only: radar estimates and the NWS's own regional discussion, never retroactively inserted into history.
+  // The radar script supplies independent MRMS rain-area fractions and estimated rates, not gauge accumulations or motion.
+  function regionalBrief(a, now, feeds) {
+    if (!a || a.status !== 'ok' || !ok(a.through) || now - a.through > STALE_MIN || !feeds || !a.observed) return null;
+    var scan = feeds.radar && feeds.radar.now, afd = feeds.regional && feeds.regional.regional && feeds.regional.regional.nws_discussions && feeds.regional.regional.nws_discussions.MTR;
+    function time(s) { return typeof s === 'string' ? Date.parse(s) / 60000 : NaN; }
+    function fresh(t, max) { return ok(t) && now - t >= -5 && now - t <= max; }
+    var rt = time(scan && scan.utc), at = time(afd && afd.issued), packageTime = time(feeds.regional && feeds.regional.generated_at);
+    function town(id) {
+      var v = scan && scan.towns && scan.towns[id];
+      return Array.isArray(v) && ok(v[0]) && v[0] >= 0 && v[0] <= 1 && ok(v[1]) && v[1] >= 0 && v[1] <= 20 ? { share: v[0], rate: v[1] } : null;
+    }
+    var local = town('moraga');
+    if (!fresh(rt,25) || !local || local.share < 0.25) return null;
+    var p = a.observed.rainPeak1, latest = a.observed.latestRainRate;
+    var wet = a.findings.some(function (f) { return f.key === 'rain' && f.cls !== 'ended'; });
+    if (!wet && !(ok(latest) && latest > 0)) return null; // no speculative "front over the station" from neighboring pixels alone
+    var sites = [['downtownoakland','Oakland'],['berkeleyhills','Berkeley Hills'],['lafayette','Lafayette'],['concordairport','Concord'],['doughertyvalley','Dougherty Valley'],['clayton','Clayton'],['danville','Danville']];
+    var measured = sites.map(function (s) { return { name:s[1], radar:town(s[0]) }; }).filter(function (s) { return s.radar !== null; });
+    var rainy = measured.filter(function (s) { return s.radar.share >= 0.25; });
+    var westWet = rainy.some(function (s) { return /Oakland|Berkeley/.test(s.name); });
+    var eastWet = rainy.some(function (s) { return /Concord|Clayton|Dougherty|Danville/.test(s.name); });
+    var widespread = rainy.length >= 4 && westWet && eastWet;
+    // Only use a frontal diagnosis if explicitly present in a current near-term NWS discussion, with a local/radar match.
+    // Restrict to the opening short-term paragraph(s), not references to a different system days away.
+    var short = afd && typeof afd.short_term === 'string' ? afd.short_term.slice(0, 1050).replace(/\s+/g, ' ') : '';
+    var front = short.match(/\b((?:powerful|strong|vigorous)\s+)?cold front\b/i);
+    var around = front ? short.slice(Math.max(0,front.index-100),front.index+front[0].length+230) : '';
+    var move = /\b(?:will|is|continues to|begins to|expected to)\s+(?:push|move|cross|sweep|pass|advance|progress|track)/i.test(around);
+    var currentPeriod = /\b(?:this afternoon|this evening|tonight|today|overnight)\b/i.test(around);
+    var area = /\b(?:our area|Bay Area|North Bay|East Bay|region)\b/i.test(around);
+    var hasFront = widespread && fresh(packageTime,90) && fresh(at,360) && front && move && currentPeriod && area;
+    var heavy = ok(p) && p >= 0.3, phr = [];
+    if (hasFront) {
+      var adjective = front[1] ? front[1].trim().toLowerCase() + ' ' : '';
+      phr.push('Moraga lies within the broad precipitation shield accompanying the ' + adjective + 'cold front forecast by NWS to cross the Bay Area ' + (/this evening|tonight/i.test(around) ? 'this evening' : 'in the near term') + '.');
+    }
+    if (widespread) phr.push('The ' + clock(rt) + ' MRMS radar scan shows widespread precipitation from the western East Bay through Moraga into the Diablo Valley.');
+    else phr.push('The ' + clock(rt) + ' MRMS radar scan detects rain over the Moraga area.');
+    // Use only measured spatial contrasts, not unmeasured movement or extrapolated arrival times.
+    var stronger = rainy.filter(function (s) { return s.radar.rate >= 0.3 && s.radar.rate >= local.rate + 0.10; }).sort(function (x,y) { return y.radar.rate - x.radar.rate; }).slice(0,2);
+    if (stronger.length) phr.push('Radar estimates heavier rain near ' + stronger.map(function (s) { return s.name; }).join(' and ') + ' than directly over Moraga.');
+    if (heavy) phr.push((ok(latest) && latest >= 0.3 ? 'Heavy rain is falling at the station' : 'The station has recorded heavy rain') + ', with peak rates near ' + rateTxt(p) + ' in the past hour.');
+    else if (wet || (ok(latest) && latest > 0)) phr.push('Rain is reaching the station' + (ok(p) && p > 0 ? ', with peak rates near ' + rateTxt(p) + ' over the past hour' : '') + '.');
+    // Quote the layer and jet only when the NWS explicitly supplies them in the active short-term discussion.
+    if (hasFront) {
+      var llj = short.match(/\b(?:H85|850\s*(?:mb|hPa))\s+(?:LLJ|low.level jet)(?:\s+of)?\s+(\d{2,3})\s*[-–]\s*(\d{2,3})\s*(?:kts?|knots)\b/i);
+      if (llj && +llj[1] >= 20 && +llj[2] >= +llj[1] && +llj[2] <= 150) phr.push('NWS guidance indicates a ' + llj[1] + '–' + llj[2] + ' kt low-level jet at 850 mb, supporting strong moisture transport into the frontal zone.');
+    }
+    var pressure = a.trends.press[3];
+    if (ok(pressure)) {
+      if (Math.abs(pressure) < 0.025) phr.push('Pressure has been nearly steady over three hours' + (hasFront ? '; a sustained wind shift and cooling would help identify passage of the surface front at the station.' : '.'));
+      else if (pressure < 0) phr.push('Pressure is still falling' + (hasFront ? ', consistent with the station remaining in the active frontal environment rather than a clear postfrontal regime.' : ' as the rain continues.'));
+      else phr.push('Pressure has risen over the past three hours' + (hasFront ? ', consistent with a possible transition toward postfrontal air if corroborated by a wind shift and cooling.' : '.'));
+    }
+    return {text:phr.join(' '), radarAt:rt, nwsAt:hasFront ? at : null, stationAt:a.through, checked:now};
+  }
+
   var context = [];
-  return { analyze: analyze, step: step, replay: replay, change: change, sunElevation: sunElevation, clearSky: clearSky, phaseAt: phaseAt, context: context, STALE_MIN: STALE_MIN };
+  return { analyze: analyze, step: step, replay: replay, change: change, sunElevation: sunElevation, clearSky: clearSky, phaseAt: phaseAt, regionalBrief: regionalBrief, context: context, STALE_MIN: STALE_MIN };
 });

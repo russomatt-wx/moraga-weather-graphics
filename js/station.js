@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var C = window.StationCharts, I = window.StationIntel, ok = C.ok, esc = C.esc, $ = function (id) { return document.getElementById(id); };
-  var API = 'https://moraga-live-observations.russo-matt.workers.dev', PREVIEW = window.STATION_PREVIEW || null, STALE = I.STALE_MIN;
+  var API = 'https://moraga-live-observations.russo-matt.workers.dev', FEEDS = 'https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/', PREVIEW = window.STATION_PREVIEW || null, STALE = I.STALE_MIN;
   // One colour per variable. Light mode uses darker steps of the same hues so that lines keep their contrast on white.
   var DARK = { temp: '#3f9cf5', dew: '#1fb39c', feels: '#b7c4d3', wind: '#86d8ee', gust: '#2b6f9c', press: '#a48af0', rh: '#2fa6bd', rain: '#3b82f6', solar: '#d9962b', uv: '#d9962b' };
   var LIGHT = { temp: '#1f78d1', dew: '#0b8073', feels: '#5b6b7c', wind: '#0b7ea8', gust: '#8dbcd8', press: '#7450d8', rh: '#1a7f96', rain: '#2f6fe0', solar: '#b8730c', uv: '#b8730c' };
@@ -22,7 +22,7 @@
   function tempColor(t) { var i = 1; while (i < SCALE.length - 1 && t > SCALE[i][0]) i++; var a = SCALE[i - 1], b = SCALE[i], f = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))); return 'rgb(' + a[1].map(function (v, k) { return Math.round(v + (b[1][k] - v) * f); }).join(',') + ')'; }
   function ramp(lo, hi) { var o = []; for (var i = 0; i <= 8; i++) o.push(tempColor(lo + (hi - lo) * i / 8) + ' ' + i * 12.5 + '%'); return 'linear-gradient(90deg,' + o.join(',') + ')'; }
   var LIMIT = { temp: [-30, 130], dew: [-60, 100], rh: [0, 100], wind: [0, 150], gust: [0, 200], dir: [0, 360], press: [27, 32], rate: [0, 20], total: [0, 30], solar: [0, 1400], uv: [0, 16] };
-  var S = { live: null, day: null, recent: [], hourly: [], daily: null, months: {}, rows: [], brief: null, failed: false, loaded: false };
+  var S = { live: null, day: null, recent: [], hourly: [], daily: null, months: {}, rows: [], brief: null, regional: {}, regionalBrief: null, failed: false, loaded: false };
   var set = { period: '24h', h24: false, auto: true, show: {} }; try { Object.assign(set, JSON.parse(localStorage.getItem('dwl-station-settings') || '{}')); } catch (e) { /* private browsing */ }
   C.set24(set.h24);
   var nowMin = function () { return Math.floor((PREVIEW ? Date.parse(PREVIEW.now) : Date.now()) / 6e4); };
@@ -72,6 +72,13 @@
     var a = await Promise.all([quiet(get(API + '/observations?city=moraga')), quiet(get(API + '/station/day'))]);
     S.failed = !a[0] && !a[1]; if (a[0] && !a[0].error) S.live = a[0]; if (a[1] && a[1].cols) S.day = a[1];
   }
+  // Reuse the public radar and forecast-package feeds already published by Diablo Labs. No AI request, no new job.
+  async function loadRegional() {
+    if (PREVIEW) { S.regional = PREVIEW.regional || {}; return; }
+    var t = Date.now(), cache = '?t=' + Math.floor(t / 300000), tasks = [quiet(get(FEEDS + 'map-radar/rain.json' + cache, 4500))];
+    if (!S.regionalChecked || t - S.regionalChecked >= 15 * 60000) { S.regionalChecked = t; tasks.push(quiet(get(FEEDS + 'forecast-package/regional.json?t=' + Math.floor(t / 900000), 4500))); }
+    var got = await Promise.all(tasks); if (got[0]) S.regional.radar = got[0]; if (got[1]) S.regional.regional = got[1];
+  }
   function merge() {
     var today = dayKey(nowMin()), d = S.day && S.day.date === today ? dayRows(S.day) : [], from = d.length ? (d[0].t - midnight(today) <= 30 ? midnight(today) : d[0].t) : Infinity; // the archive's midnight bin overlaps the feed's first reading: use one, or its rain counts twice
     S.rows = S.recent.filter(function (r) { return r.t < from; }).concat(d).filter(function (r) { return r.t <= nowMin() + 5; }); // a clock error must not become the latest reading
@@ -81,7 +88,10 @@
     var hist = S.rows.filter(function (r) { return ok(r.temp); }), end = hist.length ? hist[hist.length - 1].t : null, start = midnight(addDays(today, -1));
     for (var i = hist.length - 1; i > 0 && hist[i].t - hist[i - 1].t > STALE; i--) end = hist[i - 1].t; // a lone reading after a gap is not a trend
     S.analysisLate = end !== null && nowMin() - end > STALE;
-    if (end !== null) { var grid = start + Math.floor((end - start) / 10) * 10; S.brief = nowMin() - end <= 240 ? I.replay(hist, start, grid, 10, S.daily ? S.daily.days : []) : { log: [], last: I.step(hist, nowMin(), null) }; }
+    S.regionalBrief = null;
+    if (end !== null) { var grid = start + Math.floor((end - start) / 10) * 10; S.brief = nowMin() - end <= 240 ? I.replay(hist, start, grid, 10, S.daily ? S.daily.days : []) : { log: [], last: I.step(hist, nowMin(), null) };
+      if (!S.analysisLate && I.regionalBrief) S.regionalBrief = I.regionalBrief(I.analyze(hist, grid, S.daily ? S.daily.days : []), nowMin(), S.regional);
+    }
   }
   function fromLive(t) { var L = S.live, r = { t: t, temp: clean('temp', L.temperature_f), dew: clean('dew', L.dew_point_f), rh: clean('rh', L.humidity_pct), wind: clean('wind', L.wind_mph), gust: clean('gust', L.wind_gust_mph), dir: clean('dir', L.wind_direction_deg), press: clean('press', L.pressure_inhg), solar: clean('solar', L.solar_radiation_wm2), rate: null, rain: null }; r.feels = feels(r.temp, r.rh, r.wind); return r; }
   // The latest value of every instrument, each from the newest source that reported it.
@@ -137,11 +147,12 @@
   }
   function brief() {
     var b = S.brief && S.brief.last; if (!b) return '';
+    var region = S.regionalBrief && nowMin() - S.regionalBrief.radarAt <= 25 && nowMin() - S.regionalBrief.stationAt <= STALE && (S.regionalBrief.nwsAt === null || nowMin() - S.regionalBrief.nwsAt <= 360) ? S.regionalBrief : null;
     var log = S.brief.log.filter(function (x) { return x.written < b.written; }).slice(-8).reverse();
     var upto = ago(b.through || b.checked), wind = b.evidence.filter(function (e) { return !/, 3 h$/.test(e.label); }), three = b.evidence.filter(function (e) { return /, 3 h$/.test(e.label); });
     var line = function (e) { return '<div><dt>' + e.label.replace(/, 3 h$/, '').replace('Temp', 'Temperature') + '</dt><dd>' + e.value + '</dd></div>'; };
-    return '<article class="card brief"><div class="hd">' + hic('atmosphere') + '<h2>Atmospheric Intelligence</h2></div><p class="sub">Moraga | Current Conditions' + (b.change ? '<span class="chg">' + b.change + ' change</span>' : '') + '</p><div class="cols"><div><p class="prose">' + esc(b.text) + '</p>' +
-      '<p class="cap foot">' + (b.written ? 'Written ' + ago(b.written) + (b.figures - b.written >= 10 ? ', figures updated ' + ago(b.figures) + ',' : '') + ' from station observations.' : 'From station observations.') + (S.analysisLate ? ' Newer history has not arrived yet.' : '') + '</p></div>' +
+    return '<article class="card brief"><div class="hd">' + hic('atmosphere') + '<h2>Atmospheric Intelligence</h2></div><p class="sub">Moraga | Current Conditions' + (b.change ? '<span class="chg">' + b.change + ' change</span>' : '') + '</p><div class="cols"><div><p class="prose">' + esc(region ? region.text : b.text) + '</p>' +
+      '<p class="cap foot">' + (region ? 'Station through ' + ago(region.stationAt) + ' · MRMS radar ' + ago(region.radarAt) + (region.nwsAt !== null ? ' · NWS Bay Area discussion ' + ago(region.nwsAt) : '') + '.' : b.written ? 'Written ' + ago(b.written) + (b.figures - b.written >= 10 ? ', figures updated ' + ago(b.figures) + ',' : '') + ' from station observations.' : 'From station observations.') + (S.analysisLate ? ' Newer history has not arrived yet.' : '') + '</p></div>' +
       (b.evidence.length ? '<section class="ev"><h3>Change over three hours, to ' + upto + '</h3><dl>' + three.concat(wind).map(line).join('') + '</dl></section>' : '') + '</div>' +
       (log.length ? '<details class="more"><summary>Earlier discussions<span>' + log.length + '</span></summary><ol class="log">' + log.map(function (x) { return '<li><time>' + (dayKey(x.written) === dayKey(nowMin()) ? '' : C.fmt(x.written, { weekday: 'long' }) + ', ') + C.time(x.written) + '</time>' + esc(x.text) + '</li>'; }).join('') + '</ol></details>' : '') + '</article>';
   }
@@ -321,7 +332,7 @@
     var d = S.daily;
     return '<div class="about"><article class="card">' + hd('station', 'The station') + '<p>KCAMORAG71 is a personal weather station in Moraga, California, at about 650 feet, in the hills between San Francisco Bay and the Diablo Valley. It measures temperature, humidity, wind, pressure, rain, solar radiation and UV.</p></article>' +
       '<article class="card">' + hd('records', 'Where the numbers come from') + '<p><b>Now.</b> The latest reading comes from the site’s own live feed, which reads the station through Xweather and Weather Underground. The page checks every five minutes while it is open.</p><p><b>History.</b> ' + (d ? 'The archive holds ' + d.samples.toLocaleString('en-US') + ' observations since ' + dname(d.archive_from, { month: 'long', day: 'numeric', year: 'numeric' }) + ', about one a minute since mid-October, in whole degrees and whole miles per hour. Daily highs, lows and rain from November 2025 come from an Ambient Weather export.' : 'The archive is not available right now.') + '</p><p><b>Worked out here.</b> Feels-like uses the NWS heat index and wind chill formulas. Rain events and rates come from the archive’s rate readings, scaled so each day matches the gauge total.</p><p><b>Two rain years.</b> The water year runs from October 1, as hydrologists count California’s wet season. The calendar year runs from January 1.</p></article>' +
-      '<article class="card">' + hd('pulse', 'The two discussions') + '<p><b>Atmospheric Intelligence</b> reads only this station. Rules compare the past one, three, six and 24 hours, and the text is rewritten when something meaningful changes. Measured changes are listed beneath it; words such as “suggests” and “consistent with” mark interpretation.</p><p><b>Weather Outlook</b> looks ahead. It weighs several forecast models and ensembles and is kept separate from the station’s own analysis.</p></article>' +
+      '<article class="card">' + hd('pulse', 'The two discussions') + '<p><b>Atmospheric Intelligence</b> uses the station’s own observations and, when fresh and relevant, NOAA MRMS radar and the NWS Bay Area discussion. Rules compare the past one, three, six and 24 hours; past discussions remain station-only. Measured changes are listed beneath it; words such as “suggests” and “consistent with” mark interpretation.</p><p><b>Weather Outlook</b> looks ahead. It weighs several forecast models and ensembles and is kept separate from the station’s own analysis.</p></article>' +
       '<article class="card">' + hd('station', 'Reading the display') + '<div class="states"><div><b>0.00</b><span>The instrument reported zero.</span></div><div><b>—</b><span>No reading. A value outside the sensor’s possible range is treated the same way.</span></div><div><b class="stale">Amber time</b><span>The latest reading is more than ' + STALE + ' minutes old.</span></div><div><b>Broken line</b><span>The station did not report during that part of the graph.</span></div></div></article></div>';
   }
 
@@ -347,7 +358,7 @@
     var got = await Promise.all(list.map(function (m) { return quiet(get(API + '/station/month?m=' + m)); })); S.monthsDone = true; got.forEach(function (j) { if (!j || !j.days || !j.days.length) return; var o = {}; j.days.forEach(function (d) { o[d.d] = { gust: clean('gust', d.gust), solar: clean('solar', d.solar), uv: clean('uv', d.uv) }; }); S.months[j.month] = o; }); if (view() === 'records' || view() === 'graphs') render();
   }
   var busy = false;
-  async function refresh(all) { if (busy) return; busy = true; $('refresh').classList.add('spin'); try { await Promise.all([loadLive(), all ? loadArchive() : null]); S.loaded = true; merge(); render(); } finally { busy = false; $('refresh').classList.remove('spin'); } }
+  async function refresh(all) { if (busy) return; busy = true; $('refresh').classList.add('spin'); try { await Promise.all([loadLive(), all ? loadArchive() : null, loadRegional()]); S.loaded = true; merge(); render(); } finally { busy = false; $('refresh').classList.remove('spin'); } }
   function dialogs() {
     $('dlg-set').innerHTML = '<h2>Settings</h2><label class="row">Appearance<select id="s-t"><option value="navy">Navy</option><option value="black">Black</option><option value="light">Light</option></select></label><label class="row">Temperature<select data-units-temp><option value="F">°F</option><option value="C">°C</option></select></label><label class="row">Wind<select data-units-wind><option value="mph">mph</option><option value="kt">knots</option></select></label><label class="row">Graphs open on<select id="s-p">' + PER.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label><label class="row">24-hour clock<input type="checkbox" id="s-c"></label><label class="row"><span>Refresh automatically<small>Every five minutes while open</small></span><input type="checkbox" id="s-a"></label><h3>More from the site</h3>' + [['hrrr.html', 'RRFS and HRRR', '48-hour short-range models'], ['scorecard.html', 'Forecast scorecard', 'How the forecasts have verified']].map(function (x) { return '<a class="row" href="' + x[0] + '"><span>' + x[1] + '<small>' + x[2] + '</small></span></a>'; }).join('') + '<button class="done">Done</button>';
     if (window.DWLUnits) DWLUnits.bindControls($('dlg-set'));
