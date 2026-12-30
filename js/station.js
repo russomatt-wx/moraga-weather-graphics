@@ -145,10 +145,10 @@
       (b.evidence.length ? '<section class="ev"><h3>Change over three hours, to ' + upto + '</h3><dl>' + three.concat(wind).map(line).join('') + '</dl></section>' : '') + '</div>' +
       (log.length ? '<details class="more"><summary>Earlier discussions<span>' + log.length + '</span></summary><ol class="log">' + log.map(function (x) { return '<li><time>' + (dayKey(x.written) === dayKey(nowMin()) ? '' : C.fmt(x.written, { weekday: 'long' }) + ', ') + C.time(x.written) + '</time>' + esc(x.text) + '</li>'; }).join('') + '</ol></details>' : '') + '</article>';
   }
-  function dial(c) { // the dot marks where the wind comes from; the arrow points the way it blows
+  function dial(c) { // the triangle tip marks the source bearing (0° north, clockwise)
     var g = '<circle class="rim" cx="65" cy="65" r="50"/>'; for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, r = i % 2 ? 47 : 45; g += '<path d="M' + (65 + 50 * Math.sin(a)).toFixed(1) + ' ' + (65 - 50 * Math.cos(a)).toFixed(1) + 'L' + (65 + r * Math.sin(a)).toFixed(1) + ' ' + (65 - r * Math.cos(a)).toFixed(1) + '" class="tk"/>'; }
     [['N', 65, 10], ['E', 122, 69], ['S', 65, 128], ['W', 8, 69]].forEach(function (k) { g += '<text x="' + k[1] + '" y="' + k[2] + '" text-anchor="middle"' + (k[0] === 'N' ? ' class="n"' : '') + '>' + k[0] + '</text>'; });
-    if (ok(c.dir) && ok(c.wind) && c.wind > 0) g += '<g transform="rotate(' + c.dir + ' 65 65)"><path d="M65 21V88" stroke="' + COL.wind + '" stroke-width="2.4" stroke-linecap="round"/><path d="M65 103 57.5 86 65 89.5 72.5 86Z" fill="' + COL.wind + '"/><circle cx="65" cy="21" r="4.2" fill="' + COL.wind + '"/></g>'; else g += '<circle cx="65" cy="65" r="4" fill="' + COL.feels + '"/>';
+    if (ok(c.dir) && ok(c.wind) && c.wind > 0) g += '<g transform="rotate(' + c.dir + ' 65 65)"><path d="M65 20 52 67 78 67Z" fill="' + COL.wind + '"/></g>'; else g += '<circle cx="65" cy="65" r="4" fill="' + COL.feels + '"/>';
     return '<svg class="rose" viewBox="0 0 130 131" role="img" aria-label="' + (ok(c.dir) && c.wind > 0 ? 'Wind from ' + C.compass(c.dir) : 'No wind direction') + '">' + g + '</svg>';
   }
   // Rain by the hour since midnight. An hour the station has not reported is left blank, not drawn as dry.
