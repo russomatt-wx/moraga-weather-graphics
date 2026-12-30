@@ -40,3 +40,26 @@ test('location mapping cannot reuse another town radar or wrong short range',()=
  const other={...loc,id:'sacramento',key:'Sacramento',place:'Sacramento',lat:38.5,lon:-121.4,nws_office:'STO'};
  assert.equal(I.build(other,{radar,short:mk(),regional},now),null);
 });
+
+test('active local High Wind Warning leads even when a station reports calm wind; rain forecast stays useful',()=>{
+ const p={event:'High Wind Warning',sent:'2026-12-30T02:35Z',onset:'2026-12-30T02:35Z',ends:'2026-12-30T09:00Z',status:'Actual'};
+ const alerts={checked:now,items:[{properties:p}]};
+ const b=I.build(loc,{radar,regional,short:mk(),observation:wet,alerts},now);
+ assert.match(b.text,/^Strong, potentially damaging gusts remain possible until 1 AM under the High Wind Warning, even though winds are light locally right now\./);
+ assert.match(b.text,/Radar shows rain/);assert.match(b.text,/Rain remains likely/);
+ assert.ok(b.text.split(/\s+/).length<=66,b.text);
+ assert.equal(b.sources.alerts,Date.parse(p.sent));
+});
+test('expired, future, nearby and stale checked wind alerts are never presented as local active warnings',()=>{
+ const p={event:'High Wind Warning',sent:'2026-12-30T02:35Z',onset:'2026-12-30T02:35Z',ends:'2026-12-30T09:00Z',status:'Actual'};
+ for(const alerts of [
+   {checked:now-25*60000,items:[{properties:p}]},
+   {checked:now,items:[{_nearby:true,properties:p}]},
+   {checked:now,items:[{_upcoming:true,properties:p}]},
+   {checked:now,items:[{properties:{...p,onset:'2026-12-30T06:00Z'}}]},
+   {checked:now,items:[{properties:{...p,ends:'2026-12-30T04:30Z'}}]},
+   {checked:now,items:[{properties:{...p,messageType:'Cancel'}}]},
+ ]){
+  const b=I.build(loc,{radar,short:mk(),alerts},now);assert.doesNotMatch(b.text,/High Wind Warning/);assert.equal(b.sources.alerts,undefined);
+ }
+});
