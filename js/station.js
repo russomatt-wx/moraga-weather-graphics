@@ -339,7 +339,7 @@
     ['A year of extremes', 'The station has ranged from 28° to 103.6°. It went 100 days without rain, from June 1 to September 8, then took 3.48 inches in a single November day. Real heat often waits for September and October, when the Bay’s natural cooling weakens. Two of the three hottest days came in October.']
   ];
   function synopsis() {
-    return '<article class="card synopsis">' + hd('climate', 'The climate here') + '<h3 class="lead">Moraga’s valley microclimate</h3><p>Moraga gets the Bay Area’s sunshine without its insulation. By afternoon it behaves like the hot inland valleys. By morning it can be as cold as any of them. And when winter storms arrive, it catches rain more like a town on the Bay side of the hills. Few places here do all three.</p>' +
+    return '<article class="card synopsis">' + hd('climate', 'The climate here') + '<h3 class="lead">Moraga’s Microclimate</h3><p>Moraga gets the Bay Area’s sunshine without its insulation. By afternoon it behaves like the hot inland valleys. By morning it can be as cold as any of them. And when winter storms arrive, it catches rain more like a town on the Bay side of the hills. Few places here do all three.</p>' +
       '<details class="more climate-more"><summary>Read full climate profile</summary><div class="secs">' + CLIMATE.map(function (x) { return '<section><h3>' + x[0] + '</h3><p>' + x[1] + '</p></section>'; }).join('') + '</div><p class="sum">Inland heat, frosty valley mornings and hillside rain, all in one small valley.</p></details></article>';
   }
   function vClimate() {
