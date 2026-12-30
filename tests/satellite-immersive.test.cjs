@@ -32,3 +32,9 @@ test('zoom stays anchored to the gesture midpoint and clamps to fit or max',()=>
  const start=pinchStart([{x:0,y:0},{x:100,y:0}],{z:1,x:0,y:0});
  assert.deepEqual(pinchView(start,[{x:-30,y:10},{x:170,y:10}],f,400,400),{z:2,x:-30,y:10});
 });
+test('timeline captures the selected frame before stopping playback resets controls',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../js/satellite-viewer.js'),'utf8');
+ const handler=src.match(/slider\.oninput=(\(\)=>\{[^{}]+\})/)[1], slider={value:'7'}, shown=[];
+ require('node:vm').runInNewContext('('+handler+')()',{slider,stop:()=>{slider.value='2'},show:i=>shown.push(i)});
+ assert.deepEqual(shown,[7]);
+});
