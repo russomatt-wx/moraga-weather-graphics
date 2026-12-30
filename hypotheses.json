@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-30T03:15:57Z",
+ "updated_at": "2026-12-30T18:46:30Z",
  "items": [
   {
    "id": "2026-12-26-front-slows-midweek",
@@ -337,6 +337,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-30T18:46:30Z",
+     "package_id": "99bdcca5f61ee19f",
+     "gfs_run": "2026-12-30T00:00Z",
+     "ecmwf_run": "2026-12-30T00:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        332.0,
+        "opposes"
+       ],
+       [
+        1003.0,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        288.0,
+        "opposes"
+       ],
+       [
+        1005.0,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -612,10 +645,19 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-30T18:46:30Z",
+     "package_id": "99bdcca5f61ee19f",
+     "gfs_run": "2026-12-30T00:00Z",
+     "ecmwf_run": "2026-12-30T00:00Z",
+     "status": "unresolved",
+     "views": {},
+     "readings": {}
     }
    ],
-   "status": "weakened",
-   "basis": "forecasts",
+   "status": "unresolved",
+   "basis": "not enough analyses",
    "settled": false
   },
   {
@@ -854,6 +896,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-30T18:46:30Z",
+     "package_id": "99bdcca5f61ee19f",
+     "gfs_run": "2026-12-30T00:00Z",
+     "ecmwf_run": "2026-12-30T00:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        197.0,
+        "supports"
+       ],
+       [
+        229.0,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        302.0,
+        "supports"
+       ],
+       [
+        177.0,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
@@ -1063,10 +1138,19 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-30T18:46:30Z",
+     "package_id": "99bdcca5f61ee19f",
+     "gfs_run": "2026-12-30T00:00Z",
+     "ecmwf_run": "2026-12-30T00:00Z",
+     "status": "unresolved",
+     "views": {},
+     "readings": {}
     }
    ],
-   "status": "weakened",
-   "basis": "forecasts",
+   "status": "unresolved",
+   "basis": "not enough analyses",
    "settled": false
   },
   {
@@ -1206,6 +1290,39 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-30T18:46:30Z",
+     "package_id": "99bdcca5f61ee19f",
+     "gfs_run": "2026-12-30T00:00Z",
+     "ecmwf_run": "2026-12-30T00:00Z",
+     "status": "weakened",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "neutral"
+     },
+     "readings": {
+      "GFS": [
+       [
+        1006.0,
+        "opposes"
+       ],
+       [
+        98.0,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        998.7,
+        "neutral"
+       ],
+       [
+        125.0,
+        "neutral"
+       ]
+      ]
+     }
     }
    ],
    "status": "weakened",
@@ -1316,9 +1433,119 @@
        ]
       ]
      }
+    },
+    {
+     "at": "2026-12-30T18:46:30Z",
+     "package_id": "99bdcca5f61ee19f",
+     "gfs_run": "2026-12-30T00:00Z",
+     "ecmwf_run": "2026-12-30T00:00Z",
+     "status": "contradicted",
+     "views": {
+      "GFS": "opposes",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        81.0,
+        "opposes"
+       ],
+       [
+        1000.9,
+        "opposes"
+       ]
+      ],
+      "ECMWF": [
+       [
+        202.0,
+        "neutral"
+       ],
+       [
+        1003.2,
+        "opposes"
+       ]
+      ]
+     }
     }
    ],
    "status": "contradicted",
+   "basis": "forecasts",
+   "settled": false
+  },
+  {
+   "id": "2026-12-30-sunday-river-lingers",
+   "title": "Sunday's river lingers over the Bay into late afternoon",
+   "statement": "Sunday's moisture plume will slow as it reaches the Bay Area and keep a substantial supply of vapor overhead through 4 PM.",
+   "mechanism": "The trough behind the plume weakens as it nears the coast, so the front loses much of its push. If the southwest flow stays nearly parallel to the boundary, the moist corridor shifts south slowly.",
+   "strengthen": "The next ECMWF run raises Bay moisture transport to 250 kg/m/s or more at 4 PM Sunday, with at least 0.75 inch of vapor in the column.",
+   "weaken": "The GFS joins the faster ECMWF passage, with transport below 120 kg/m/s and less than 0.5 inch of vapor by that hour.",
+   "tests": [
+    {
+     "metric": "bay_ivt",
+     "from": "2027-01-04T00:00Z",
+     "to": "2027-01-04T00:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      250
+     ],
+     "opposes": [
+      "<",
+      120
+     ]
+    },
+    {
+     "metric": "bay_pwat_in",
+     "from": "2027-01-04T00:00Z",
+     "to": "2027-01-04T00:00Z",
+     "stat": "mean",
+     "supports": [
+      ">=",
+      0.75
+     ],
+     "opposes": [
+      "<",
+      0.5
+     ]
+    }
+   ],
+   "created_at": "2026-12-30T18:46:30Z",
+   "history": [
+    {
+     "at": "2026-12-30T18:46:30Z",
+     "package_id": "99bdcca5f61ee19f",
+     "gfs_run": "2026-12-30T00:00Z",
+     "ecmwf_run": "2026-12-30T00:00Z",
+     "status": "unresolved",
+     "views": {
+      "GFS": "neutral",
+      "ECMWF": "opposes"
+     },
+     "readings": {
+      "GFS": [
+       [
+        181.0,
+        "neutral"
+       ],
+       [
+        0.62,
+        "neutral"
+       ]
+      ],
+      "ECMWF": [
+       [
+        84.0,
+        "opposes"
+       ],
+       [
+        0.41,
+        "opposes"
+       ]
+      ]
+     }
+    }
+   ],
+   "status": "unresolved",
    "basis": "forecasts",
    "settled": false
   }
