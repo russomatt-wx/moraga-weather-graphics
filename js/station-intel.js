@@ -113,6 +113,8 @@
     /* Temperature, moisture and what they say together. */
     var t1 = D.temp[1], t3 = D.temp[3], d3 = D.dew[3], h3 = D.rh[3], spread = cur.temp !== null && cur.dew !== null ? cur.temp - cur.dew : null;
     var raining = out.findings.some(function (f) { return f.key === 'rain' && f.cls !== 'ended'; });
+    // Observational context for the writer, not an additional finding or trigger.
+    out.observed = { temp3: t3, spread: spread, rh: cur.rh };
     if (t3 !== null) {
       if (t1 !== null && t1 <= -5 && !(ph === 'evening')) add('temp', 'drop', 84, 0, { d: t1 });
       else if (raining) { /* rain sentence covers it */ }
@@ -167,56 +169,57 @@
   /* ---- prose ---- */
   function windTxt(mph, digits) { var U = typeof window !== 'undefined' ? window.DWLUnits : null, v = U ? U.windMph(mph) : mph, unit = U ? U.windUnit() : 'mph'; return (digits ? v.toFixed(digits) : Math.round(v)) + ' ' + unit; }
   function deg(v) { var n = Math.round(Math.abs(v)); return n + (n === 1 ? ' degree' : ' degrees'); }
-  function inch(v) { return v.toFixed(2) + (v > 1 ? ' inches' : ' inch'); }
+  // Quote rates without implying an instantaneous rate is an accumulation.
+  function rateTxt(v) { return (v < 0.1 ? v.toFixed(2) : v.toFixed(1)) + ' in/hr'; }
   function pick(list, seed) { return list[seed % list.length]; }
   function sentence(f, a, seed, has, going) {
     var d = f.data, k = f.key + ':' + f.cls, since = going ? ' since about ' + about(going) : '';
     var dayword = { morning: 'this morning', afternoon: 'this afternoon', evening: 'this evening', overnight: 'overnight' }[a.phase];
     switch (k) {
-      case 'rain:onset': return 'Rain reached the station around ' + clock(d.since) + ' after a dry stretch, with ' + inch(d.total) + ' in the gauge so far.';
-      case 'rain:heavier': return 'Rain is intensifying, with rates in the past hour peaking near ' + d.peak.toFixed(2) + ' inches per hour and ' + inch(d.total) + ' over the past day.';
-      case 'rain:easing': return 'Rain is easing from its earlier rates; the past day’s total stands at ' + inch(d.total) + '.';
-      case 'rain:steady': return 'Rain continues at a fairly even rate, bringing the past day’s total to ' + inch(d.total) + '.';
-      case 'rain:ended': return 'The last measurable rain fell around ' + clock(d.at) + ', leaving ' + inch(d.total) + ' over the past day.';
-      case 'pressure:fall-fast': return 'Pressure is falling quickly, down ' + Math.abs(d.d).toFixed(2) + ' inHg in three hours, more than the normal daily cycle accounts for' + (has.shift ? '; with the wind shift, that points to a changing pattern worth monitoring.' : '. The next few hours of wind and dew point will show whether a broader change is under way.');
-      case 'pressure:rise-fast': return 'Pressure is climbing quickly, up ' + d.d.toFixed(2) + ' inHg in three hours' + (has.shift ? ', and together with the wind shift that suggests a change of air mass.' : ', a stronger rise than the daily cycle explains.');
-      case 'pressure:fall': return d.tide ? 'The barometer is easing, though a dip of this size is mostly the usual afternoon pressure tide.'
-        : 'Pressure ' + (going ? 'has kept slipping' + since : 'is slipping') + (d.d24 !== null && d.d24 <= -0.15 ? ' and now sits ' + Math.abs(d.d24).toFixed(2) + ' inHg below this time yesterday.' : ', a modest fall that is worth watching if the wind begins to respond.');
-      case 'pressure:rise': return 'Pressure ' + (going ? 'has been building gradually' + since : 'is building gradually') + (d.d24 !== null && d.d24 <= -0.15 ? ', recovering part of the past day’s fall.' : d.d24 !== null && d.d24 >= 0.15 ? ' and stands ' + d.d24.toFixed(2) + ' inHg above this time yesterday.' : '.');
-      case 'pressure:lower': return pick(['The barometer has levelled off for now, but it remains ' + Math.abs(d.d24).toFixed(2) + ' inHg below this time yesterday; a renewed fall would be the thing to watch.',
+      case 'rain:onset': return 'Rain returned around ' + clock(d.since) + ' after a dry stretch.';
+      case 'rain:heavier': return 'Rain has picked up ' + dayword + ', with peak rates near ' + rateTxt(d.peak) + ' in the past hour.';
+      case 'rain:easing': return 'Rain has eased from its earlier intensity, although the gauge still registered rain in the past hour.';
+      case 'rain:steady': return 'Rain has continued over the past hour without a substantial change in its peak rate.';
+      case 'rain:ended': return 'The gauge last recorded rain around ' + clock(d.at) + '; the recent lull does not establish that the storm is over.';
+      case 'pressure:fall-fast': return (has.rain && has.rain.cls !== 'ended' ? 'The barometer has been falling at the same time' : 'Pressure has fallen quickly') + ', down about ' + Math.abs(d.d).toFixed(2) + ' inHg in three hours. ' + (has.shift ? 'The concurrent change in wind direction is consistent with a change in the weather pattern, though the station alone cannot identify a front.' : has.rain && has.rain.cls !== 'ended' ? 'The concurrent rain and falling pressure suggest continued storm activity, but these measurements alone cannot establish when the rain will let up.' : 'That is a larger fall than the typical daily pressure fluctuation.');
+      case 'pressure:rise-fast': return 'Pressure has risen about ' + d.d.toFixed(2) + ' inHg in three hours' + (has.rain && has.rain.cls === 'easing' ? ' as the rain has eased; neither trend by itself confirms an end to the storm.' : has.shift ? ', and the wind has also changed direction.' : ', faster than the typical daily pressure fluctuation.');
+      case 'pressure:fall': return d.tide ? 'Pressure has edged down, a change consistent with the usual afternoon fluctuation.'
+        : 'Pressure ' + (going ? 'has been slipping' + since : 'has edged lower') + (d.d24 !== null && d.d24 <= -0.15 ? ' and is now ' + Math.abs(d.d24).toFixed(2) + ' inHg below this time yesterday.' : '.');
+      case 'pressure:rise': return 'Pressure ' + (going ? 'has been rising' + since : 'is slowly recovering') + (d.d24 !== null && d.d24 <= -0.15 ? ', retracing part of the past day’s decline.' : d.d24 !== null && d.d24 >= 0.15 ? ' and is ' + d.d24.toFixed(2) + ' inHg above this time yesterday.' : '.');
+      case 'pressure:lower': return pick(['Pressure remains ' + Math.abs(d.d24).toFixed(2) + ' inHg below this time yesterday, though it has changed little in the past three hours.',
         'Pressure is ' + Math.abs(d.d24).toFixed(2) + ' inHg lower than a day ago, although the fall has paused over the past three hours.'], seed);
       case 'pressure:higher': return 'Pressure has settled ' + d.d24.toFixed(2) + ' inHg higher than a day ago.';
-      case 'shift:' + f.cls: return 'The wind has ' + (d.veer ? 'veered' : 'backed') + ' from the ' + d.from + ' into the ' + d.to + (has.pressure ? '.' : ', with no matching pressure signal so far, so a local terrain or marine-air effect is as likely as a larger change.');
+      case 'shift:' + f.cls: return 'The prevailing wind has shifted from the ' + d.from + ' to the ' + d.to + (has.pressure ? '.' : ', with little corresponding change in pressure. Local terrain may be influencing the wind.');
       case 'wind:rising': return 'Winds are picking up' + (d.from ? ' from the ' + d.from : '') + (d.gust ? ', with gusts to ' + windTxt(d.gust) + ' in the past hour.' : '.');
-      case 'wind:gusty': return 'Gusts have reached ' + windTxt(d.gust) + ' within the past hour, strong for this sheltered site.';
-      case 'wind:calmed': return a.phase === 'evening' || a.phase === 'overnight' ? 'The breeze has died away, which is typical as the surface layer cools and decouples from the flow above.' : 'The breeze has died away to near calm.';
+      case 'wind:gusty': return 'Gusts have reached ' + windTxt(d.gust) + ' in the past hour.';
+      case 'wind:calmed': return a.phase === 'evening' || a.phase === 'overnight' ? 'The breeze has faded to near calm after dark, consistent with lighter winds near the surface.' : 'The breeze has died away to near calm.';
       case 'wind:easing': return 'Winds are easing back from their earlier pace.';
       case 'temp:drop': return 'Temperature has dropped ' + deg(d.d) + ' within the hour, an abrupt change for this part of the day.';
-      case 'temp:mixing': return pick(['Temperatures have climbed ' + deg(d.d) + ' in three hours while the dew point has barely moved, so the falling humidity reflects daytime mixing rather than drier air arriving.',
-        'Daytime heating is well under way: the air has warmed ' + deg(d.d) + ' in three hours against a steady dew point, the signature of a growing mixed layer over the valley.'], seed);
-      case 'temp:mixing-dry': return 'The air has warmed ' + deg(d.d) + ' in three hours as the dew point has fallen ' + deg(d.dew) + ', which suggests deeper mixing is drawing drier air down to the surface.';
+      case 'temp:mixing': return pick(['Temperatures have climbed ' + deg(d.d) + ' in three hours while the dew point has barely moved. The drop in relative humidity is mainly a consequence of warmer air, rather than evidence of a large loss of moisture.',
+        'Daytime heating has warmed the valley by ' + deg(d.d) + ' in three hours. A nearly unchanged dew point suggests that the air is warming without much change in its moisture content.'], seed);
+      case 'temp:mixing-dry': return 'The air has warmed ' + deg(d.d) + ' in three hours as the dew point has fallen ' + deg(d.dew) + '. Mixing with drier air aloft is one possible explanation.';
       case 'temp:warm-moist': return 'Temperature and dew point are rising together, up ' + deg(d.d) + ' and ' + deg(d.dew) + ' in three hours; surface moisture is evaporating or moister air is moving in.';
       case 'temp:warming': return 'Temperatures have gained ' + deg(d.d) + ' over the past three hours' + (a.phase === 'morning' ? ' as the morning recovery takes hold.' : ' and are still edging upward.');
       case 'temp:slow-warm': return (d.d < 1.5 ? 'The morning recovery has barely begun' : 'The morning recovery is slow, with only ' + deg(d.d) + ' of warming in three hours') + (d.humid ? '; humid air near the ground is consistent with a shallow inversion that has yet to mix out.' : '.');
       case 'temp:dawn-cool': return 'Cooling has carried through to daybreak, with another ' + deg(d.d) + ' lost in the past three hours.';
       case 'temp:dawn-level': return 'Temperatures have levelled off near daybreak, with the overnight cooling largely spent.';
       case 'temp:past-peak': return 'The day’s heating has peaked, and temperatures have slipped back ' + deg(d.d) + ' over three hours.';
-      case 'temp:plateau': return 'Temperatures have flattened out ' + dayword + ', with heating and mixing close to balance.';
+      case 'temp:plateau': return 'Temperatures have changed little ' + dayword + '.';
       case 'temp:night-warm': return 'Temperatures have risen ' + deg(d.d) + ' in three hours after dark, which radiational cooling cannot explain; cloud cover, mixing from aloft or milder air moving in would each fit.';
       case 'temp:radiating': return 'Temperatures are falling quickly under a nearly calm wind, down ' + deg(d.d) + ' in three hours, a pattern consistent with radiational cooling and a strengthening surface inversion.';
-      case 'temp:cooling': return 'Evening cooling is brisk at ' + deg(d.d) + ' in three hours, with enough breeze to keep the lowest layer stirred.';
-      case 'temp:slow-cool': return 'Cooling is gradual, about ' + deg(d.d) + ' in three hours' + (d.windy ? ', with the breeze limiting how much colder air can pool at the surface.' : '.');
-      case 'temp:holding': if (d.damp) return 'Cooling has nearly stopped with the air close to its dew point, where condensation releases heat and slows any further fall.'; return pick(['Temperatures have barely moved in three hours' + (d.calm ? ' despite a nearly calm wind' : '') + ', which suggests cloud or a moist layer overhead is limiting radiational cooling.',
-        'The usual ' + (a.phase === 'evening' ? 'evening' : 'overnight') + ' cooling has stalled' + (d.calm ? ' even with near-calm air' : '') + ', consistent with cloud cover holding heat near the surface.'], seed);
+      case 'temp:cooling': return 'Evening cooling has been brisk, with a drop of ' + deg(d.d) + ' in three hours despite some wind.';
+      case 'temp:slow-cool': return 'Cooling is gradual, about ' + deg(d.d) + ' in three hours' + (d.windy ? ', even with a breeze at the station.' : '.');
+      case 'temp:holding': if (d.damp) return 'Cooling has nearly stopped, with the air close to saturation. Moist conditions may be limiting further cooling.'; return pick(['Temperatures have barely moved in three hours' + (d.calm ? ' despite a nearly calm wind' : '') + '. Cloud or moisture aloft could be limiting heat loss, though the station cannot confirm either.',
+        'The usual ' + (a.phase === 'evening' ? 'evening' : 'overnight') + ' cooling has stalled' + (d.calm ? ' even with near-calm air' : '') + '. Cloud cover could account for that, but the station cannot confirm it.'], seed);
       case 'moist:saturated': return 'The air at the station is close to saturation' + (d.calm ? ', and with little wind, dew or patchy valley fog is possible.' : '.');
-      case 'moist:moistening': return 'Dew point is up ' + deg(d.d) + ' in three hours, so the rise in humidity reflects added moisture, not just a change in temperature.';
+      case 'moist:moistening': return 'Dew point has risen ' + deg(d.d) + ' in three hours, indicating an increase in moisture despite any temperature changes.';
       case 'moist:drying': return 'Dew point is down ' + deg(d.d) + ' in three hours, an actual drying of the air rather than an effect of temperature.';
       case 'moist:recovering': return 'Humidity is recovering, with temperature and dew point now within ' + deg(d.spread) + ' of each other.';
       case 'sun:clear': return 'Measured sunlight is close to its clear-sky potential.';
       case 'sun:filtered': return 'Sunlight is running at about ' + Math.round(d.ratio * 10) * 10 + '% of its clear-sky potential, consistent with broken or thin cloud.';
-      case 'sun:dim': return 'Sunlight is only about ' + Math.max(10, Math.round(d.ratio * 10) * 10) + '% of its clear-sky potential, which is holding back heating.';
-      case 'recent:low': return 'This morning’s low of ' + Math.round(d.v) + ' was the coldest at the station in more than ' + (d.days >= 21 ? Math.floor(d.days / 7) + ' weeks.' : d.days + ' days.');
-      case 'recent:high': return 'Today’s high of ' + Math.round(d.v) + ' was the warmest at the station in more than ' + (d.days >= 21 ? Math.floor(d.days / 7) + ' weeks.' : d.days + ' days.');
+      case 'sun:dim': return 'Sunlight is well below its clear-sky potential, a sign that cloud or shading may be limiting daytime heating.';
+      case 'recent:low': return 'This morning’s low of ' + Math.round(d.v) + '° was lower than the previous ' + d.days + ' reported daily lows.';
+      case 'recent:high': return 'Today’s high of ' + Math.round(d.v) + '° was higher than the previous ' + d.days + ' reported daily highs.';
       case 'yesterday:warmer': case 'yesterday:cooler':
         var same = ok(d.dew) && Math.abs(d.dew) >= 5 && (d.dew > 0) === (d.d > 0);
         return 'It is ' + deg(d.d) + ' ' + f.cls + ' than this time yesterday' + (same ? ', and the dew point is ' + (d.dew > 0 ? 'higher' : 'lower') + ' by ' + deg(d.dew) + ', consistent with a different air mass.' : '.');
@@ -236,7 +239,12 @@
       var began = started[f.key + ':' + f.cls], s = sentence(f, a, seed, has, began && written - began >= 90 ? began : null);
       if (s) { text.push(s); used.push(f.key + ':' + f.cls); }
     });
-    if (!text.length) text.push('Conditions are steady: no meaningful change in temperature, moisture, pressure or wind over the past three hours.');
+    if (!text.length) {
+      var covered = ['temp', 'dew', 'press', 'wind'].every(function (k) { return a.trends[k][3] !== null; });
+      text.push(covered ? 'The station has seen little meaningful change in temperature, moisture, pressure or wind over the past three hours.' : 'There are not enough recent measurements to identify a reliable trend across the station’s instruments.');
+    } else if (used.some(function (k) { return k.indexOf('rain:') === 0 && k !== 'rain:ended'; }) && a.observed && a.observed.spread !== null && a.observed.spread <= 2.5 && a.observed.rh >= 95 && a.observed.temp3 !== null && Math.abs(a.observed.temp3) <= 1.5 && !used.some(function (k) { return k.indexOf('temp:') === 0; })) {
+      text.push((a.phase === 'evening' || a.phase === 'overnight') ? 'The air is nearly saturated, and the usual nighttime cooling has largely stalled.' : 'The air is nearly saturated, with little temperature change in the past three hours.');
+    }
     return { text: text.join(' '), used: used };
   }
 
