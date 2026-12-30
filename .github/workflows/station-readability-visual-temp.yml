@@ -1,10 +1,75 @@
-name: Temporary Local Weather Now and Wind visual check
+name: Temporary settled Station and expanded Local wind previews
 on:
   push:
     branches: ['aspen/station-readability-render']
 permissions:
   contents: read
 jobs:
+  station:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e8dc26779e0839219c848ffd44b7d1071b3498b1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --check js/station.js && node --check js/station-charts.js && node --test tests/station-*.test.mjs
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Render Station using existing public feeds
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/station-preview-server.log 2>&1 &
+          cat > station-preview.cjs <<'JS_EOF'
+          const {chromium}=require('playwright'),fs=require('node:fs/promises'),assert=require('node:assert/strict');
+          const origin='https://russomatt-wx.github.io/moraga-weather-graphics/';
+          const endpoints=['https://moraga-live-observations.russo-matt.workers.dev/observations?city=moraga','https://moraga-live-observations.russo-matt.workers.dev/station/day'];
+          async function load(url){try{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){console.log('public data unavailable:',url,e.message);return null}}
+          (async()=>{
+           await fs.mkdir('station-previews',{recursive:true});await fs.mkdir('station-data',{recursive:true});
+           const sources={},fixture={};
+           await Promise.all(['recent','hourly','daily'].map(async n=>{const data=await load(origin+'station-data/'+n+'.json');sources[n]=!!data;if(data)await fs.writeFile('station-data/'+n+'.json',JSON.stringify(data))}));
+           await Promise.all(endpoints.map(async url=>{const data=await load(url);fixture[new URL(url).pathname]=data;sources[new URL(url).pathname]=!!data}));
+           const browser=await chromium.launch({headless:true});const results=[];
+           for(const [name,width,height] of [['desktop',1363,936],['mobile',390,844],['small-phone',320,720]]){
+            const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:name!=='desktop',hasTouch:name!=='desktop',serviceWorkers:'block',reducedMotion:'reduce'});
+            const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.route('https://moraga-live-observations.russo-matt.workers.dev/**',route=>{const data=fixture[new URL(route.request().url()).pathname];return data?route.fulfill({json:data,headers:{'access-control-allow-origin':'*'}}):route.abort()});
+            await page.goto('http://127.0.0.1:8765/station.html?city=Moraga#overview');
+            await page.locator('#v-overview .hero').waitFor({timeout:45000});
+            await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})))});
+            const values=await page.evaluate(()=>{const q=s=>document.querySelector(s),f=s=>parseFloat(getComputedStyle(q(s)).fontSize);const boxes=[...document.querySelectorAll('#v-overview .sec div,#v-overview .rainbar > div,#v-overview .ev dl div,#v-overview .inst .kv div')].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>({text:e.innerText,scroll:e.scrollWidth,client:e.clientWidth}));return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,rain:q('.rainbar').innerText,storm:q('.rain-event').innerText,metricLabel:f('.sec dt'),metricValue:f('.sec dd'),rainLabel:f('.rainbar dt'),rainValue:f('.rainbar dd'),stormValue:f('.rain-event .big'),boxes,brief:q('.brief .prose')?.innerText||null}});
+            assert.equal(values.scrollWidth,values.width);assert.equal(values.boxes.length,0,JSON.stringify(values));assert.ok(values.metricLabel>=15&&values.metricValue>=16&&values.rainLabel>=14&&values.rainValue<=23&&values.stormValue<=34);assert.match(values.rain,/Rain today/);
+            if(name!=='small-phone'){
+             await page.screenshot({path:'station-previews/Station-'+name+'-overview.png'});await page.screenshot({path:'station-previews/Station-'+name+'-full.png',fullPage:true});
+             if(name==='mobile')await page.locator('.station-rain').screenshot({path:'station-previews/Station-mobile-rainfall.png'});
+            }
+            await page.locator('#tabs a[href="#graphs"]').click();await page.locator('#v-graphs .groups').waitFor();
+            const group=page.locator('[data-group=th]');await group.locator('svg [data-series="temp"]').waitFor();await page.waitForFunction(()=>getComputedStyle(document.querySelector('#v-graphs')).opacity==='1');assert.equal(await group.locator('h2').innerText(),'Temperature, RH, DPt');
+            assert.deepEqual(await group.locator('svg [data-series]').evaluateAll(es=>es.map(e=>e.dataset.series)),['temp']);
+            if(name!=='small-phone')await group.screenshot({animations:'disabled',path:'station-previews/Station-'+name+'-temperature-only.png'});
+            await group.locator('[data-m=rh]').click();await group.locator('[data-m=dew]').click();
+            await group.locator('svg [data-series="dew"]').waitFor();assert.equal(await group.locator('[aria-pressed=true]').count(),3);
+            assert.deepEqual((await group.locator('svg [data-series]').evaluateAll(es=>es.map(e=>e.dataset.series))).sort(),['dew','rh','temp']);
+            assert.deepEqual(await group.locator('svg [data-axis=rh]').allTextContents(),['0%','25%','50%','75%','100%']);
+            const rect=await group.locator('[data-slot] svg').boundingBox();await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);const tips=await group.locator('.tip').innerText();assert.match(tips,/Temperature/);assert.match(tips,/Relative humidity/);assert.match(tips,/Dew point/);assert.match(tips,/%/);assert.match(tips,/°F/);assert.doesNotMatch(tips,/Feels like/);await page.mouse.move(1,1);
+            if(name!=='small-phone')await group.screenshot({animations:'disabled',path:'station-previews/Station-'+name+'-all-traces.png'});
+            await group.locator('[data-m=temp]').click();await group.locator('[data-m=dew]').click();assert.equal(await group.locator('svg [data-series]').count(),1);assert.equal(await group.locator('svg [data-series=rh]').count(),1);assert.equal(await group.locator('[data-m=rh]').getAttribute('aria-disabled'),'true');
+            await page.locator('#v-graphs [data-p="3d"]').click();assert.equal(await page.locator('#v-graphs [data-p="3d"]').getAttribute('aria-pressed'),'true');assert.equal(await group.locator('[data-m=rh]').getAttribute('aria-pressed'),'true');
+            await page.locator('#tabs a[href="#climate"]').click();await page.locator('#v-climate [data-c="months2"]').waitFor();
+            assert.equal(await page.locator('#v-climate [data-c]').count(),5);assert.deepEqual(errors,[]);results.push({name,...values,graph:true,tooltip:tips,errors});await ctx.close();
+           }
+           await browser.close();await fs.writeFile('station-previews/verification.json',JSON.stringify({commit:'e8dc26779e0839219c848ffd44b7d1071b3498b1',captured:new Date().toISOString(),sources,results},null,2));console.log(JSON.stringify({sources,results}));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS_EOF
+          node station-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: station-readability-preview
+          path: station-previews/
+          retention-days: 1
+          if-no-files-found: error
   local:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -16,7 +81,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/weather-now.test.cjs tests/*wind*.cjs
+      - run: node --test tests/weather-now.test.cjs tests/local-wind-detail.test.cjs
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
       - name: Render public Local Weather Now from published data
         run: |
@@ -48,14 +113,14 @@ jobs:
              await page.locator('#public-days .dwl-day').first().waitFor({timeout:45000});
              const days=page.locator('#public-days .dwl-day');
              for(let di=0;di<Math.min(4,await days.count());di++){
-              const day=days.nth(di);await day.scrollIntoViewIfNeeded();if(await day.getAttribute('aria-expanded')!=='true')await day.click();
+              const day=days.nth(di);await day.scrollIntoViewIfNeeded();if(await day.getAttribute('aria-expanded')!=='true')await day.click();await page.waitForTimeout(500);
               const panel=page.locator('.v2-dx.open').last(),tab=panel.getByRole('tab',{name:'Wind',exact:true});
               if(!await tab.count())continue;await tab.click();
               const strip=panel.locator('.v2-strip[data-view="w"]'),speeds=(await strip.locator('.v2-s-v.v2-vw').allTextContents()).map(x=>x.trim()),gusts=(await strip.locator('.v2-s-sub.v2-vw').allTextContents()).map(x=>x.trim()),arrows=await strip.locator('.v2-s-wind-arrow svg').evaluateAll(es=>es.map(e=>e.getAttribute('style')));
               if(!arrows.length||!speeds.some(x=>/^[NSEW]{1,3} [0-9]+/.test(x))||!gusts.some(x=>/^G [0-9]+/.test(x)))continue;
-              assert.ok(arrows.every(x=>/rotate\\([0-9.]+deg\\)/.test(x)),JSON.stringify(arrows));
+              assert.ok(arrows.every(x=>/rotate\([0-9.]+deg\)/.test(x)),JSON.stringify(arrows));
               assert.ok(await strip.locator('.v2-s-ic').evaluateAll(es=>es.every(e=>getComputedStyle(e).display==='none'||getComputedStyle(e).visibility==='hidden')));
-              assert.equal(await tab.getAttribute('aria-selected'),'true');await panel.screenshot({path:'local-previews/Weather-Now-mobile-expanded-wind.png'});windTest={speeds,gusts,arrows};break;
+              assert.equal(await tab.getAttribute('aria-selected'),'true');await panel.screenshot({animations:'disabled',path:'local-previews/Weather-Now-mobile-expanded-wind.png'});windTest={speeds,gusts,arrows};break;
              }
              assert.ok(windTest,'No expanded forecast offered both direction and meaningful gusts');
             }
