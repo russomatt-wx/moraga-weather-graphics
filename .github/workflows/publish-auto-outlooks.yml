@@ -2,7 +2,10 @@ name: Publish automatic Weather Outlooks
 # Twice a day at 6 AM and 4 PM Pacific. GitHub cron is UTC and often late, so
 # each edition has one slot for PST and one for PDT, both a little early. The
 # script publishes only inside the Pacific window, or later the same day if
-# that edition is still missing. Outlooks are written with Gemini, in the same
+# that edition is still missing (afternoon catch-up runs through 11:59 PM).
+# A workflow_dispatch may pass edition=morning or afternoon; recovery uses that
+# so a missed 4 PM outlook is written even when GitHub starts the job late.
+# Outlooks are written with Gemini, in the same
 # ChatGPT outlook style the site already shows. Needs the GEMINI_API_KEY
 # repository secret. If that secret is missing or empty, or the API call fails,
 # this job fails and leaves the current outlook unchanged.
