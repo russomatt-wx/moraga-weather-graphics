@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>try{localStorage.removeItem('dwl-page-zoom')}catch(e){}</script>
+<title>Forecast Performance | Diablo Labs</title><link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#031a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Diablo Labs"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=28"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=28"><link rel="apple-touch-icon-precomposed" href="app-icon-180.png?v=28">
+<meta name="description" content="How close Diablo Labs forecasts come to what was observed, beside the National Weather Service, at 58 Bay Area and Sacramento locations.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,600&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"><link rel="stylesheet" href="css/legacy.css?v=20261114d"><link rel="stylesheet" href="css/site.css?v=20261227c">
+
+
+
+
+
+<!-- Republish Observatory 10-day forecast: 2026-11-11 16:35 PST -->
+
+
+
+
+
+
+
+<link rel="stylesheet" href="css/site-nav.css?v=6">  <link rel="stylesheet" href="css/performance.css?v=1">
+</head>
+<body class="pf-page">
+<div class="dsn-host" id="dwl-sitenav" data-page="lab"></div>
+<script src="js/site-nav.js?v=8"></script>
+<main id="pf">
+  <header class="pf-head">
+    <p class="pf-crumb"><a href="index.html#lab">Lab</a></p>
+    <h1>Forecast Performance</h1>
+    <p class="pf-sub">How close each next-day forecast came to what was observed.</p>
+    <p class="pf-note" id="pf-updated">Loading the record…</p>
+  </header>
+  <div class="pf-filters">
+    <div class="pf-seg" role="group" aria-label="Period" data-k="win"><button type="button" data-v="upgrade">Since upgrade</button><button type="button" data-v="7">7 days</button><button type="button" data-v="30">30 days</button><button type="button" data-v="90">90 days</button></div>
+    <div class="pf-seg" role="group" aria-label="Highs or lows" data-k="ph"><button type="button" data-v="both">Both</button><button type="button" data-v="high">Highs</button><button type="button" data-v="low">Lows</button></div>
+    <p class="pf-note" id="pf-win-note"></p>
+  </div>
+  <div class="pf-grid">
+    <section class="pf-card pf-a" aria-labelledby="h-a"><h2 id="h-a">All 58 locations</h2><div id="pf-headline"></div></section>
+    <section class="pf-card pf-b" aria-labelledby="h-b"><h2 id="h-b">Adaptive correction <span class="pf-exp">Experimental</span></h2>
+      <p class="pf-note">Learns how each model tends to miss in each weather pattern. It is being tested and is not in the published forecast.</p><div id="pf-three"></div></section>
+    <section class="pf-card pf-c" aria-labelledby="h-c"><div class="pf-row"><h2 id="h-c">Learning over time</h2><div class="pf-seg" role="group" aria-label="Rolling average" data-k="roll"><button type="button" data-v="7">7-day</button><button type="button" data-v="30">30-day</button></div></div>
+      <p class="pf-note" id="pf-trend-cap"></p>
+      <p class="pf-legend"><span><i class="pf-sw original"></i>Original, as published</span><span><i class="pf-sw adaptive"></i>Adaptive, experimental</span><span><i class="pf-sw nws"></i>NWS</span></p>
+      <div class="pf-chart" id="pf-trend"></div>
+      <details class="pf-more"><summary>Chart values</summary><div id="pf-trend-table"></div></details>
+      <h3 class="pf-h3">What each change did</h3><div id="pf-upgrades"></div></section>
+    <section class="pf-card pf-d" aria-labelledby="h-d"><div class="pf-row"><h2 id="h-d">Locations</h2><button type="button" class="pf-link" id="pf-moraga">Moraga station</button></div>
+      <div class="pf-tools"><input type="search" id="pf-q" placeholder="Search locations" aria-label="Search locations" autocomplete="off">
+        <label><span>Sort by</span><select id="pf-sort"><option value="gain">Largest improvement</option><option value="miss">Largest error</option><option value="best">Smallest error</option><option value="warm">Persistent warm lean</option><option value="cold">Persistent cool lean</option><option value="name">Name</option></select></label>
+        <label><span>Region</span><select id="pf-region"><option value="">All regions</option></select></label>
+        <label><span>Microclimate</span><select id="pf-swing"><option value="">All</option><option value="small">Steady: small day-night range</option><option value="moderate">Moderate range</option><option value="large">Wide: large day-night range</option></select></label></div>
+      <p class="pf-note" id="pf-loc-cap"></p>
+      <div class="pf-loc-h" aria-hidden="true"><span>Location</span><span>Original</span><span>Adaptive</span><span>NWS</span><span>Change</span><span class="n">Checked</span></div>
+      <div id="pf-locs"></div><button type="button" class="pf-more-btn" id="pf-loc-more" hidden></button></section>
+    <section class="pf-card pf-e" aria-labelledby="h-e"><details class="pf-fold" open><summary><h2 id="h-e">Weather patterns</h2></summary>
+      <p class="pf-note">Each case is sorted by the forecast weather, using only what was known when the forecast was made.</p>
+      <div class="pf-seg" role="group" aria-label="Highs or lows" id="pf-pat-ph"><button type="button" data-v="high">Highs</button><button type="button" data-v="low">Lows</button></div><div id="pf-patterns"></div></details></section>
+    <section class="pf-card pf-f" aria-labelledby="h-f"><details class="pf-fold"><summary><h2 id="h-f">How this is measured</h2></summary>
+      <dl><dt>Original</dt><dd>The next-day high and low this site published, saved early the morning before. Never edited afterward.</dd>
+      <dt>Adaptive</dt><dd>The same forecast mixed with four global models and NOAA's HRRR, each corrected for how it missed on past days with similar weather. It uses only data public by the moment the original was saved, and learns only from days that ended at least three days before.</dd>
+      <dt>Replayed and live</dt><dd>Replayed days were worked out later from archived inputs under those same rules. Live days are saved before the weather happens, in a log that is only ever added to. Some design choices were compared on the replayed days, so live days are the stronger evidence.</dd>
+      <dt>Observed</dt><dd>Moraga is checked against our own station, KCAMORAG71. Everywhere else uses NOAA's URMA analysis, an estimate on a 1.6-mile grid that blends nearby stations with a short model forecast. It can differ from a thermometer in your yard, and seems to favor HRRR: scored against public weather stations instead (Dec 10 to 28), the adaptive gain was smaller, about 0.09° for highs and for lows.</dd>
+      <dt>Fair comparison</dt><dd>Every comparison uses the same locations, days and observations. NWS forecasts are the latest available when ours were saved.</dd>
+      <dt>Limits</dt><dd>This is a short record from one season, for next-day forecasts only. Nearby places tend to miss together, so the number of days matters more than the number of forecasts. Under 7 days is marked as too few to judge. "Helped" means at least 0.1° closer on average and closer on 60% of days.</dd></dl>
+      <p class="pf-note"><a href="scorecard.html">Daily scorecard and rainfall accuracy</a></p></details></section>
+  </div>
+</main>
+<script src="js/performance.js?v=1"></script>
+</body>
+</html>
