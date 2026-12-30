@@ -93,33 +93,53 @@ def pacific_now(now: datetime | None = None) -> datetime:
     return (now or datetime.now(timezone.utc)).astimezone(PT)
 
 
+# Publisher windows are wider than the 6 AM / 4 PM targets so a late GitHub cron
+# still lands. Watchdog recovery waits until 6:15 AM / 4:15 PM Pacific.
+MORNING_OPEN = 5 * 60 + 20
+MORNING_CLOSE = 10 * 60
+AFTERNOON_OPEN = 15 * 60 + 20
+AFTERNOON_CLOSE = 20 * 60
+DAY_END = 24 * 60
+WATCHDOG_MORNING = 6 * 60 + 15
+WATCHDOG_AFTERNOON = 16 * 60 + 15
+RECOVERY_COOLDOWN = timedelta(minutes=25)
+ACTIVE_RUN_STATUSES = ("queued", "in_progress", "waiting", "pending", "requested")
+
+
+def published_today_edition(previous: dict | None, now: datetime) -> str | None:
+    """Return today's published morning/afternoon edition in Pacific time, else None."""
+    if not previous or not previous.get("generated_at"):
+        return None
+    try:
+        stamp = datetime.fromisoformat(str(previous["generated_at"]).replace("Z", "+00:00")).astimezone(PT)
+    except ValueError:
+        return None
+    if stamp.date() != pacific_now(now).date():
+        return None
+    edition = previous.get("edition")
+    return edition if edition in ("morning", "afternoon") else None
+
+
 def edition_for(now: datetime, previous: dict | None, force: bool = False, forced: str | None = None) -> str | None:
     """Return morning/afternoon when this run should publish, else None.
 
     Windows are wider than the 6 AM and 4 PM targets so a late GitHub cron still
-    lands in the right edition. Catch-up covers a missed slot later the same day.
+    lands in the right edition. Catch-up covers a missed slot later the same day,
+    including a watchdog dispatch after 4:15 PM Pacific through 11:59 PM.
     """
     local = pacific_now(now)
     minutes = local.hour * 60 + local.minute
-    today = local.date().isoformat()
-    published = None
-    if previous and previous.get("generated_at"):
-        try:
-            stamp = datetime.fromisoformat(previous["generated_at"].replace("Z", "+00:00")).astimezone(PT)
-            if stamp.date().isoformat() == today:
-                published = previous.get("edition")
-        except ValueError:
-            published = None
+    published = published_today_edition(previous, now)
 
     if forced in ("morning", "afternoon"):
         edition = forced
-    elif 5 * 60 + 20 <= minutes < 10 * 60:
+    elif MORNING_OPEN <= minutes < MORNING_CLOSE:
         edition = "morning"
-    elif 15 * 60 + 20 <= minutes < 20 * 60:
+    elif AFTERNOON_OPEN <= minutes < AFTERNOON_CLOSE:
         edition = "afternoon"
-    elif force or (5 * 60 + 20 <= minutes < 15 * 60 + 20 and published != "morning"):
-        edition = "morning" if minutes < 15 * 60 + 20 else "afternoon"
-    elif 15 * 60 + 20 <= minutes < 23 * 60 and published != "afternoon":
+    elif force or (MORNING_OPEN <= minutes < AFTERNOON_OPEN and published != "morning"):
+        edition = "morning" if minutes < AFTERNOON_OPEN else "afternoon"
+    elif AFTERNOON_OPEN <= minutes < DAY_END and published != "afternoon":
         edition = "afternoon"
     else:
         return None
@@ -127,6 +147,84 @@ def edition_for(now: datetime, previous: dict | None, force: bool = False, force
     if not force and published == edition:
         return None
     return edition
+
+
+def required_watchdog_edition(now: datetime) -> str | None:
+    """Edition the public file must already hold, or None outside recovery hours.
+
+    From 6:15 AM Pacific until the afternoon recovery window, today's morning
+    (or afternoon) edition is enough. From 4:15 PM through 11:59 PM, today's
+    afternoon edition is required.
+    """
+    minutes = pacific_now(now).hour * 60 + pacific_now(now).minute
+    if minutes < WATCHDOG_MORNING:
+        return None
+    if minutes < WATCHDOG_AFTERNOON:
+        return "morning"
+    return "afternoon"
+
+
+def outlook_edition_current(previous: dict | None, now: datetime) -> bool:
+    needed = required_watchdog_edition(now)
+    if needed is None:
+        return True
+    published = published_today_edition(previous, now)
+    if needed == "morning":
+        return published in ("morning", "afternoon")
+    return published == "afternoon"
+
+
+def _run_started(run: dict) -> datetime | None:
+    stamp = run.get("created_at") or run.get("run_started_at")
+    if not stamp:
+        return None
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def outlook_recovery_decision(now: datetime, previous: dict | None, runs: list | None, cooldown: timedelta = RECOVERY_COOLDOWN) -> dict:
+    """Decide whether the watchdog should dispatch the outlook publisher.
+
+    Health is the published edition, not whether a workflow run recently
+    succeeded. A skipped off-window run therefore cannot suppress recovery.
+    """
+    needed = required_watchdog_edition(now)
+    published = published_today_edition(previous, now)
+    decision = {
+        "needed": needed,
+        "published": published,
+        "dispatch": False,
+        "edition": None,
+        "reason": "",
+    }
+    if needed is None:
+        decision["reason"] = "outside recovery hours"
+        return decision
+    if outlook_edition_current(previous, now):
+        decision["reason"] = f"today's {published} edition is already published"
+        return decision
+
+    runs = list(runs or [])
+    active = [run for run in runs if run.get("status") in ACTIVE_RUN_STATUSES]
+    if active:
+        decision["reason"] = f"publisher already {active[0].get('status')}"
+        return decision
+
+    recent = []
+    for run in runs:
+        started = _run_started(run)
+        if started is not None and now - started < cooldown:
+            recent.append(run)
+    if recent:
+        decision["reason"] = "publisher started within the retry cooldown"
+        return decision
+
+    decision["dispatch"] = True
+    decision["edition"] = needed
+    decision["reason"] = f"today's {needed} edition is missing"
+    return decision
 
 
 def wear_date(edition: str, now: datetime) -> str:

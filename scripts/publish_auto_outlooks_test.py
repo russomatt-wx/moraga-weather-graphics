@@ -3,8 +3,24 @@
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+import json
 import os
-from publish_auto_outlooks import attire_ok, edition_for, gemini_key, model_chain, outlook_ok, plain_text, publish, rule_attire, sanitize_outlook, wear_date
+from publish_auto_outlooks import (
+    attire_ok,
+    edition_for,
+    gemini_key,
+    model_chain,
+    outlook_edition_current,
+    outlook_ok,
+    outlook_recovery_decision,
+    plain_text,
+    publish,
+    published_today_edition,
+    required_watchdog_edition,
+    rule_attire,
+    sanitize_outlook,
+    wear_date,
+)
 
 PT = ZoneInfo("America/Los_Angeles")
 
@@ -84,6 +100,85 @@ def main():
     assert any("flash" in name for name in chain[1:])
     # A later morning catch-up still publishes if the 6 AM edition never landed.
     assert edition_for(utc("2026-12-29T16:15:00"), None) == "morning"  # 8:15 AM PST
+    # Off-window skip after the morning edition must not publish, and must not
+    # be treated as a successful afternoon edition.
+    morning = {"generated_at": "2026-12-29T16:40:11Z", "edition": "morning"}
+    assert edition_for(utc("2026-12-29T22:41:00"), morning) is None  # 2:41 PM PST
+    # A missed 4 PM slot still publishes later the same afternoon, including
+    # after 4:15 PM and through 11:59 PM Pacific, in both PST and PDT.
+    assert edition_for(utc("2026-12-30T00:22:00"), morning) == "afternoon"  # 4:22 PM PST
+    assert edition_for(utc("2026-07-29T23:22:00"), {"generated_at": "2026-07-29T13:40:11Z", "edition": "morning"}) == "afternoon"
+    assert edition_for(utc("2026-12-30T07:30:00"), morning) == "afternoon"  # 11:30 PM PST
+    assert edition_for(utc("2026-12-30T07:59:00"), morning) == "afternoon"  # 11:59 PM PST
+    assert edition_for(utc("2026-07-30T06:59:00"), {"generated_at": "2026-07-29T13:40:11Z", "edition": "morning"}) == "afternoon"
+    # Dispatch after 4:15 PM with afternoon missing writes the afternoon edition.
+    assert edition_for(utc("2026-12-30T00:22:00"), morning, force=True) == "afternoon"
+    assert edition_for(utc("2026-12-30T07:30:00"), morning, force=True, forced="afternoon") == "afternoon"
+    # Already-published afternoon is left alone unless the run is forced.
+    afternoon = {"generated_at": "2026-12-30T00:20:00Z", "edition": "afternoon"}
+    assert edition_for(utc("2026-12-30T00:22:00"), afternoon) is None
+    assert published_today_edition(morning, utc("2026-12-29T22:41:00")) == "morning"
+    assert published_today_edition(morning, utc("2026-12-30T08:00:00")) is None  # next Pacific day
+
+    # Watchdog windows: 6:15 AM until 4:15 PM needs morning; 4:15 PM-11:59 PM needs afternoon.
+    assert required_watchdog_edition(utc("2026-12-29T14:14:00")) is None  # 6:14 AM PST
+    assert required_watchdog_edition(utc("2026-12-29T14:15:00")) == "morning"  # 6:15 AM PST
+    assert required_watchdog_edition(utc("2026-07-29T13:15:00")) == "morning"  # 6:15 AM PDT
+    assert required_watchdog_edition(utc("2026-12-30T00:14:00")) == "morning"  # 4:14 PM PST
+    assert required_watchdog_edition(utc("2026-12-30T00:15:00")) == "afternoon"  # 4:15 PM PST
+    assert required_watchdog_edition(utc("2026-07-29T23:15:00")) == "afternoon"  # 4:15 PM PDT
+    assert required_watchdog_edition(utc("2026-12-30T07:59:00")) == "afternoon"  # 11:59 PM PST
+    assert required_watchdog_edition(utc("2026-12-30T08:00:00")) is None  # 12:00 AM PST
+    assert outlook_edition_current(morning, utc("2026-12-29T20:00:00"))  # noon PST, morning is enough
+    assert outlook_edition_current(afternoon, utc("2026-12-29T20:00:00"))
+    assert not outlook_edition_current(morning, utc("2026-12-30T00:22:00"))
+    assert outlook_edition_current(afternoon, utc("2026-12-30T00:22:00"))
+
+    skip_run = {
+        "created_at": "2026-12-29T22:41:05Z",
+        "status": "completed",
+        "conclusion": "success",
+    }
+    missed = outlook_recovery_decision(utc("2026-12-30T00:22:00"), morning, [skip_run])
+    assert missed["dispatch"] is True and missed["edition"] == "afternoon"
+    current = outlook_recovery_decision(utc("2026-12-29T20:00:00"), morning, [skip_run])
+    assert current["dispatch"] is False
+    already = outlook_recovery_decision(utc("2026-12-30T00:22:00"), afternoon, [skip_run])
+    assert already["dispatch"] is False
+    overnight = outlook_recovery_decision(utc("2026-12-29T10:00:00"), morning, [])
+    assert overnight["dispatch"] is False
+    busy = outlook_recovery_decision(
+        utc("2026-12-30T00:22:00"),
+        morning,
+        [{"created_at": "2026-12-30T00:20:00Z", "status": "in_progress"}],
+    )
+    assert busy["dispatch"] is False
+    cooling = outlook_recovery_decision(
+        utc("2026-12-30T00:22:00"),
+        morning,
+        [{"created_at": "2026-12-30T00:10:00Z", "status": "completed", "conclusion": "success"}],
+    )
+    assert cooling["dispatch"] is False
+    cooled = outlook_recovery_decision(
+        utc("2026-12-30T00:40:00"),
+        morning,
+        [{"created_at": "2026-12-30T00:10:00Z", "status": "completed", "conclusion": "failure"}],
+    )
+    assert cooled["dispatch"] is True and cooled["edition"] == "afternoon"
+    morning_missing = outlook_recovery_decision(utc("2026-12-29T14:20:00"), None, [])
+    assert morning_missing["dispatch"] is True and morning_missing["edition"] == "morning"
+    pdt_afternoon = outlook_recovery_decision(
+        utc("2026-07-29T23:22:00"),
+        {"generated_at": "2026-07-29T13:40:11Z", "edition": "morning"},
+        [{"created_at": "2026-07-29T21:41:05Z", "status": "completed", "conclusion": "success"}],
+    )
+    assert pdt_afternoon["dispatch"] is True and pdt_afternoon["edition"] == "afternoon"
+    recent_pdt = outlook_recovery_decision(
+        utc("2026-07-29T23:22:00"),
+        {"generated_at": "2026-07-29T13:40:11Z", "edition": "morning"},
+        [{"created_at": "2026-07-29T23:10:00Z", "status": "completed", "conclusion": "success"}],
+    )
+    assert recent_pdt["dispatch"] is False
 
     previous = os.environ.get("GEMINI_API_KEY")
     try:
@@ -95,9 +190,19 @@ def main():
             before = OUT.read_text()
         code = publish(force=True, forced_edition="morning", now=utc("2026-12-29T14:05:00"))
         assert code == 1
-        if before is not None:
-            assert OUT.read_text() == before
+        morning_file = json.dumps({"generated_at": "2026-12-29T16:40:11Z", "edition": "morning"}) + "\n"
+        OUT.write_text(morning_file)
+        # Off-window skip stays a no-op; a 4:22 PM recovery run tries to publish afternoon.
+        assert publish(now=utc("2026-12-29T22:41:00")) == 0
+        assert publish(now=utc("2026-12-30T00:22:00")) == 1
+        assert publish(force=True, now=utc("2026-12-30T00:22:00")) == 1
+        assert OUT.read_text() == morning_file
     finally:
+        if before is None:
+            if OUT.exists():
+                OUT.unlink()
+        else:
+            OUT.write_text(before)
         if previous is None:
             os.environ.pop("GEMINI_API_KEY", None)
         else:

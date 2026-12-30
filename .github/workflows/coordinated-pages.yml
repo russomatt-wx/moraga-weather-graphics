@@ -127,17 +127,11 @@ jobs:
                 ('update-extended-outlook.yml',8),('ensemble_spread.yml',8),('regional_lab_charts.yml',8),('rainfall_10day.yml',5),
                 ('update-pacific-synoptic.yml',5),('update-np-satellite.yml',3),('paddle_conditions.yml',3),('nowcast_test.yml',4),
                 ('public_daily_obs.yml',9),('town_verification.yml',15),('forecast_vs_nws.yml',27),('noaa_daily_obs.yml',27),('model_predictors.yml',27),('temp_map.yml',3),
-                ('publish-auto-outlooks.yml',14),('eps_map.yml',4)]
+                ('eps_map.yml',4)]
           for wf,hours in JOBS:
               try:
                   ok,runs=recent_run(wf,hours)
                   if any(r['status'] in ('queued','in_progress','waiting') for r in runs): continue
-                  # A failed outlook publish should be retried soon; a recent failure must not count as healthy.
-                  if wf=='publish-auto-outlooks.yml' and runs and runs[0].get('conclusion')=='failure':
-                      started=datetime.fromisoformat(runs[0]['created_at'].replace('Z','+00:00'))
-                      if now-started>=timedelta(minutes=20):
-                          dispatch(wf)
-                      continue
                   if ok: continue
                   dispatch(wf)
               except Exception as exc: print('watchdog',wf,type(exc).__name__,exc)
@@ -160,6 +154,16 @@ jobs:
                       dispatch('eps_map.yml')
           except Exception as exc: print('watchdog eps-map',type(exc).__name__,exc)
           PY
+      - name: Recover missed automatic Weather Outlook edition
+        # Outlooks publish twice a day. A successful off-window skip must not count as
+        # healthy, and a 14-hour run timer cannot catch a missed 4 PM edition. Judge
+        # public/auto-outlooks.json in Pacific time and restart the publisher when
+        # today's morning or afternoon edition is missing.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 scripts/recover_auto_outlooks.py
       - name: Recover missed previous-day forecast comparison
         # The Lab comparison is published by the private previous-day-comparison workflow.
         # GitHub often delays or drops that daily cron, so restart it when the public
