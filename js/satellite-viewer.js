@@ -34,9 +34,9 @@ function resize(){const r=surface.getBoundingClientRect(),w=r.width,h=r.height;i
 function swapImage(image){if(frame!==image){image.id='frame';image.draggable=false;frame.replaceWith(image);frame=image;}frame.alt='NOAA GOES-West '+BANDS[band][0]+' satellite imagery';resize();}
 function cancelDetail(clear=true){clearTimeout(detailTimer);detailToken++;detailPending='';if(clear)detail=null;}
 function showBase(){const f=list[index];if(f?.image)swapImage(f.image);}
-function scheduleDetail(){clearTimeout(detailTimer);const f=list[index];if(playing||view.z<1.5||!f?.detailUrl||detail?.url===f.detailUrl||detailPending===f.detailUrl)return;
- detailTimer=setTimeout(async()=>{if(playing||view.z<1.5||list[index]!==f)return;const token=++detailToken;detailPending=f.detailUrl;try{const image=await imageLoad(f.detailUrl,20000);if(token!==detailToken||playing||view.z<1.5||list[index]!==f)return;detail={url:f.detailUrl,image};swapImage(image);}catch(e){}finally{if(token===detailToken)detailPending='';}},400);}
-function zoom(z,at={x:0,y:0}){if(!frame.naturalWidth)return;view=zoomAt(view,z,at,at,fit,area.w,area.h);updateTransform();if(view.z<1.5){cancelDetail();showBase();}else scheduleDetail();}
+function scheduleDetail(){clearTimeout(detailTimer);const f=list[index];if(playing||view.z<1.4||!f?.detailUrl||detail?.url===f.detailUrl||detailPending===f.detailUrl)return;
+ detailTimer=setTimeout(async()=>{if(playing||view.z<1.4||list[index]!==f)return;const token=++detailToken;detailPending=f.detailUrl;try{const image=await imageLoad(f.detailUrl,20000);if(token!==detailToken||playing||view.z<1.4||list[index]!==f)return;detail={url:f.detailUrl,image};swapImage(image);}catch(e){}finally{if(token===detailToken)detailPending='';}},400);}
+function zoom(z,at={x:0,y:0}){if(!frame.naturalWidth)return;view=zoomAt(view,z,at,at,fit,area.w,area.h);updateTransform();if(view.z<1.4){cancelDetail();showBase();}else scheduleDetail();}
 function resetView(){view={z:1,x:0,y:0};cancelDetail();showBase();updateTransform();}
 function stop(){playing=false;clearTimeout(timer);controls();scheduleDetail();}
 function show(i){if(!list.length)return;const selected=(i+list.length)%list.length,changed=selected!==index;index=selected;const f=list[index];if(changed)cancelDetail();if(detail&&detail.url===f.detailUrl&&detail.image&&!playing)swapImage(detail.image);else if(f.image)swapImage(f.image);
@@ -57,7 +57,7 @@ const localPoint=e=>{const r=surface.getBoundingClientRect();return {x:e.clientX
 function restartGesture(){const a=[...points.values()];gesture=a.length>=2?pinchStart(a,view):null;drag=a.length===1?{p:a[0],v:{...view}}:null;}
 surface.addEventListener('pointerdown',e=>{if(e.button!==0||!frame.naturalWidth)return;if(e.pointerType==='mouse')surface.focus({preventScroll:true});points.set(e.pointerId,localPoint(e));try{surface.setPointerCapture(e.pointerId)}catch(_){}restartGesture();surface.classList.toggle('dragging',view.z>1);});
 surface.addEventListener('pointermove',e=>{if(!points.has(e.pointerId))return;points.set(e.pointerId,localPoint(e));const a=[...points.values()];if(a.length>=2&&gesture){view=pinchView(gesture,a,fit,area.w,area.h);updateTransform();}else if(a.length===1&&drag&&view.z>1){view=constrain({z:drag.v.z,x:drag.v.x+a[0].x-drag.p.x,y:drag.v.y+a[0].y-drag.p.y},fit,area.w,area.h);updateTransform();}});
-function finishPointer(e){if(!points.has(e.pointerId))return;points.delete(e.pointerId);restartGesture();if(!points.size){surface.classList.remove('dragging');if(view.z<1.5){cancelDetail();showBase();}else scheduleDetail();}}
+function finishPointer(e){if(!points.has(e.pointerId))return;points.delete(e.pointerId);restartGesture();if(!points.size){surface.classList.remove('dragging');if(view.z<1.4){cancelDetail();showBase();}else scheduleDetail();}}
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>surface.addEventListener(n,finishPointer));
 surface.addEventListener('dblclick',e=>{if(e.pointerType==='touch')return;zoom(view.z>1?1:2,localPoint(e));});
 surface.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey||expanded)||!frame.naturalWidth)return;e.preventDefault();zoom(view.z*Math.exp(-e.deltaY*(e.deltaMode===1?.05:.002)),localPoint(e));},{passive:false});
