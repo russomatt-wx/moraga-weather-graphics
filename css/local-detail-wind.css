@@ -1,0 +1,12 @@
+/* Wind-focused expanded 10-day hourly view. Direction is meteorological (from). */
+html.v2 #public-shell .v2-s-wind-arrow { display:none; place-items:center; height:30px; color:var(--v2-cyan,#79c7e2); }
+html.v2 #public-shell .v2-strip[data-view="w"] .v2-s-ic { display:none; }
+html.v2 #public-shell .v2-strip[data-view="w"] .v2-s-wind-arrow { display:grid; }
+html.v2 #public-shell .v2-s-wind-arrow svg { width:24px; height:24px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.22)); }
+html.v2 #public-shell .v2-strip[data-view="w"] .v2-s-v.v2-vw { font-size:15px; letter-spacing:-.025em; }
+html.v2 #public-shell .v2-strip[data-view="w"] small.v2-vw { color:var(--v2-text-2,#c5d2df); font-size:12px; white-space:nowrap; width:auto; font-variant-numeric:tabular-nums; }
+html.v2 #public-shell .v2-wind-note { display:none; margin:8px 0 0; text-align:center; color:var(--v2-muted,#8ea6bb); font-size:11px; line-height:1.3; }
+html.v2 #public-shell .v2-strip[data-view="w"] + .v2-wind-note { display:block; }
+@media(max-width:375px){html.v2 #public-shell .v2-strip[data-view="w"] .v2-s-v.v2-vw{font-size:13px;}}
+html[data-theme="light"].v2 #public-shell .v2-strip[data-view="w"] .v2-s-v.v2-vw{color:#17354a!important;}
+html[data-theme="light"].v2 #public-shell .v2-wind-note{color:#526c80;}
