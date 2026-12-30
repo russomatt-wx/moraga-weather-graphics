@@ -275,9 +275,11 @@ export function parseShakeMap(payload) {
     const south=parsedNumber(p['minimum-latitude']),west=parsedNumber(p['minimum-longitude']);
     const north=parsedNumber(p['maximum-latitude']),east=parsedNumber(p['maximum-longitude']);
     if ([south,west,north,east].some(v=>v===null) || south>=north || west>=east || south < -90 || north > 90 || west < -180 || east > 180)continue;
-    const imageUrl=usgsURL(product.contents['download/intensity_overlay.png']?.url,'product');
+    // Older products call the overlay ii_overlay.png and carry no legend file; the colors are the same.
+    const current=product.contents['download/intensity_overlay.png'],older=!current&&product.contents['download/ii_overlay.png'];
+    const imageUrl=usgsURL((current||older)?.url,'product');
     const legendUrl=usgsURL(product.contents['download/mmi_legend.png']?.url,'product');
-    if(!imageUrl || !legendUrl)continue;
+    if(!imageUrl || (!legendUrl && !older))continue;
     const worldUrl=usgsURL(product.contents['download/intensity_overlay.pngw']?.url,'product');
     return {imageUrl,legendUrl,worldUrl,bounds:[[south,west],[north,east]],source:string(product.source,'USGS'),updated:number(product.updateTime),
       maxMMI:parsedNumber(p.maxmmi),status:string(p['review-status'] || p['map-status']),
