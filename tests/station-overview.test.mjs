@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../js/station.js',import.meta.url),'utf8');
-function load({total=0.84,rate=0.35,stale=false,brief=true}={}) {
+function load({total=0.84,rate=0.35,stale=false,brief=true,wind=.5,dir=111,press=29.50,priorPress=29.61,priorTemp=48.7}={}) {
   const now=Date.parse('2026-12-30T02:25:00Z'), t=Math.floor(now/60000), reading=t-(stale?40:1);
   const C={ok:Number.isFinite,esc:s=>String(s),set24(){},theme(){},offset:()=>-480,fmt:()=> 'Dec 29',time:()=> '6:24 PM',compass:()=> 'ESE'};
   const window={StationCharts:C,StationIntel:{STALE_MIN:30,sunElevation:()=>-10,clearSky:()=>0},STATION_PREVIEW:{now:new Date(now).toISOString()}};
@@ -13,8 +13,8 @@ function load({total=0.84,rate=0.35,stale=false,brief=true}={}) {
   assert.ok(cut>0);
   vm.runInContext(source.slice(0,cut)+'\nwindow.__test={S, current, vOverview, vGraphs, vClimate};})();',ctx);
   const api=window.__test,S=api.S;
-  S.day={date:'2026-12-29',latest:{observed_utc:new Date(reading*60000).toISOString(),temp:50.2,dew:49.9,rh:99,press:29.50,wind:.5,gust:1.1,dir:111,rate,total,solar:0,uv:0}};
-  S.rows=[{t:reading-180,temp:50,dew:49.5,press:29.61,wind:4,gust:16,rh:98,rain:.1,rate:.2,solar:188,uv:1,feels:50},{t:reading,temp:50.2,dew:49.9,press:29.50,wind:.5,gust:1.1,dir:111,rh:99,rain:total==null?null:.2,rate,solar:0,uv:0,feels:50.2}];
+  S.day={date:'2026-12-29',latest:{observed_utc:new Date(reading*60000).toISOString(),temp:50.2,dew:49.9,rh:99,press,wind,gust:1.1,dir,rate,total,solar:0,uv:0}};
+  S.rows=[{t:reading-1440,temp:priorTemp},{t:reading-180,temp:50,dew:49.5,press:priorPress,wind:4,gust:16,rh:98,rain:.1,rate:.2,solar:188,uv:1,feels:50},{t:reading,temp:50.2,dew:49.9,press,wind,gust:1.1,dir,rh:99,rain:total==null?null:.2,rate,solar:0,uv:0,feels:50.2}];
   S.daily={days:[{d:'2026-12-28',hi:56,lo:45,rain:.25,gust:15,src:'archive'}],events:[],archive_from:'2026-12-28'};
   if(brief) S.brief={last:{through:reading,checked:reading,written:reading,figures:reading,change:'Rain',text:'Test observation discussion',evidence:[]},log:[]};
   return api;
@@ -69,4 +69,23 @@ test('climate profile opens with short introduction and native collapsed detail 
  assert.match(syn,/comparatively wet winters\.<\/p><details class="more climate-more"><summary>Read full climate profile<\/summary>/);
  assert.ok(syn.indexOf('Read full climate profile')<syn.indexOf('Marine air and daytime heat'));
  assert.ok(syn.indexOf('Seasonal extremes')<syn.indexOf('</details>'));
+});
+
+function heroFrom(opts){const out=load(opts).vOverview();return out.slice(out.indexOf('card hero'),out.indexOf('</article>'));}
+test('hero groups yesterday comparison, pressure tendency, and wind readings',()=>{
+ const out=heroFrom();
+ assert.match(out,/Feels like.*?<p class="temp-change"><b>\+1\.5°F<\/b> <span>vs yesterday<\/span>/);
+ assert.equal((out.match(/vs yesterday/g)||[]).length,1);
+ assert.match(out,/<div class="hero-pressure"><dt>Pressure<\/dt><dd>29\.50 inHg<\/dd><dt class="hero-trend-label">Pressure trend<\/dt><dd class="hero-trend">↓ Falling <small>−0\.11 in 3 h<\/small>/);
+ assert.match(out,/<div class="hero-wind"><dt>Wind now<\/dt><dd>0\.5 mph<span class="hero-vane">/);
+ assert.match(out,/aria-label="Wind from ESE"/); assert.match(out,/<small class="wind-cardinal" aria-hidden="true">ESE<\/small>/); assert.match(out,/rotate\(111 65 65\)/);
+ assert.match(out,/id="station-hero-needle-gradient"/); assert.match(out,/<dt>Gust now<\/dt><dd>1\.1 mph<\/dd>/);
+});
+test('pressure tendency retains steady and missing states; calm and missing direction have no arrow',()=>{
+ const calm=heroFrom({wind:0,priorPress:29.50}); assert.match(calm,/Steady <small>0\.00 in 3 h<\/small>/);
+ assert.match(calm,/<dt>Wind now<\/dt><dd>Calm/); assert.doesNotMatch(calm,/rotate\(|wind-cardinal/);
+ const missing=heroFrom({wind:null,dir:null,priorPress:null,priorTemp:null}); assert.match(missing,/<p class="temp-change"><b><span class="na"/);
+ assert.match(missing,/<dd class="hero-trend"><span class="na"/); assert.match(missing,/aria-label="No wind direction"/);
+ assert.doesNotMatch(missing,/rotate\(|wind-cardinal/);
+ const rising=heroFrom({priorPress:29.39}); assert.match(rising,/↑ Rising <small>\+0\.11 in 3 h<\/small>/);
 });
