@@ -1,0 +1,122 @@
+name: Temporary Station and Weather Now visual regression
+on:
+  push:
+    branches: ['aspen/station-readability-render']
+permissions:
+  contents: read
+jobs:
+  station:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e8dc26779e0839219c848ffd44b7d1071b3498b1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --check js/station.js && node --check js/station-charts.js && node --test tests/station-*.test.mjs
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Render Station using existing public feeds
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/station-preview-server.log 2>&1 &
+          cat > station-preview.cjs <<'JS_EOF'
+          const {chromium}=require('playwright'),fs=require('node:fs/promises'),assert=require('node:assert/strict');
+          const origin='https://russomatt-wx.github.io/moraga-weather-graphics/';
+          const endpoints=['https://moraga-live-observations.russo-matt.workers.dev/observations?city=moraga','https://moraga-live-observations.russo-matt.workers.dev/station/day'];
+          async function load(url){try{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){console.log('public data unavailable:',url,e.message);return null}}
+          (async()=>{
+           await fs.mkdir('station-previews',{recursive:true});await fs.mkdir('station-data',{recursive:true});
+           const sources={},fixture={};
+           await Promise.all(['recent','hourly','daily'].map(async n=>{const data=await load(origin+'station-data/'+n+'.json');sources[n]=!!data;if(data)await fs.writeFile('station-data/'+n+'.json',JSON.stringify(data))}));
+           await Promise.all(endpoints.map(async url=>{const data=await load(url);fixture[new URL(url).pathname]=data;sources[new URL(url).pathname]=!!data}));
+           const browser=await chromium.launch({headless:true});const results=[];
+           for(const [name,width,height] of [['desktop',1363,936],['mobile',390,844],['small-phone',320,720]]){
+            const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:name!=='desktop',hasTouch:name!=='desktop',serviceWorkers:'block'});
+            const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.route('https://moraga-live-observations.russo-matt.workers.dev/**',route=>{const data=fixture[new URL(route.request().url()).pathname];return data?route.fulfill({json:data,headers:{'access-control-allow-origin':'*'}}):route.abort()});
+            await page.goto('http://127.0.0.1:8765/station.html?city=Moraga#overview');
+            await page.locator('#v-overview .hero').waitFor({timeout:45000});
+            await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})))});
+            const values=await page.evaluate(()=>{const q=s=>document.querySelector(s),f=s=>parseFloat(getComputedStyle(q(s)).fontSize);const boxes=[...document.querySelectorAll('#v-overview .sec div,#v-overview .rainbar > div,#v-overview .ev dl div,#v-overview .inst .kv div')].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>({text:e.innerText,scroll:e.scrollWidth,client:e.clientWidth}));return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,rain:q('.rainbar').innerText,storm:q('.rain-event').innerText,metricLabel:f('.sec dt'),metricValue:f('.sec dd'),rainLabel:f('.rainbar dt'),rainValue:f('.rainbar dd'),stormValue:f('.rain-event .big'),boxes,brief:q('.brief .prose')?.innerText||null}});
+            assert.equal(values.scrollWidth,values.width);assert.equal(values.boxes.length,0,JSON.stringify(values));assert.ok(values.metricLabel>=15&&values.metricValue>=16&&values.rainLabel>=14&&values.rainValue<=23&&values.stormValue<=34);assert.match(values.rain,/Rain today/);
+            if(name!=='small-phone'){
+             await page.screenshot({path:'station-previews/Station-'+name+'-overview.png'});await page.screenshot({path:'station-previews/Station-'+name+'-full.png',fullPage:true});
+             if(name==='mobile')await page.locator('.station-rain').screenshot({path:'station-previews/Station-mobile-rainfall.png'});
+            }
+            await page.locator('#tabs a[href="#graphs"]').click();await page.locator('#v-graphs .groups').waitFor();
+            const group=page.locator('[data-group=th]');await group.locator('svg [data-series="temp"]').waitFor();assert.equal(await group.locator('h2').innerText(),'Temperature, RH, DPt');
+            assert.deepEqual(await group.locator('svg [data-series]').evaluateAll(es=>es.map(e=>e.dataset.series)),['temp']);
+            if(name!=='small-phone')await group.screenshot({path:'station-previews/Station-'+name+'-temperature-only.png'});
+            await group.locator('[data-m=rh]').click();await group.locator('[data-m=dew]').click();
+            await group.locator('svg [data-series="dew"]').waitFor();assert.equal(await group.locator('[aria-pressed=true]').count(),3);
+            assert.deepEqual((await group.locator('svg [data-series]').evaluateAll(es=>es.map(e=>e.dataset.series))).sort(),['dew','rh','temp']);
+            assert.deepEqual(await group.locator('svg [data-axis=rh]').allTextContents(),['0%','25%','50%','75%','100%']);
+            const rect=await group.locator('[data-slot] svg').boundingBox();await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);const tips=await group.locator('.tip').innerText();assert.match(tips,/Temperature/);assert.match(tips,/Relative humidity/);assert.match(tips,/Dew point/);assert.match(tips,/%/);assert.match(tips,/°F/);assert.doesNotMatch(tips,/Feels like/);await page.mouse.move(1,1);
+            if(name!=='small-phone')await group.screenshot({path:'station-previews/Station-'+name+'-all-traces.png'});
+            await group.locator('[data-m=temp]').click();await group.locator('[data-m=dew]').click();assert.equal(await group.locator('svg [data-series]').count(),1);assert.equal(await group.locator('svg [data-series=rh]').count(),1);assert.equal(await group.locator('[data-m=rh]').getAttribute('aria-disabled'),'true');
+            await page.locator('#v-graphs [data-p="3d"]').click();assert.equal(await page.locator('#v-graphs [data-p="3d"]').getAttribute('aria-pressed'),'true');assert.equal(await group.locator('[data-m=rh]').getAttribute('aria-pressed'),'true');
+            await page.locator('#tabs a[href="#climate"]').click();await page.locator('#v-climate [data-c="months2"]').waitFor();
+            assert.equal(await page.locator('#v-climate [data-c]').count(),5);assert.deepEqual(errors,[]);results.push({name,...values,graph:true,tooltip:tips,errors});await ctx.close();
+           }
+           await browser.close();await fs.writeFile('station-previews/verification.json',JSON.stringify({commit:'e8dc26779e0839219c848ffd44b7d1071b3498b1',captured:new Date().toISOString(),sources,results},null,2));console.log(JSON.stringify({sources,results}));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS_EOF
+          node station-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: station-readability-preview
+          path: station-previews/
+          retention-days: 1
+          if-no-files-found: error
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 643f03e24d2e18727373d22e11339d89d7c312f6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/weather-now.test.cjs
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Render public Local Weather Now from published data
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/local-preview-server.log 2>&1 &
+          cat > weather-now-preview.cjs <<'JS_EOF'
+          const {chromium}=require('playwright'),fs=require('node:fs/promises'),assert=require('node:assert/strict'),I=require('./js/dwl-weather-now.js');
+          const live='https://russomatt-wx.github.io/moraga-weather-graphics/',raw='https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/',api='https://moraga-live-observations.russo-matt.workers.dev';
+          async function load(url){try{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){console.log('public data unavailable:',url,e.message);return null}}
+          (async()=>{
+           await fs.mkdir('local-previews',{recursive:true});
+           const [radar,regional,short,observation]=await Promise.all([load(raw+'map-radar/rain.json'),load(raw+'forecast-package/regional.json'),load(live+'moraga_short_range_24h.json'),load(api+'/observations?city=moraga')]);const loc={key:'Moraga',id:'moraga',place:'Moraga',lat:37.8201932,lon:-122.1193876,nws_office:'MTR'}, now=Date.now();
+           const current=I.build(loc,{radar,regional,short,observation},now);let mode='live public snapshot',feeds={radar,regional,short,observation};
+           if(!current){mode='simulated storm preview (not live weather)';const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),local=t=>{const p=Object.fromEntries(fmt.formatToParts(t).map(q=>[q.type,q.value]));return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':00'};const utc=new Date(now).toISOString();feeds={radar:{now:{utc,towns:{moraga:[.9,.32]}}},regional:null,short:{generated_utc:utc,latitude:loc.lat,longitude:loc.lon,hourly:{time:[1,2,3].map(i=>local(now+i*3600000)),precipitation_probability:[95,85,70],precipitation:[.2,.1,.05],cloud_cover:[98,90,85],temperature_2m:[50,49,48]}}};}
+           const browser=await chromium.launch({headless:true}),results=[];
+           const route=(r,data)=>data?r.fulfill({json:data,headers:{'access-control-allow-origin':'*'}}):r.abort();
+           for(const [name,width,height] of [['mobile',390,844],['desktop',1440,960]]){
+            const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:name==='mobile',hasTouch:name==='mobile',serviceWorkers:'block'}),page=await ctx.newPage();
+            await page.route('**/map-radar/rain.json*',r=>route(r,feeds.radar));
+            await page.route('**/forecast-package/regional.json*',r=>route(r,feeds.regional));
+            await page.route('**/moraga_short_range_24h.json*',r=>route(r,feeds.short));
+            if(observation)await page.route('**/observations?city=moraga*',r=>route(r,observation));
+            await page.goto('http://127.0.0.1:8766/index.html?city=Moraga',{waitUntil:'domcontentloaded',timeout:45000});
+            const card=page.locator('#dwl-weather-now:not([hidden])');await card.waitFor({timeout:45000});await page.evaluate(()=>document.fonts.ready);
+            const v=await page.evaluate(()=>({text:document.querySelector('#weather-now-text').innerText,title:document.querySelector('#weather-now-title').innerText,sources:document.querySelector('#weather-now-sources').innerText,inside:!!document.querySelector('#dwl-weather-now').closest('.public-hero'),width:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
+            assert.equal(v.title,'Weather Now');assert.ok(v.inside);assert.ok(v.text.length>10);assert.ok(v.scrollWidth<=v.width+2);assert.ok(v.sources.length);
+            await card.scrollIntoViewIfNeeded();await page.screenshot({path:'local-previews/Weather-Now-'+name+'-viewport.png'});await card.screenshot({path:'local-previews/Weather-Now-'+name+'-card.png'});if(name==='mobile')await page.screenshot({path:'local-previews/Weather-Now-mobile-full.png',fullPage:true});
+            results.push({name,...v});await ctx.close();
+           }
+           await browser.close();await fs.writeFile('local-previews/verification.json',JSON.stringify({commit:'643f03e24d2e18727373d22e11339d89d7c312f6',captured:new Date().toISOString(),mode,results},null,2));console.log(JSON.stringify({mode,results}));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS_EOF
+          node weather-now-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weather-now-preview
+          path: local-previews/
+          retention-days: 1
+          if-no-files-found: error
