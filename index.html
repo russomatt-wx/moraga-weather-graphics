@@ -684,8 +684,8 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
   return '<div class="v2-dx-in"><div class="v2-dx-card">'+(o.hol?'<p class="v2-dx-hol">'+v2Esc(o.hol)+'</p>':'')+'<p class="v2-dx-story">'+v2Esc(o.story)+'</p>'
    +'</div>'
    +(o.slots.length?'<div class="v2-dx-hh"><span class="v2-dx-lbl">Hourly Forecast</span><div class="v2-seg" role="tablist" aria-label="Hourly detail">'
-     +[['t','Temp'],['r','Rain'],['w','Wind']].map(([k,n])=>'<button type="button" role="tab" data-v="'+k+'" aria-selected="'+(v2View===k)+'">'+n+'</button>').join('')+'</div></div>'
-     +'<div class="v2-strip" data-view="'+v2View+'">'+o.slots.map(slot).join('')+'</div><p class="v2-wind-note">'+windUnit()+' · G = gust · arrows point from the wind direction</p>'
+     +[['t','Temp'],['r','Rain'],['w','Wind']].map(([k,n])=>'<button type="button" role="tab" data-v="'+k+'" aria-selected="'+(v2View===k)+'"'+(k==='w'?' aria-describedby="v2-wind-description"':'')+'>'+n+'</button>').join('')+'</div></div>'
+     +'<div class="v2-strip" data-view="'+v2View+'">'+o.slots.map(slot).join('')+'</div><span hidden id="v2-wind-description">'+windUnit()+' · G = gust · arrows point from the wind direction</span>'
     :'<p class="v2-dx-key">Hour-by-hour detail isn’t available for this day yet.</p>')
    +'</div>';
  }
