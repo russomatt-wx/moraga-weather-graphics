@@ -68,6 +68,12 @@
     var out = { now: now, through: last ? last.t : null, phase: phaseAt(now), findings: [], evidence: [], trends: {} };
     if (!last || now - last.t > STALE_MIN) { out.status = 'stale'; return out; }
     out.status = 'ok';
+    // A late-but-fresh archive has an observed through-time, not an observation at the check time.
+    // End the trend windows at that last usable measurement, and never read beyond it in replay.
+    var checked = now;
+    now = last.t;
+    rows = slice(all, now - 26 * 60, now);
+    out.phase = phaseAt(now);
     var D = {}; ['temp', 'dew', 'rh', 'press', 'wind'].forEach(function (k) { D[k] = {}; [1, 3, 6, 24].forEach(function (h) { D[k][h] = change(rows, now, k, h); }); });
     out.trends = D;
     var cur = {}; ['temp', 'dew', 'rh', 'press', 'solar'].forEach(function (k) { cur[k] = endpoint(rows, now, k); });
@@ -79,6 +85,12 @@
     var rainWin = function (a, b) { return slice(rows, now - a, now - b).filter(function (r) { return good('rate', r.rate); }); };
     var amount = function (rs) { return rs.reduce(function (s, r) { return s + (ok(r.rain) ? r.rain : r.rate / 6); }, 0); };
     var r1 = rainWin(60, 0), r3 = rainWin(180, 0), r6 = rainWin(360, 0), wetNow = r1.length >= 3 && r1.some(function (r) { return r.rate > 0; });
+    // Regional radar is current, not historical replay. Preserve the previous wall-clock coverage
+    // gates for station corroboration; do not let anchoring extend the rain confirmation window.
+    var regionalR1 = slice(rows, checked - 60, checked).filter(function (r) { return good('rate', r.rate); });
+    var regionalR3 = slice(rows, checked - 180, checked).filter(function (r) { return good('rate', r.rate); });
+    var regionalWet = regionalR3.length >= 9 && amount(regionalR3) >= 0.02 &&
+      regionalR1.length >= 3 && regionalR1.some(function (r) { return r.rate > 0; });
     if (r3.length >= 9 && amount(r3) >= 0.02) {
       if (wetNow) {
         var before = rainWin(360, 90), peak = Math.max.apply(null, r1.map(function (r) { return r.rate; }));
@@ -114,7 +126,7 @@
     var t1 = D.temp[1], t3 = D.temp[3], d3 = D.dew[3], h3 = D.rh[3], spread = cur.temp !== null && cur.dew !== null ? cur.temp - cur.dew : null;
     var raining = out.findings.some(function (f) { return f.key === 'rain' && f.cls !== 'ended'; });
     // Observational context for the writer, not an additional finding or trigger.
-    out.observed = { temp3: t3, spread: spread, rh: cur.rh, rainPeak1: r1.length >= 3 ? Math.max.apply(null, r1.map(function (r) { return r.rate; })) : null, latestRainRate: r1.length && now - r1[r1.length - 1].t <= 20 ? r1[r1.length - 1].rate : null };
+    out.observed = { temp3: t3, spread: spread, rh: cur.rh, rainPeak1: r1.length >= 3 ? Math.max.apply(null, r1.map(function (r) { return r.rate; })) : null, latestRainRate: regionalR1.length && checked - regionalR1[regionalR1.length - 1].t <= 20 ? regionalR1[regionalR1.length - 1].rate : null, regionalWet: regionalWet };
     if (t3 !== null) {
       if (t1 !== null && t1 <= -5 && !(ph === 'evening')) add('temp', 'drop', 84, 0, { d: t1 });
       else if (raining) { /* rain sentence covers it */ }
@@ -264,7 +276,7 @@
     // A narrative about a measurable developing event cannot keep an obsolete claim beside new contradictory evidence.
     var lostMaterial = live && live.used.some(function (k) { return /^(rain|pressure|temp|shift|wind):/.test(k) && !here[k]; });
     var changed = age >= MAX_AGE_MIN || (age >= 10 && lostMaterial) || (fresh && fresh.priority >= STRONG && age >= 10) ||
-      (age >= QUIET_MIN && ((fresh && fresh.priority >= 54) || (live.lead && !here[live.lead]) || !live.used.every(function (k) { return here[k]; }) || phaseAt(live.written) !== a.phase));
+      (age >= QUIET_MIN && ((fresh && fresh.priority >= 54) || (live.lead && !here[live.lead]) || !live.used.every(function (k) { return here[k]; }) || phaseAt(live.basis && ok(live.basis.through) ? live.basis.through : live.written) !== a.phase));
     var NAMES = { rain: 'Rain', pressure: 'Pressure', shift: 'Wind shift', wind: 'Wind', temp: 'Temperature', moist: 'Moisture', sun: 'Sunlight', recent: 'Temperature', yesterday: null };
     var rec = { version: 1, status: 'ok', checked: now, through: a.through, started: started, seen: seen, evidence: a.evidence, phase: a.phase, rewritten: !!changed, external: [] };
     if (changed) {
@@ -274,7 +286,7 @@
     } else {
       rec.written = live.written; rec.signature = live.signature; rec.lead = live.lead; rec.used = live.used; rec.text = live.text; rec.figures = live.figures;
       // Same story, newer numbers: the amounts quoted keep pace with the figures shown beside them.
-      if (live.used.length && live.used.every(function (k) { return here[k]; })) { rec.text = compose(a, started, live.written, live.used).text; rec.figures = now; }
+      if (live.used.length && live.used.every(function (k) { return here[k]; })) { rec.text = compose(a, started, live.written, live.used).text; if (a.through !== live.through) rec.figures = now; }
       rec.change = live.change; rec.basis = live.basis; }
     context.forEach(function (c) { try { (c.read(now) || []).forEach(function (x) { rec.external.push({ source: c.label, text: x.text, valid_utc: x.valid_utc }); }); } catch (e) { /* an outside source never blocks the station analysis */ } });
     return rec;
@@ -300,7 +312,7 @@
     var local = town('moraga');
     if (!fresh(rt,25) || !local || local.share < 0.25) return null;
     var p = a.observed.rainPeak1, latest = a.observed.latestRainRate;
-    var wet = a.findings.some(function (f) { return f.key === 'rain' && f.cls !== 'ended'; });
+    var wet = a.observed.regionalWet;
     if (!wet && !(ok(latest) && latest > 0)) return null; // no speculative "front over the station" from neighboring pixels alone
     var sites = [['downtownoakland','Oakland'],['berkeleyhills','Berkeley Hills'],['lafayette','Lafayette'],['concordairport','Concord'],['doughertyvalley','Dougherty Valley'],['clayton','Clayton'],['danville','Danville']];
     var measured = sites.map(function (s) { return { name:s[1], radar:town(s[0]) }; }).filter(function (s) { return s.radar !== null; });
