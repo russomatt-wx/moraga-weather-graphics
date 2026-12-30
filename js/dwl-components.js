@@ -675,7 +675,8 @@
       links.forEach(function (a) { a.classList.toggle('is-active', a === byId[id]); });
       var a = byId[id];
       if (a && nav.scrollWidth > nav.clientWidth) {
-        nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2, behavior: 'smooth' });
+        // Keep newly added direct destinations visible when the first section is active.
+        nav.scrollTo({ left: a === links[0] ? 0 : a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2, behavior: 'smooth' });
       }
     }
     var io = new IntersectionObserver(function (entries) {
