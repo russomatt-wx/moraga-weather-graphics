@@ -121,7 +121,15 @@ export function parseHistorySnapshot(payload) {
   return {...parsed,events:parsed.events.filter(e=>inRegion(e,'california') && e.mag!==null && e.mag>=5 && e.time>=HISTORY_START && (queryEnd===null || e.time <= queryEnd)), start:HISTORY_START,end:queryEnd,complete:queryEnd!==null,stale:true,source:'Saved USGS catalog snapshot',label:'Saved catalog — not a live query'};
 }
 
-export async function loadHistory({fetchImpl=fetch,signal,now=Date.now(),pageSize=1000,maxPages=20,snapshotUrl}={}) {
+const sameQuake=(a,b)=>Math.abs(a.time-b.time)<3000 && Math.abs(a.lat-b.lat)<.3 && Math.abs(a.lon-b.lon)<.3;
+// Newer records replace saved ones by id, and by origin when USGS has since given the earthquake another preferred id.
+export function mergeHistory(saved,changes) {
+  const ids=new Set(changes.map(e=>e.id));
+  return [...saved.filter(e=>!ids.has(e.id) && !changes.some(c=>sameQuake(e,c))),...changes].sort((a,b)=>b.time-a.time);
+}
+// The full 1900-present query takes USGS 10-15 s. With a snapshotUrl the saved catalog goes to onSnapshot at once and
+// USGS is asked only for records added or revised since it was saved. The full query runs when that cannot be complete.
+export async function loadHistory({fetchImpl=fetch,signal,now=Date.now(),pageSize=1000,maxPages=20,snapshotUrl,onSnapshot}={}) {
   if(!Number.isInteger(pageSize)||pageSize<1||pageSize>20000||!Number.isInteger(maxPages)||maxPages<1) throw new RangeError('Invalid page limit');
   const [south,west,north,east]=REGION_BOUNDS.california;
   const params=new URLSearchParams({
@@ -130,12 +138,26 @@ export async function loadHistory({fetchImpl=fetch,signal,now=Date.now(),pageSiz
     minlatitude:String(south),maxlatitude:String(north),minlongitude:String(west),maxlongitude:String(east),
     orderby:'time-asc',limit:String(pageSize),nodata:'204'
   });
-  let complete=false,generated=null,invalidCount=0;
-  let all=new Map();
+  const inScope=e=>inRegion(e,'california') && e.mag!==null && e.mag>=5 && e.time>=HISTORY_START && e.time<=now;
+  const query=()=>getJSON(`${USGS}/fdsnws/event/1/query?${params}`,{fetchImpl,signal,emptyOK:true,timeoutMs:22000});
+  let snapshot=null,snapshotError=null;
+  if(snapshotUrl) {
+    try { snapshot=parseHistorySnapshot(await getJSON(snapshotUrl,{fetchImpl,signal})); }
+    catch(error) { if(signal?.aborted) throw error; snapshotError=error; }
+    if(snapshot) onSnapshot?.(snapshot);
+  }
   try {
+    if(snapshot?.complete && snapshot.events.length) {
+      params.set('updatedafter',new Date(Math.min(snapshot.end,snapshot.generated ?? snapshot.end)).toISOString());
+      const page=await query(),parsed=parseGeoJSON(page);
+      if(page.features.length < pageSize) return {events:mergeHistory(snapshot.events,parsed.events.filter(inScope)),generated:parsed.generated ?? now,start:HISTORY_START,end:now,complete:true,invalidCount:snapshot.invalidCount+parsed.invalidCount,stale:false,source:'Saved USGS catalog, updated from USGS ComCat',label:'Catalog query complete'};
+      params.delete('updatedafter');
+    }
+    let complete=false,generated=null,invalidCount=0;
+    const all=new Map();
     for(let i=0;i<maxPages;i++) {
       params.set('offset',String(i*pageSize+1));
-      const page=await getJSON(`${USGS}/fdsnws/event/1/query?${params}`,{fetchImpl,signal,emptyOK:true,timeoutMs:22000});
+      const page=await query();
       const parsed=parseGeoJSON(page);
       generated=parsed.generated ?? generated;
       invalidCount+=parsed.invalidCount;
@@ -147,16 +169,11 @@ export async function loadHistory({fetchImpl=fetch,signal,now=Date.now(),pageSiz
       if(page.features.length < pageSize){ complete=true; break; }
       if(newCount === 0) break;
     }
-    const events=[...all.values()].filter(e=>inRegion(e,'california') && e.mag!==null && e.mag>=5 && e.time>=HISTORY_START && e.time<=now).sort((a,b)=>b.time-a.time);
-    return {events,generated,start:HISTORY_START,end:now,complete,invalidCount,stale:false,source:'USGS ComCat query',label:complete?'Catalog query complete':'Partial catalog result — page limit or duplicate results reached'};
+    return {events:[...all.values()].filter(inScope).sort((a,b)=>b.time-a.time),generated,start:HISTORY_START,end:now,complete,invalidCount,stale:false,source:'USGS ComCat query',label:complete?'Catalog query complete':'Partial catalog result — page limit or duplicate results reached'};
   } catch(error) {
     if(signal?.aborted || !snapshotUrl) throw error;
-    try {
-      const snapshot=await getJSON(snapshotUrl,{fetchImpl,signal});
-      return {...parseHistorySnapshot(snapshot),fallbackReason:error.message};
-    } catch(snapshotError) {
-      throw new Error(`USGS catalog unavailable; saved catalog unavailable (${snapshotError.message})`);
-    }
+    if(snapshot) return {...snapshot,fallbackReason:error.message};
+    throw new Error(`USGS catalog unavailable; saved catalog unavailable (${snapshotError?.message})`);
   }
 }
 export function inRegion(event,region='california') {
@@ -295,11 +312,14 @@ export function sameRecentEvents(a,b){
 // Cartographic size is a bounded, continuous screen-radius scale of the
 // reported earthquake magnitude. It is deliberately not physical energy,
 // rupture size, shaking intensity, or a radius of earthquake impacts.
+// From M5 up, each whole magnitude is about 1.35-1.4 times as wide as the one below, in Recent and History alike.
 export function magnitudeMarkerRadius(magnitude){
   if(!Number.isFinite(magnitude))return 3;
-  return Math.max(3,Math.min(17,2.2+1.55*magnitude));
+  return Math.max(3,Math.min(22,2.6+.62*Math.exp(.41*magnitude)));
 }
+// One color per whole magnitude: cool below 5, then yellow, orange, red and violet.
+export const MAGNITUDE_COLORS=[[8,'#c56cf5'],[7,'#ee4b48'],[6,'#f5973a'],[5,'#f7dc6f'],[4,'#8fdc7c'],[3,'#35c0df'],[-Infinity,'#a5e9f0']];
 export function magnitudeMarkerColor(magnitude){
   if(!Number.isFinite(magnitude))return '#9eb0bd';
-  return magnitude>=7?'#f49b87':magnitude>=5?'#f4c47d':magnitude>=3?'#35c0df':'#81e1ea';
+  return MAGNITUDE_COLORS.find(([from])=>magnitude>=from)[1];
 }

@@ -128,12 +128,23 @@ test('cartographic magnitude marker radius increases continuously inside magnitu
   const mags=[1.4,2.8,3.1,4.8,5.1,6.8,7.1,7.9];
   const radii=mags.map(D.magnitudeMarkerRadius);
   assert(radii.every((r,i)=>i===0||r>radii[i-1]));
-  assert(D.magnitudeMarkerRadius(2.8)-D.magnitudeMarkerRadius(1.4)>2);
-  assert(D.magnitudeMarkerRadius(7.1)-D.magnitudeMarkerRadius(5.1)>3);
-  assert.equal(D.magnitudeMarkerRadius(-2),3);assert.equal(D.magnitudeMarkerRadius(null),3);
-  assert.equal(D.magnitudeMarkerRadius(20),17);
-  assert.notEqual(D.magnitudeMarkerColor(2.8),D.magnitudeMarkerColor(3.1));
-  assert.notEqual(D.magnitudeMarkerColor(4.9),D.magnitudeMarkerColor(5));
-  assert.notEqual(D.magnitudeMarkerColor(6.9),D.magnitudeMarkerColor(7));
+  for(let m=5;m<8;m++)assert(D.magnitudeMarkerRadius(m+1)/D.magnitudeMarkerRadius(m)>1.3);
+  assert.equal(D.magnitudeMarkerRadius(-2)<3.1,true);assert.equal(D.magnitudeMarkerRadius(null),3);
+  assert.equal(D.magnitudeMarkerRadius(20),22);
+  assert.equal(new Set([2.9,3,4,5,6,7,8].map(D.magnitudeMarkerColor)).size,7);
+  for(const m of [5,6,7,8])assert.equal(D.magnitudeMarkerColor(m),D.magnitudeMarkerColor(m+.9));
   assert.equal(D.magnitudeMarkerColor(null),'#9eb0bd');
+});
+
+test('history shows the saved catalog first, then asks USGS only for what changed since',async()=>{
+  const at=Date.UTC(2026,0,1),mk=(id,mag,time,x={})=>({type:'Feature',id,geometry:{type:'Point',coordinates:[-122,37.8+(time%7)/10,8]},properties:{mag,place:id,time,updated:time,type:'earthquake',status:'reviewed',...x}});
+  const saved={type:'FeatureCollection',metadata:{generated:at,catalogEnd:at},features:[mk('old',5.4,at-9e9),mk('kept',6.1,at-8e9)]};
+  const changes={type:'FeatureCollection',metadata:{generated:at+9e8},features:[mk('old',5.6,at-9e9,{updated:at+5}),mk('new',5.1,at+5e8)]};
+  const calls=[],order=[];
+  const p=await D.loadHistory({now:at+9e8,snapshotUrl:'history.json',onSnapshot:s=>order.push('saved '+s.events.length+' after '+calls.length),fetchImpl:async u=>{calls.push(String(u));const body=String(u)==='history.json'?saved:changes;return {ok:true,status:200,json:async()=>body,text:async()=>JSON.stringify(body)};}});
+  assert.deepEqual(order,['saved 2 after 1']);assert.equal(calls.length,2);assert.equal(new URL(calls[1]).searchParams.get('updatedafter'),new Date(at).toISOString());
+  assert.deepEqual(p.events.map(e=>[e.id,e.mag]),[['new',5.1],['kept',6.1],['old',5.6]]);assert.equal(p.complete,true);assert.equal(p.stale,false);
+});
+test('an earthquake USGS has re-identified is not listed twice',()=>{
+  const e=(id,time)=>({id,time,lat:37,lon:-122});assert.deepEqual(D.mergeHistory([e('a',1e6),e('b',9e6)],[e('c',1e6+900)]).map(x=>x.id),['b','c']);
 });
