@@ -320,20 +320,25 @@
     var heavy = ok(p) && p >= 0.3, phr = [];
     if (hasFront) {
       var adjective = front[1] ? front[1].trim().toLowerCase() + ' ' : '';
-      phr.push('The NWS Bay Area discussion describes a ' + adjective + 'cold front crossing the region ' + (/this evening|tonight/i.test(around) ? 'this evening' : 'in the near term') + '.');
+      phr.push('Moraga lies within the broad precipitation shield accompanying the ' + adjective + 'cold front forecast by NWS to cross the Bay Area ' + (/this evening|tonight/i.test(around) ? 'this evening' : 'in the near term') + '.');
     }
-    if (heavy) phr.push((ok(latest) && latest >= 0.3 ? 'Heavy rain is falling at the station' : 'The station has recorded heavy rain') + ', with peak rates near ' + rateTxt(p) + ' in the past hour.');
-    else if (wet || (ok(latest) && latest > 0)) phr.push('Rain is reaching the station' + (ok(p) && p > 0 ? ', with peak rates near ' + rateTxt(p) + ' over the past hour' : '') + '.');
-    if (widespread) phr.push('The ' + clock(rt) + ' MRMS radar scan shows rain extending from the western East Bay through Moraga into the Diablo Valley.');
+    if (widespread) phr.push('The ' + clock(rt) + ' MRMS radar scan shows widespread precipitation from the western East Bay through Moraga into the Diablo Valley.');
     else phr.push('The ' + clock(rt) + ' MRMS radar scan detects rain over the Moraga area.');
     // Use only measured spatial contrasts, not unmeasured movement or extrapolated arrival times.
     var stronger = rainy.filter(function (s) { return s.radar.rate >= 0.3 && s.radar.rate >= local.rate + 0.10; }).sort(function (x,y) { return y.radar.rate - x.radar.rate; }).slice(0,2);
     if (stronger.length) phr.push('Radar estimates heavier rain near ' + stronger.map(function (s) { return s.name; }).join(' and ') + ' than directly over Moraga.');
+    if (heavy) phr.push((ok(latest) && latest >= 0.3 ? 'Heavy rain is falling at the station' : 'The station has recorded heavy rain') + ', with peak rates near ' + rateTxt(p) + ' in the past hour.');
+    else if (wet || (ok(latest) && latest > 0)) phr.push('Rain is reaching the station' + (ok(p) && p > 0 ? ', with peak rates near ' + rateTxt(p) + ' over the past hour' : '') + '.');
+    // Quote the layer and jet only when the NWS explicitly supplies them in the active short-term discussion.
+    if (hasFront) {
+      var llj = short.match(/\b(?:H85|850\s*(?:mb|hPa))\s+(?:LLJ|low.level jet)(?:\s+of)?\s+(\d{2,3})\s*[-–]\s*(\d{2,3})\s*(?:kts?|knots)\b/i);
+      if (llj && +llj[1] >= 20 && +llj[2] >= +llj[1] && +llj[2] <= 150) phr.push('NWS guidance indicates a ' + llj[1] + '–' + llj[2] + ' kt low-level jet at 850 mb, supporting strong moisture transport into the frontal zone.');
+    }
     var pressure = a.trends.press[3];
     if (ok(pressure)) {
-      if (Math.abs(pressure) < 0.025) phr.push('The barometer has changed little in the past three hours' + (hasFront ? '; a sustained wind shift and cooling would be stronger evidence of frontal passage at the station.' : '.'));
-      else if (pressure < 0) phr.push('Pressure is still falling' + (hasFront ? ', consistent with an approaching or active front, but not proof of its exact position.' : ' as the rain continues.'));
-      else phr.push('Pressure has risen over the past three hours' + (hasFront ? ', which may be consistent with frontal passage if the wind and temperature also change.' : '.'));
+      if (Math.abs(pressure) < 0.025) phr.push('Pressure has been nearly steady over three hours' + (hasFront ? '; a sustained wind shift and cooling would help identify passage of the surface front at the station.' : '.'));
+      else if (pressure < 0) phr.push('Pressure is still falling' + (hasFront ? ', consistent with the station remaining in the active frontal environment rather than a clear postfrontal regime.' : ' as the rain continues.'));
+      else phr.push('Pressure has risen over the past three hours' + (hasFront ? ', consistent with a possible transition toward postfrontal air if corroborated by a wind shift and cooling.' : '.'));
     }
     return {text:phr.join(' '), radarAt:rt, nwsAt:hasFront ? at : null, stationAt:a.through, checked:now};
   }
