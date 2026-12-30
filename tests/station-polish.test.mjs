@@ -50,7 +50,9 @@ test('compass triangle points toward source bearing on N/E/S/W and ESE',()=>{
   for(const deg of [0,90,106,180,270]){
     const svg=context.dial({dir:deg,wind:4});
     assert.match(svg,new RegExp('rotate\\('+deg+' 65 65\\)'));
-    assert.match(svg,/d="M65 20 52 67 78 67Z"/);
+    assert.match(svg,/d="M65 18 77 67 Q65 63 53 67Z"/);
+    assert.match(svg,/fill="url\(#station-needle-gradient\)"/);
+    assert.match(svg,/id="station-needle-gradient"/);
     assert.match(svg,/aria-label="Wind from /);
     assert.doesNotMatch(svg,/M65 103|M65 21V88|r="4\.2"/);
   }
