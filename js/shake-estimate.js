@@ -7,14 +7,30 @@ export const MAX_KM = 250, WEAK = 2, ASSUMED_DEPTH = 8;
 const C = [8.5106, 2.0992, -.0679, -1.3716, -.1886, .3898], NEAR = [6, .4];
 const RAD = Math.PI / 180, EARTH = 6371;
 
+// Large quakes USGS has not mapped whose broken stretch of fault is known well enough to draw. Distance is measured from that line.
+// Lines: [lat, lon], from UCERF3 and Villegas traces in the GEM Global Active Faults database (docs/EARTHQUAKE_SHAKING_ESTIMATE.md).
+export const RUPTURES = {
+  official18380625200000000: { where: 'from the San Francisco Peninsula to San Juan Bautista', line: [[37.700, -122.523], [37.678, -122.502], [37.624, -122.445], [37.515, -122.356], [37.423, -122.266], [37.352, -122.202], [37.317, -122.166], [37.279, -122.116], [37.222, -122.054], [37.175, -122.002], [37.158, -121.976], [37.094, -121.887], [37.058, -121.820], [37.023, -121.764], [36.987, -121.730], [36.933, -121.665], [36.905, -121.617], [36.845, -121.535]] },
+  ushis92: { where: 'from near Parkfield to near Wrightwood', line: [[35.752, -120.300], [35.533, -120.087], [35.414, -119.970], [35.314, -119.866], [35.161, -119.707], [35.047, -119.558], [34.988, -119.471], [34.944, -119.403], [34.916, -119.363], [34.864, -119.210], [34.829, -119.030], [34.808, -118.890], [34.807, -118.888], [34.773, -118.767], [34.698, -118.509], [34.548, -118.104], [34.403, -117.754], [34.360, -117.652]] },
+  ushis161: { where: 'from Owens Lake to just north of Big Pine', line: [[36.308, -117.965], [36.505, -118.020], [36.552, -118.043], [36.636, -118.070], [36.694, -118.083], [36.774, -118.119], [36.851, -118.160], [36.931, -118.197], [37.234, -118.329]] },
+  cdmg18920224072000000: { where: 'along the Laguna Salada fault', line: [[32.707, -115.916], [32.664, -115.907], [32.640, -115.877], [32.600, -115.791], [32.579, -115.750], [32.563, -115.719], [32.536, -115.678], [32.507, -115.642], [32.495, -115.625], [32.470, -115.638]] },
+};
+const LINE = [6.618, .6585, -1.4546, .2785], LINE_DEPTH = 8;      // fitted to 21 official maps, M6.4-7.9, that include the mapped rupture
+export const rupture = event => Object.hasOwn(RUPTURES, event?.id) ? RUPTURES[event.id] : null;
+
 export function canEstimate(event) {
+  if (rupture(event) && Number.isFinite(event.mag)) return true;
   return Boolean(event) && Number.isFinite(event.mag) && event.mag >= MIN_MAG && event.mag < MAX_MAG && Number.isFinite(event.lat) && Number.isFinite(event.lon);
 }
 export const depthKnown = event => Number.isFinite(event.depth) && event.depth > 0;
 const depthUsed = event => Math.min(25, Math.max(2, depthKnown(event) ? event.depth : ASSUMED_DEPTH));
 
-// Modified Mercalli intensity at a distance along the ground from the epicenter.
+// Modified Mercalli intensity at a distance along the ground from the epicenter, or from the broken fault when that is known.
 export function intensityAt(event, km) {
+  if (rupture(event)) {
+    const r = Math.hypot(km, LINE_DEPTH);
+    return Math.min(10, Math.max(1, LINE[0] + LINE[1] * (event.mag - 7) + LINE[2] * Math.log(r / 20) + LINE[3] * r / 100));
+  }
   const m = event.mag - 5, r = Math.hypot(km, depthUsed(event)), l = Math.log(Math.hypot(r, NEAR[0] * Math.exp(NEAR[1] * m)));
   return Math.min(10, Math.max(1, C[0] + C[1] * m + C[2] * m * m + C[3] * l + C[4] * m * l + C[5] * r / 100));
 }
@@ -49,11 +65,28 @@ export function kmBetween(aLat, aLon, bLat, bLon) {
   const h = Math.sin((bLat - aLat) * RAD / 2) ** 2 + Math.cos(aLat * RAD) * Math.cos(bLat * RAD) * Math.sin((bLon - aLon) * RAD / 2) ** 2;
   return 2 * EARTH * Math.asin(Math.sqrt(h));
 }
+// Distance from what broke: the fault line when known, otherwise the epicenter.
+export function kmFrom(event, lat, lon) {
+  const line = rupture(event)?.line;
+  if (!line) return kmBetween(event.lat, event.lon, lat, lon);
+  const k = EARTH * RAD, c = Math.cos(lat * RAD); let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const ax = (line[i - 1][1] - lon) * c * k, ay = (line[i - 1][0] - lat) * k, dx = (line[i][1] - line[i - 1][1]) * c * k, dy = (line[i][0] - line[i - 1][0]) * k;
+    const t = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
 // What the map draws: the outer edge and its bounds.
 // A rectangle, as USGS frames its own maps; its corners reach about as far as the edge.
 const FRAME = .75;
 export function estimateShaking(event) {
   if (!canEstimate(event)) return null;
+  const line = rupture(event)?.line;
+  if (line) {
+    const lats = line.map(p => p[0]), lons = line.map(p => p[1]), pad = 150 / (EARTH * RAD), south = Math.min(...lats) - pad, north = Math.max(...lats) + pad, wide = pad / Math.cos((south + north) / 2 * RAD);
+    return { peak: intensityAt(event, 0), edge: MAX_KM, assumedDepth: false, bounds: [[south, Math.min(...lons) - wide], [north, Math.max(...lons) + wide]] };
+  }
   const edge = reachKm(event, WEAK), dLat = edge * FRAME / (EARTH * RAD), dLon = dLat / Math.cos(event.lat * RAD);
   return { peak: intensityAt(event, 0), edge, assumedDepth: !depthKnown(event), bounds: [[event.lat - dLat, event.lon - dLon], [event.lat + dLat, event.lon + dLon]] };
 }
@@ -65,7 +98,7 @@ export function paintEstimate(event, est, size = 420) {
   for (let y = 0; y < size; y++) {
     const lat = (2 * Math.atan(Math.exp(top - (y + .5) / size * span)) - Math.PI / 2) / RAD;
     for (let x = 0; x < size; x++) {
-      const km = kmBetween(event.lat, event.lon, lat, west + (x + .5) / size * (east - west));
+      const km = kmFrom(event, lat, west + (x + .5) / size * (east - west));
       const i = (y * size + x) * 4, [r, gr, b] = mmiColor(intensityAt(event, km));
       img.data[i] = r; img.data[i + 1] = gr; img.data[i + 2] = b; img.data[i + 3] = 255;
     }
