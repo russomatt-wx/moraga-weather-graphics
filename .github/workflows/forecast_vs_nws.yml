@@ -26,6 +26,8 @@ jobs:
           pip install -q eccodes numpy
           python scripts/short_range_archive.py
       - name: Save Diablo Labs forecasts (as the app shows them)
+        id: ours
+        continue-on-error: true   # the rest is still saved and scored; the last step reports it
         run: |
           npm install --no-save playwright@1.48.2
           npx playwright install --with-deps chromium
@@ -58,3 +60,6 @@ jobs:
           git add verification/ten_day || true
           git commit -m "Forecast vs NWS: archive and score [skip ci]" || exit 0
           for i in 1 2 3 4; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 6; done
+      - name: Report a missed Diablo Labs forecast
+        if: steps.ours.outcome == 'failure'
+        run: echo '::error::Diablo Labs forecasts were not saved today' && exit 1
