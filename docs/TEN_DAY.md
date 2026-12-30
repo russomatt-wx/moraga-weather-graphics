@@ -52,8 +52,8 @@ Average miss, F (90% range of the gain from 4-day blocks):
 1. **NWS lows were saved for the wrong night** whenever the nightly job ran between midnight and 6 AM (24 saved days). That made
    NWS look worse than it is. Fixed in `nws_forecast_archive.py`; the archive is untouched and scoring uses `nws_low_corrections.json`.
    It also changes the learned NWS share for lows (median 0.365 to 0.54), so **merging this changes published lows**.
-2. **Overnight fallback.** From midnight until the first feed of the new day (usually 2:30-4:20 AM) index.html rejects the feed,
-   because it starts on yesterday's date, and shows a plain model forecast blended with NWS. Not fixed here: it is production logic.
+2. **Overnight fallback.** From midnight until the first feed of the new day (usually 2:30-4:20 AM) index.html rejected the feed,
+   because it started on yesterday's date, and showed a plain model forecast blended with NWS (Moraga excepted). Fixed separately on Dec 30: feed days are matched by date, and only the last row keeps the plain forecast until the morning feed.
    On the nine such issue days Dec 17-27, next-day error was the same either way (1.70).
 
 ## Prospective plan

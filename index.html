@@ -1534,7 +1534,8 @@ function nwsWeatherOutlook(afd,d,h){
     if(!response.ok)throw Error('Published forecast HTTP '+response.status);
     const feed=await response.json();
     if(stale())return;
-    if(!Array.isArray(feed.dates)||feed.dates.length<7)throw Error('Incomplete published forecast');
+    const feedDays=Array.isArray(feed.dates)?feed.dates.filter(date=>date>=ptDate()):[]; // never start on yesterday
+    if(feedDays.length<7)throw Error('Incomplete published forecast');
     const models=feed.temperature_models||{};
     const temperatures=(date,kind)=>{
      const values=Object.values(models).map(m=>{
@@ -1552,12 +1553,12 @@ function nwsWeatherOutlook(afd,d,h){
      return 1;
     };
     const daily={
-     time:feed.dates,
-     temperature_2m_max:feed.dates.map((date,i)=>feedBlend(feed,date,i,'high_f',[],chosen==='Moraga',townSkill)??temperatures(date,'high_f')),
-     temperature_2m_min:feed.dates.map((date,i)=>feedBlend(feed,date,i,'low_f',[],chosen==='Moraga',townSkill)??temperatures(date,'low_f')),
-     precipitation_sum:feed.dates.map(date=>feed.rain_guidance?.[date]?.expected_inches??null),
-     precipitation_probability_max:feed.dates.map(date=>Number(feed.ensemble_rain_probability_pct?.[date])||0),
-     weather_code:feed.dates.map(codeFor)
+     time:feedDays,
+     temperature_2m_max:feedDays.map((date,i)=>feedBlend(feed,date,i,'high_f',[],chosen==='Moraga',townSkill)??temperatures(date,'high_f')),
+     temperature_2m_min:feedDays.map((date,i)=>feedBlend(feed,date,i,'low_f',[],chosen==='Moraga',townSkill)??temperatures(date,'low_f')),
+     precipitation_sum:feedDays.map(date=>feed.rain_guidance?.[date]?.expected_inches??null),
+     precipitation_probability_max:feedDays.map(date=>Number(feed.ensemble_rain_probability_pct?.[date])||0),
+     weather_code:feedDays.map(codeFor)
     };
     applyMoragaBlend(daily);
     renderDays(daily,feed);
@@ -1694,8 +1695,11 @@ function nwsWeatherOutlook(afd,d,h){
     const fr=await fetch(feedName+'_forecast_10day.json?t='+Date.now(),{cache:'no-store'});
     if(fr.ok){
      const f=await fr.json(),age=Date.now()-Date.parse(f.generated_utc);
+     // After midnight, until the first update of the morning, the feed still begins on yesterday. Its days are matched by
+     // date, so the blend stays on; the last row, which that feed does not reach, keeps the live forecast.
+     const skip=f.dates?.[1]===d.time[0]?1:0;
      const aligned=Number.isFinite(age)&&age>=-300000&&age<18*3600000&&
-      f.dates?.length>=10&&d.time.slice(0,10).every((day,i)=>f.dates[i]===day)&&
+      f.dates?.length>=10&&d.time.slice(0,10-skip).every((day,i)=>f.dates[i+skip]===day)&&
       Math.abs(Number(f.latitude)-lat)<.002&&Math.abs(Number(f.longitude)-lon)<.002;
      if(aligned){
       // Use the Observatory's actual skill-weighted, bias-corrected
