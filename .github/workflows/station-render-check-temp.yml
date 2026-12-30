@@ -1,0 +1,81 @@
+name: Station visual check (temporary)
+on:
+  push:
+    branches: ['aspen/station-render-check']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 88f003d7c4799c19e7e74398d9041128a6374a3e
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --check js/station.js && node --test tests/station-overview.test.mjs
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Render Station from reviewed code with public readings
+        env:
+          STATION_HEAD: 88f003d7c4799c19e7e74398d9041128a6374a3e
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/station-preview-server.log 2>&1 &
+          cat > station-preview.cjs <<'JS_EOF'
+          const {chromium}=require('playwright');
+          const fs=require('node:fs/promises');
+          const assert=require('node:assert/strict');
+          const origin='https://russomatt-wx.github.io/moraga-weather-graphics/';
+          const endpoints=['https://moraga-live-observations.russo-matt.workers.dev/observations?city=moraga','https://moraga-live-observations.russo-matt.workers.dev/station/day'];
+          async function load(url){try{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){console.log('public data unavailable:',url,e.message);return null}}
+          (async()=>{
+           await fs.mkdir('station-previews',{recursive:true}); await fs.mkdir('station-data',{recursive:true});
+           const sources={}; const fixture={};
+           await Promise.all(['recent','hourly','daily'].map(async n=>{const data=await load(origin+'station-data/'+n+'.json');sources[n]=!!data;if(data)await fs.writeFile('station-data/'+n+'.json',JSON.stringify(data))}));
+           await Promise.all(endpoints.map(async url=>{const data=await load(url);fixture[new URL(url).pathname]=data;sources[new URL(url).pathname]=!!data}));
+           const browser=await chromium.launch({headless:true});const results=[];
+           for (const [name,width,height] of [['desktop',1363,936],['mobile',390,844],['small-phone',320,720]]) {
+            const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:name!=='desktop',hasTouch:name!=='desktop',serviceWorkers:'block'});
+            const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.route('https://moraga-live-observations.russo-matt.workers.dev/**',async route=>{const data=fixture[new URL(route.request().url()).pathname];return data?route.fulfill({json:data,headers:{'access-control-allow-origin':'*'}}):route.abort()});
+            await page.goto('http://127.0.0.1:8765/station.html?city=Moraga#overview');
+            await page.locator('#v-overview .hero').waitFor({timeout:45000});
+            await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})))});
+            const values=await page.evaluate(()=>({rain:document.querySelector('.rainbar').innerText,scrollWidth:document.documentElement.scrollWidth,width:innerWidth,hero:document.querySelector('.hero').getBoundingClientRect().height,sections:[...document.querySelector('#v-overview').children].map(e=>e.className),rainY:document.querySelector('.station-rain').getBoundingClientRect().top,briefY:document.querySelector('.brief')?.getBoundingClientRect().top??null,charts:document.querySelectorAll('#v-overview [data-c]').length}));
+            assert.match(values.rain,/Rain today/);assert.match(values.rain,/Rain rate/);assert.equal(values.charts,0);
+            assert.ok(values.scrollWidth<=values.width+2,JSON.stringify(values));
+            if(name!=='desktop'&&values.briefY!==null)assert.ok(values.rainY<values.briefY);
+            if(name!=='small-phone'){
+              await page.screenshot({path:'station-previews/Station-'+name+'-top.png'});
+              await page.screenshot({path:'station-previews/Station-'+name+'-full.png',fullPage:true});
+              if(name==='mobile')await page.locator('.station-rain').screenshot({path:'station-previews/Station-mobile-rainfall.png'});
+            }
+            await page.locator('#tabs a[href="#graphs"]').click();
+            await page.locator('#v-graphs .groups').waitFor();
+            assert.equal(await page.locator('#v-graphs [data-group]').count(),5);
+            await page.locator('#v-graphs [data-p="3d"]').click();
+            assert.equal(await page.locator('#v-graphs [data-p="3d"]').getAttribute('aria-pressed'),'true');
+            await page.locator('#tabs a[href="#climate"]').click();
+            await page.locator('#v-climate [data-c="months2"]').waitFor();
+            assert.equal(await page.locator('#v-climate [data-c]').count(),5);
+            await page.locator('#tabs a[href="#overview"]').click();
+            await page.locator('#v-overview .rainbar').waitFor();
+            if(name==='mobile'){await page.locator('#settings').click();await page.locator('#s-t').selectOption('light');assert.equal(await page.locator('html').getAttribute('data-theme'),'light');await page.getByRole('button',{name:'Done'}).click();await page.screenshot({path:'station-previews/Station-mobile-light.png'});}
+            assert.deepEqual(errors,[]);results.push({name,...values,errors});
+            await ctx.close();
+           }
+           await browser.close();
+           await fs.writeFile('station-previews/verification.json',JSON.stringify({commit:process.env.STATION_HEAD,captured:new Date().toISOString(),sources,results},null,2));
+           console.log(JSON.stringify({sources,results}));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          
+          JS_EOF
+          node station-preview.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: station-preview
+          path: station-previews/
+          retention-days: 1
+          if-no-files-found: error
