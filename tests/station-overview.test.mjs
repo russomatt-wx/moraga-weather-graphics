@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../js/station.js',import.meta.url),'utf8');
-function load({total=0.84,rate=0.35,stale=false,brief=true,wind=.5,dir=111,press=29.50,priorPress=29.61,priorTemp=48.7}={}) {
+function load({total=0.84,rate=0.35,stale=false,brief=true,wind=.5,dir=111,press=29.50,priorPress=29.61,priorTemp=48.7,DWL}={}) {
   const now=Date.parse('2026-12-30T02:25:00Z'), t=Math.floor(now/60000), reading=t-(stale?40:1);
   const C={ok:Number.isFinite,esc:s=>String(s),set24(){},theme(){},offset:()=>-480,fmt:()=> 'Dec 29',time:()=> '6:24 PM',compass:()=> 'ESE'};
-  const window={StationCharts:C,StationIntel:{STALE_MIN:30,sunElevation:()=>-10,clearSky:()=>0},STATION_PREVIEW:{now:new Date(now).toISOString()}};
-  const ctx=vm.createContext({window,document:{documentElement:{dataset:{}}},localStorage:{getItem:()=>null},console,Date});
+  const window={DWL,StationCharts:C,StationIntel:{STALE_MIN:30,sunElevation:()=>-10,clearSky:()=>0},STATION_PREVIEW:{now:new Date(now).toISOString()}};
+  const ctx=vm.createContext({window,DWL,document:{documentElement:{dataset:{}}},localStorage:{getItem:()=>null},console,Date});
   // Export the pure rendering functions for a fixture only; skip startup network/UI.
   const cut=source.indexOf('  if (PREVIEW) { $(\'preview\')');
   assert.ok(cut>0);
@@ -88,4 +88,17 @@ test('pressure tendency retains steady and missing states; calm and missing dire
  assert.match(missing,/<dd class="hero-trend"><span class="na"/); assert.match(missing,/aria-label="No wind direction"/);
  assert.doesNotMatch(missing,/rotate\(|wind-cardinal/);
  const rising=heroFrom({priorPress:29.39}); assert.match(rising,/↑ Rising <small>\+0\.11 in 3 h<\/small>/);
+});
+
+test('conditions icon matches the Local page for every sky the feed can report',()=>{
+  const ctx=vm.createContext({window:{},document:{addEventListener(){}},location:{href:'https://example.com/',origin:'https://example.com'}});
+  vm.runInContext(fs.readFileSync(new URL('../js/dwl-components.js',import.meta.url),'utf8'),ctx);
+  const src=h=>h.match(/src="(weather-icons[^"]+)"/)[1], DWL=ctx.window.DWL;
+  for(const [code,text] of [[0,'Clear'],[1,'Mostly sunny'],[2,'Partly cloudy'],[2,'Mostly cloudy'],[3,'Cloudy'],[45,'Fog'],[51,'Drizzle'],[61,'Light rain'],[63,'Rain'],[65,'Heavy rain'],[80,'Showers'],[95,'Thunderstorms'],[71,'Snow']]) for(const is_day of [true,false]){
+    const api=load({DWL}); api.S.live={observed_utc:'2026-12-30T02:24:00Z',temperature_f:50,sky:{code,text,is_day}};
+    const out=api.vOverview(), cond=out.slice(out.indexOf('class="cond"'));
+    const want=src(DWL.icon(text==='Mostly cloudy'?2.5:code,'is-large',!is_day));
+    assert.equal(src(cond),want,text+(is_day?' day':' night'));
+    assert.ok(fs.existsSync(new URL('../'+want.split('?')[0],import.meta.url)),want);
+  }
 });
