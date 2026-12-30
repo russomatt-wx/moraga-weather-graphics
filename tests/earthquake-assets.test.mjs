@@ -29,3 +29,9 @@ test('detailed terrain lists exactly the tiles that exist, at each zoom it offer
  // Los Angeles, San Diego, Fresno, Eureka and Lone Pine.
  for(const [lat,lon] of [[34.05,-118.24],[32.72,-117.16],[36.74,-119.79],[40.8,-124.1],[36.6,-118.06]])for(const z of [7,8,9]){const n=2**z,r=lat*Math.PI/180;assert(files.includes([z,Math.floor((lon+180)/360*n),Math.floor((1-Math.asinh(Math.tan(r))/Math.PI)/2*n)].join('/')));}
 });
+test('the saved history is one complete M4+ catalog',()=>{
+ const a=asset('earthquake-history.json'),q=new URL(a.metadata.url).searchParams;
+ assert.equal(q.get('minmagnitude'),'4');assert.equal(q.get('endtime'),a.metadata.archiveEnd);assert.equal(a.features.length,a.metadata.count);
+ assert.equal(new Set(a.features.map(f=>f.id)).size,a.features.length);assert(a.features.every(f=>f.properties.mag>=4&&f.properties.type==='earthquake'));
+ assert(a.features.filter(f=>f.properties.mag>=5).length>=715);
+});

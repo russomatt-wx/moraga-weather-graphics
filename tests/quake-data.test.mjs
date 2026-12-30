@@ -63,7 +63,7 @@ test('history paginates deduped bounded query and records covered dates',async()
     return fake(fc(params.get('offset')==='1'?[event('a',{mag:5,time:old}),event('b',{mag:7,time:old+hour})]:[event('c',{mag:6,time:old+2*hour})]))();
   }});
   assert.equal(p.complete,true);assert.equal(p.start,D.HISTORY_START);assert.equal(p.end,now); assert.deepEqual(p.events.map(e=>e.id),['c','b','a']);
-  assert.equal(calls[0].get('minmagnitude'),'5');assert.equal(calls[0].get('minlatitude'),'31');assert.equal(calls[1].get('offset'),'3');
+  assert.equal(calls[0].get('minmagnitude'),'4');assert.equal(calls[0].get('minlatitude'),'31');assert.equal(calls[1].get('offset'),'3');
   assert.deepEqual(D.filterEvents(p.events,{minMagnitude:6}).map(e=>e.id),['c','b']);
 });
 test('history cap cannot be reported as complete, empty query is valid',async()=>{
@@ -131,8 +131,9 @@ test('cartographic magnitude marker radius increases continuously inside magnitu
   for(let m=5;m<8;m++)assert(D.magnitudeMarkerRadius(m+1)/D.magnitudeMarkerRadius(m)>1.3);
   assert.equal(D.magnitudeMarkerRadius(-2)<3.1,true);assert.equal(D.magnitudeMarkerRadius(null),3);
   assert.equal(D.magnitudeMarkerRadius(20),22);
-  assert.equal(new Set([2.9,3,4,5,6,7,8].map(D.magnitudeMarkerColor)).size,7);
-  for(const m of [5,6,7,8])assert.equal(D.magnitudeMarkerColor(m),D.magnitudeMarkerColor(m+.9));
+  assert.equal(new Set([2.9,3,4,5,6,7].map(D.magnitudeMarkerColor)).size,6);
+  assert.equal(D.magnitudeMarkerColor(4),'#f7dc6f');assert.equal(D.magnitudeMarkerColor(7),D.magnitudeMarkerColor(8.2));
+  for(const m of [4,5,6,7])assert.equal(D.magnitudeMarkerColor(m),D.magnitudeMarkerColor(m+.9));
   assert.equal(D.magnitudeMarkerColor(null),'#9eb0bd');
 });
 

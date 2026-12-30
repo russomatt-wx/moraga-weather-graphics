@@ -11,6 +11,7 @@ export const REGION_BOUNDS = Object.freeze({
 });
 export const PERIODS = Object.freeze({day:86400000, week:604800000, month:2592000000});
 export const HISTORY_START = Date.UTC(1900,0,1);
+export const HISTORY_MIN_MAG = 4;
 export const DEFAULT_NEAR_KM = 25;
 export const STALE_MS = 5 * 60 * 1000;
 const USGS = 'https://earthquake.usgs.gov';
@@ -118,7 +119,7 @@ export function parseHistorySnapshot(payload) {
   } catch {}
   // Prefer explicit query end; an export date is not a coverage guarantee.
   const queryEnd=end;
-  return {...parsed,events:parsed.events.filter(e=>inRegion(e,'california') && e.mag!==null && e.mag>=5 && e.time>=HISTORY_START && (queryEnd===null || e.time <= queryEnd)), start:HISTORY_START,end:queryEnd,complete:queryEnd!==null,stale:true,source:'Saved USGS catalog snapshot',label:'Saved catalog — not a live query'};
+  return {...parsed,events:parsed.events.filter(e=>inRegion(e,'california') && e.mag!==null && e.mag>=HISTORY_MIN_MAG && e.time>=HISTORY_START && (queryEnd===null || e.time <= queryEnd)), start:HISTORY_START,end:queryEnd,complete:queryEnd!==null,stale:true,source:'Saved USGS catalog snapshot',label:'Saved catalog — not a live query'};
 }
 
 const sameQuake=(a,b)=>Math.abs(a.time-b.time)<3000 && Math.abs(a.lat-b.lat)<.3 && Math.abs(a.lon-b.lon)<.3;
@@ -129,16 +130,16 @@ export function mergeHistory(saved,changes) {
 }
 // The full 1900-present query takes USGS 10-15 s. With a snapshotUrl the saved catalog goes to onSnapshot at once and
 // USGS is asked only for records added or revised since it was saved. The full query runs when that cannot be complete.
-export async function loadHistory({fetchImpl=fetch,signal,now=Date.now(),pageSize=1000,maxPages=20,snapshotUrl,onSnapshot}={}) {
+export async function loadHistory({fetchImpl=fetch,signal,now=Date.now(),pageSize=5000,maxPages=4,snapshotUrl,onSnapshot}={}) {
   if(!Number.isInteger(pageSize)||pageSize<1||pageSize>20000||!Number.isInteger(maxPages)||maxPages<1) throw new RangeError('Invalid page limit');
   const [south,west,north,east]=REGION_BOUNDS.california;
   const params=new URLSearchParams({
     format:'geojson',starttime:new Date(HISTORY_START).toISOString(),
-    endtime:new Date(now).toISOString(),minmagnitude:'5',eventtype:'earthquake',
+    endtime:new Date(now).toISOString(),minmagnitude:String(HISTORY_MIN_MAG),eventtype:'earthquake',
     minlatitude:String(south),maxlatitude:String(north),minlongitude:String(west),maxlongitude:String(east),
     orderby:'time-asc',limit:String(pageSize),nodata:'204'
   });
-  const inScope=e=>inRegion(e,'california') && e.mag!==null && e.mag>=5 && e.time>=HISTORY_START && e.time<=now;
+  const inScope=e=>inRegion(e,'california') && e.mag!==null && e.mag>=HISTORY_MIN_MAG && e.time>=HISTORY_START && e.time<=now;
   const query=()=>getJSON(`${USGS}/fdsnws/event/1/query?${params}`,{fetchImpl,signal,emptyOK:true,timeoutMs:22000});
   let snapshot=null,snapshotError=null;
   if(snapshotUrl) {
@@ -317,8 +318,8 @@ export function magnitudeMarkerRadius(magnitude){
   if(!Number.isFinite(magnitude))return 3;
   return Math.max(3,Math.min(22,2.6+.62*Math.exp(.41*magnitude)));
 }
-// One color per whole magnitude: cool below 5, then yellow, orange, red and violet.
-export const MAGNITUDE_COLORS=[[8,'#c56cf5'],[7,'#ee4b48'],[6,'#f5973a'],[5,'#f7dc6f'],[4,'#8fdc7c'],[3,'#35c0df'],[-Infinity,'#a5e9f0']];
+// One color per whole magnitude: cool below 4, then yellow, orange, red and, from 7, violet.
+export const MAGNITUDE_COLORS=[[7,'#c56cf5'],[6,'#ee4b48'],[5,'#f5973a'],[4,'#f7dc6f'],[3,'#35c0df'],[-Infinity,'#a5e9f0']];
 export function magnitudeMarkerColor(magnitude){
   if(!Number.isFinite(magnitude))return '#9eb0bd';
   return MAGNITUDE_COLORS.find(([from])=>magnitude>=from)[1];
