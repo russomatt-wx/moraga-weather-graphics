@@ -15,7 +15,8 @@ function model(show = {}) {
 }
 test('default is only temperature, even with legacy exclusive setting',()=>{
   const c=model({th:'dew'}),r=c.reading('th');
-  assert.equal(c.GROUPS.th.title,'Temperature, RH, DPt');
+  assert.equal(c.GROUPS.th.title,'Temp, RH, & DP');
+  assert.deepEqual(Array.from(c.GROUPS.th.tabs,x=>x[1]),['Temp','RH','DP']);
   assert.deepEqual(Array.from(r.draw.series,s=>s.k),['temp']);
   const html=c.groupBody('th');assert.match(html,/data-m="temp" aria-pressed="true"/);
   assert.match(html,/data-m="rh" aria-pressed="false"/);
