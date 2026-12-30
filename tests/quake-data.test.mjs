@@ -94,6 +94,10 @@ test('ShakeMap uses verified product imagery, official legend and geographic bou
   assert.equal(p.imageUrl,prefix+'intensity_overlay.png'); assert.equal(p.legendUrl,prefix+'mmi_legend.png'); assert.equal(p.maxMMI,7.2);
   assert.deepEqual(p.bounds,[[33,-120],[36,-116]]);
 });
+test('older ShakeMaps, with ii_overlay.png and no legend file, are still official maps',()=>{
+  const p=product();p.contents={'download/ii_overlay.png':{url:prefix+'ii_overlay.png'}};
+  const got=D.parseShakeMap({properties:{products:{shakemap:[p]}}});assert.equal(got.imageUrl,prefix+'ii_overlay.png');assert.equal(got.legendUrl,null);
+});
 test('ShakeMap absent or malformed/untrusted products stay unavailable',()=>{
   const p=product();delete p.contents['download/mmi_legend.png'];
   const q=product();q.contents['download/intensity_overlay.png'].url='https://example.com/x';

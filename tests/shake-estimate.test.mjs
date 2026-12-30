@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as E from '../js/shake-estimate.js';
+const q=(mag,depth=8)=>({mag,depth,lat:37.7,lon:-122.1});
+test('intensity matches the fitted table',()=>{for(const [m,km,want] of [[4,0,3.8],[5,25,4.1],[6,0,6.7],[6,100,3.7],[6.9,50,5.6]])assert(Math.abs(E.intensityAt(q(m),km)-want)<.06,m+' '+km);});
+test('shaking falls with distance and rises with magnitude',()=>{for(const m of [4,5,6,6.9])for(let d=0;d<250;d+=5)assert(E.intensityAt(q(m),d+5)<=E.intensityAt(q(m),d));for(const d of [0,20,80,240])assert(E.intensityAt(q(6.5),d)>E.intensityAt(q(5),d));});
+test('only M4 to below M7 is estimated',()=>{assert.equal(E.estimateShaking(q(3.9)),null);assert.equal(E.estimateShaking(q(7)),null);assert.equal(E.estimateShaking(q(null)),null);assert(E.estimateShaking(q(6.8)));});
+test('rings sit where that intensity is reached, inside the edge',()=>{const e=E.estimateShaking(q(6.2));assert(e.rings.length>=3);for(const r of e.rings){assert(Math.abs(E.intensityAt(q(6.2),r.km)-r.mmi)<.01);assert(r.km<=e.edge);}assert(e.rings.every((r,i)=>!i||r.km<e.rings[i-1].km));});
+test('a missing or zero depth is assumed and said so',()=>{for(const d of [null,0,-1]){const e=E.estimateShaking(q(5,d));assert.equal(e.assumedDepth,true);assert.equal(e.peak,E.intensityAt(q(5,8),0));}assert.equal(E.estimateShaking(q(5,10)).assumedDepth,false);});
+test('colors are the USGS scale at whole intensities',()=>{assert.deepEqual(E.mmiColor(1),[255,255,255]);assert.deepEqual(E.mmiColor(6),[255,255,0]);assert.deepEqual(E.mmiColor(10),[200,0,0]);});
+test('a USGS map color reads back as its intensity, and drawn lines do not',()=>{for(let m=1;m<=10;m+=.25)assert(Math.abs(E.mmiFromColor(...E.mmiColor(m))-m)<.02,m);assert.equal(E.mmiFromColor(0,0,0),null);assert.equal(E.mmiFromColor(120,120,120),null);assert.equal(E.romanMMI(5.4)+E.shakingWord(5.4),'VModerate');});

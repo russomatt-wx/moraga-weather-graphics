@@ -26,7 +26,7 @@ export function createViewportImage(L) {
       const c = this._container = L.DomUtil.create('canvas', 'eq-viewport-image ' + this.options.className);
       c.style.pointerEvents = 'none'; c.style.opacity = this.options.opacity;
       if (this.options.alt) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', this.options.alt); }
-      if (this._image) return;
+      if (this._source || this._image) return;      // already loaded, or drawn by the page itself
       const img = this._image = new Image(); img.decoding = 'async';
       if (this.options.crossOrigin) img.crossOrigin = this.options.crossOrigin;
       img.onload = () => {
