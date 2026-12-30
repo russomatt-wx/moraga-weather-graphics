@@ -87,18 +87,18 @@
     const front=r?.wet&&r.share>=.5?frontContext(feeds.regional,loc,now):null;
     const parts=[], sources={};
     if(alert){
-      const wind=alert.rank===2?'Strong, potentially damaging gusts':'Gusty winds';
-      let lead=wind+' remain possible until '+alertUntil(alert.end,now)+' under the '+alert.event;
+      const wind=alert.rank===2?'Damaging gusts':'Gusty winds';
+      let lead=wind+' remain possible until '+alertUntil(alert.end,now);
       if(ob&&finite(ob.wind)&&ob.wind<10&&!obsWind){
-        lead+=', even though winds are light locally right now';sources.observations=ob.at;
-      }
+        lead+=' despite light winds locally';sources.observations=ob.at;
+      }else lead+=' under the '+alert.event;
       parts.push(lead+'.');sources.alerts=alert.at;
     }
     if(raining){
       if(r?.wet){
         if(r.rate>=.3)parts.push('Radar shows heavy rain around '+place+'.');
-        else if(obsHeavy)parts.push('Radar shows rain around '+place+', with heavy rain reported locally.');
-        else if(r.share>=.7)parts.push('Radar shows widespread rain around '+place+'.');
+        else if(obsHeavy)parts.push('Radar shows rain near '+place+', locally heavy according to observations.');
+        else if(r.share>=.7)parts.push('Radar shows widespread rain near '+place+'.');
         else parts.push('Radar shows rain around '+place+'.');
         sources.radar=r.at;
         if(obsHeavy&&ob)sources.observations=ob.at;
@@ -126,11 +126,11 @@
     }
     if(f){
       let future='';
-      if(f.likely)future=raining?'Rain remains likely over the next few hours, even if there are breaks between showers.':'Rain is likely during the next few hours.';
-      else if(f.wet||f.some)future=raining?'Further showers remain possible over the next few hours.':'A passing shower is possible during the next few hours.';
-      else if(f.dry)future=raining?'Rain may ease over the next few hours as the forecast turns drier.':'The next few hours look mainly dry.';
+      if(f.likely)future=raining?'More showers are likely over the next few hours.':'Rain is likely during the next few hours.';
+      else if(f.wet||f.some)future=raining?'More showers are possible.':'A passing shower is possible in the next few hours.';
+      else if(f.dry)future=raining?'Rain may ease over the next few hours.':'The next few hours look mainly dry.';
       if(future){parts.push(future);sources.forecast=f.at;}
-      if(parts.join(' ').split(/\s+/).length<38){
+      if(parts.length<3&&parts.join(' ').split(/\s+/).length<25){
         if(obsWind&&raining&&!alert){parts.push('Strong gusts are also being reported locally.');sources.observations=ob.at;}
         else if(!raining&&f.clearing){parts.push('Skies may brighten later on.');sources.forecast=f.at;}
         else if(f.cooling){parts.push('Temperatures are expected to drop a few degrees.');sources.forecast=f.at;}
