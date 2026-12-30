@@ -65,7 +65,7 @@
   function dayRows(j) { var prev = null; return !j || !j.rows ? [] : j.rows.map(function (a) { var r = {}; j.cols.forEach(function (c, i) { r[c] = c === 't' ? a[i] : clean(c, a[i]); }); r.rain = ok(r.total) ? (prev !== null ? Math.max(0, r.total - prev) : r.total) : null; if (ok(r.total)) prev = r.total; r.feels = feels(r.temp, r.rh, r.wind); return r; }); }
   async function loadArchive() {
     var v = '?t=' + Math.floor(Date.now() / 6e5), a = await Promise.all([quiet(get('station-data/recent.json' + v)), quiet(get('station-data/hourly.json' + v)), quiet(get('station-data/daily.json' + v))]);
-    if (a[0]) S.recent = toRows(a[0]); if (a[1]) S.hourly = toRows(a[1]); if (a[2]) S.daily = a[2];
+    if (a[0]) { var rows = toRows(a[0]); if (rows.length && (!S.recent.length || rows[rows.length - 1].t >= S.recent[S.recent.length - 1].t)) { S.recent = rows; S.archiveChecked = Date.now(); } } if (a[1]) S.hourly = toRows(a[1]); if (a[2]) S.daily = a[2];
   }
   async function loadLive() {
     if (PREVIEW) { S.live = PREVIEW.live; return; }
@@ -80,13 +80,17 @@
     var got = await Promise.all(tasks); if (got[0]) S.regional.radar = got[0]; if (got[1]) S.regional.regional = got[1];
   }
   function merge() {
-    var today = dayKey(nowMin()), d = S.day && S.day.date === today ? dayRows(S.day) : [], from = d.length ? (d[0].t - midnight(today) <= 30 ? midnight(today) : d[0].t) : Infinity; // the archive's midnight bin overlaps the feed's first reading: use one, or its rain counts twice
+    var today = dayKey(nowMin()), d = S.day && S.day.date === today ? dayRows(S.day) : [];
+    // A cached day feed must not hide a newer public archive after an outage.
+    if (d.length && S.recent.length && S.recent[S.recent.length - 1].t - d[d.length - 1].t > 10) d = [];
+    var from = d.length ? (d[0].t - midnight(today) <= 30 ? midnight(today) : d[0].t) : Infinity; // the archive's midnight bin overlaps the feed's first reading: use one, or its rain counts twice
     S.rows = S.recent.filter(function (r) { return r.t < from; }).concat(d).filter(function (r) { return r.t <= nowMin() + 5; }); // a clock error must not become the latest reading
     var last = S.rows[S.rows.length - 1], lt = S.live ? Math.floor(Date.parse(S.live.observed_utc) / 6e4) : null;
     if (lt && lt <= nowMin() + 5 && (!last || lt - last.t >= 5)) S.rows.push(fromLive(lt));
     // The discussion is worked out from the newest history, replayed from yesterday's midnight so every visitor sees the same one.
     var hist = S.rows.filter(function (r) { return ok(r.temp); }), end = hist.length ? hist[hist.length - 1].t : null, start = midnight(addDays(today, -1));
     for (var i = hist.length - 1; i > 0 && hist[i].t - hist[i - 1].t > STALE; i--) end = hist[i - 1].t; // a lone reading after a gap is not a trend
+    S.analysisThrough = end;
     S.analysisLate = end !== null && nowMin() - end > STALE;
     S.regionalBrief = null;
     if (end !== null) { var grid = start + Math.floor((end - start) / 10) * 10; S.brief = nowMin() - end <= 240 ? I.replay(hist, start, grid, 10, S.daily ? S.daily.days : []) : { log: [], last: I.step(hist, nowMin(), null) };
@@ -149,6 +153,11 @@
   }
   function brief() {
     var b = S.brief && S.brief.last; if (!b) return '';
+    // A historical replay ending before a data gap is useful context, never a current nowcast.
+    if (S.analysisLate || (b.through !== null && nowMin() - b.through > STALE) || b.status === 'stale') {
+      var c = current(), live = c && !c.stale, histThrough = ok(S.analysisThrough) ? S.analysisThrough : b.through, last = ok(histThrough) ? ago(histThrough) : 'unavailable';
+      return '<article class="card brief"><div class="hd">' + hic('atmosphere') + '<h2>Atmospheric Intelligence</h2></div><p class="sub">Moraga | History delayed</p><p class="prose">' + (live ? 'Live station readings are current, but recent measurement history is incomplete.' : 'Recent station observations are delayed or unavailable.') + ' The analysis will resume when enough recent history arrives.</p><p class="cap foot">Last usable history: ' + last + '.</p>' + (b.status === 'ok' && b.through <= histThrough ? '<details class="more"><summary>Last valid discussion<span>' + last + '</span></summary><p class="prose">' + esc(b.text) + '</p></details>' : '') + '</article>';
+    }
     var region = S.regionalBrief && nowMin() - S.regionalBrief.radarAt <= 25 && nowMin() - S.regionalBrief.stationAt <= STALE && (S.regionalBrief.nwsAt === null || nowMin() - S.regionalBrief.nwsAt <= 360) ? S.regionalBrief : null;
     var log = S.brief.log.filter(function (x) { return x.written < b.written; }).slice(-8).reverse();
     var upto = ago(b.through || b.checked), wind = b.evidence.filter(function (e) { return !/, 3 h$/.test(e.label); }), three = b.evidence.filter(function (e) { return /, 3 h$/.test(e.label); });
@@ -385,7 +394,7 @@
     var got = await Promise.all(list.map(function (m) { return quiet(get(API + '/station/month?m=' + m)); })); S.monthsDone = true; got.forEach(function (j) { if (!j || !j.days || !j.days.length) return; var o = {}; j.days.forEach(function (d) { o[d.d] = { gust: clean('gust', d.gust), solar: clean('solar', d.solar), uv: clean('uv', d.uv) }; }); S.months[j.month] = o; }); if (view() === 'records' || view() === 'graphs') render();
   }
   var busy = false;
-  async function refresh(all) { if (busy) return; busy = true; $('refresh').classList.add('spin'); try { await Promise.all([loadLive(), all ? loadArchive() : null, loadRegional()]); S.loaded = true; merge(); render(); } finally { busy = false; $('refresh').classList.remove('spin'); } }
+  async function refresh(all) { if (busy) return; busy = true; $('refresh').classList.add('spin'); try { await Promise.all([loadLive(), all || !S.archiveChecked || Date.now() - S.archiveChecked >= 10 * 60000 ? loadArchive() : null, loadRegional()]); S.loaded = true; merge(); render(); } finally { busy = false; $('refresh').classList.remove('spin'); } }
   function dialogs() {
     $('dlg-set').innerHTML = '<h2>Settings</h2><label class="row">Appearance<select id="s-t"><option value="navy">Navy</option><option value="black">Black</option><option value="light">Light</option></select></label><label class="row">Temperature<select data-units-temp><option value="F">°F</option><option value="C">°C</option></select></label><label class="row">Wind<select data-units-wind><option value="mph">mph</option><option value="kt">knots</option></select></label><label class="row">Graphs open on<select id="s-p">' + PER.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label><label class="row">24-hour clock<input type="checkbox" id="s-c"></label><label class="row"><span>Refresh automatically<small>Every five minutes while open</small></span><input type="checkbox" id="s-a"></label><h3>More from the site</h3>' + [['hrrr.html', 'RRFS and HRRR', '48-hour short-range models'], ['scorecard.html', 'Forecast scorecard', 'How the forecasts have verified']].map(function (x) { return '<a class="row" href="' + x[0] + '"><span>' + x[1] + '<small>' + x[2] + '</small></span></a>'; }).join('') + '<button class="done">Done</button>';
     if (window.DWLUnits) DWLUnits.bindControls($('dlg-set'));
@@ -403,6 +412,6 @@
   var wide = window.innerWidth, k; window.addEventListener('resize', function () { if (window.innerWidth === wide) return; wide = window.innerWidth; clearTimeout(k); k = setTimeout(render, 120); });
   window.addEventListener('storage', function (e) { if (e.key === 'dwl-theme') location.reload(); });
   window.addEventListener('dwl-units', function () { if (S.loaded) { merge(); render(); } });
-  setInterval(function () { if (!document.hidden && set.auto && !PREVIEW) refresh(false); }, 3e5); document.addEventListener('visibilitychange', function () { var c = S.loaded && current(); if (!document.hidden && !PREVIEW && c && nowMin() - c.t > 10) refresh(true); });
+  setInterval(function () { if (!document.hidden && set.auto && !PREVIEW) refresh(false); }, 3e5); document.addEventListener('visibilitychange', function () { var c = S.loaded && current(); if (!document.hidden && !PREVIEW && (!c || nowMin() - c.t > 10 || S.analysisLate || !S.archiveChecked || Date.now() - S.archiveChecked >= 10 * 60000)) refresh(true); });
   window.__station = { S: S, current: current, days: days, periods: periods, events: events };
 })();
