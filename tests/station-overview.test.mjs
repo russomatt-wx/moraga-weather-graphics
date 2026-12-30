@@ -66,7 +66,7 @@ test('rainfall card prioritizes daily rain and preserves separate event total an
 test('climate profile opens with short introduction and native collapsed detail disclosure',()=>{
  const out=load().vClimate(),syn=out.slice(out.indexOf('card synopsis'),out.indexOf('Rainfall history'));
  assert.match(syn,/Moraga’s Microclimate/);assert.doesNotMatch(syn,/Two climates in one day/);
- assert.match(syn,/Few places here do all three\.<\/p><details class="more climate-more"><summary>Read full climate profile<\/summary>/);
- assert.ok(syn.indexOf('Read full climate profile')<syn.indexOf('Not like San Francisco'));
- assert.ok(syn.indexOf('A year of extremes')<syn.indexOf('</details>'));
+ assert.match(syn,/comparatively wet winters\.<\/p><details class="more climate-more"><summary>Read full climate profile<\/summary>/);
+ assert.ok(syn.indexOf('Read full climate profile')<syn.indexOf('Marine air and daytime heat'));
+ assert.ok(syn.indexOf('Seasonal extremes')<syn.indexOf('</details>'));
 });
