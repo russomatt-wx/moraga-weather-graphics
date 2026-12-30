@@ -51,3 +51,22 @@ test('dedicated Graphs and Climate retain chart entry points',()=>{
   const climate=api.vClimate();
   for(const c of ['months2','daily','weekly','season','hilo']) assert.ok(climate.includes('data-c="'+c+'"'));
 });
+
+test('rainfall card prioritizes daily rain and preserves separate event total and chart',()=>{
+ const out=load().vOverview(),rain=out.slice(out.indexOf('station-rain'),out.indexOf('Atmospheric Intelligence'));
+ assert.match(rain,/class="rain-day"><p class="lbl">Rain today<\/p><p class="big num">0\.84<small>in<\/small>/);
+ assert.ok(rain.indexOf('rain-day')<rain.indexOf('rain-storm'));
+ assert.match(rain,/class="rain-storm"><p class="lbl">Current storm total/);
+ assert.match(rain,/Rain by hour today/);
+ assert.match(rain,/class="rain-graphs" href="#graphs"/);
+ const zero=load({total:0}).vOverview();assert.match(zero,/class="rain-day"><p class="lbl">Rain today<\/p><p class="big num">0\.00/);
+ const missing=load({total:null}).vOverview();assert.match(missing,/class="rain-day"><p class="lbl">Rain today<\/p><p class="big num"><span class="na"/);
+});
+
+test('climate profile opens with short introduction and native collapsed detail disclosure',()=>{
+ const out=load().vClimate(),syn=out.slice(out.indexOf('card synopsis'),out.indexOf('Rainfall history'));
+ assert.match(syn,/Moraga’s Microclimate/);assert.doesNotMatch(syn,/Two climates in one day/);
+ assert.match(syn,/Few places here do all three\.<\/p><details class="more climate-more"><summary>Read full climate profile<\/summary>/);
+ assert.ok(syn.indexOf('Read full climate profile')<syn.indexOf('Not like San Francisco'));
+ assert.ok(syn.indexOf('A year of extremes')<syn.indexOf('</details>'));
+});

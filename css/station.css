@@ -269,3 +269,20 @@ dialog h2 { font: 700 20px/1.3 var(--head); margin-bottom: 8px; } dialog h3 { fo
 #v-graphs [data-group=th] .gs dt { font-size: 14px; color: var(--ink2); }
 #v-graphs [data-group=th] .key, #v-graphs [data-group=th] .gf .cap { font-size: 13px; }
 #v-graphs [data-group=th] .gf .cap { color: var(--ink2); }
+
+/* The rainfall summary starts with today's total, with storm accumulation distinctly secondary. */
+#v-overview .station-rain .rain-summary-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:10px 16px; margin:4px 0 0; }
+#v-overview .station-rain .rain-summary-pair > div { min-width:0; }
+#v-overview .station-rain .rain-summary-pair .rain-storm { padding-left:16px; border-left:1px solid var(--line); }
+#v-overview .station-rain .rain-summary-pair .lbl { margin:0 0 4px; font-size:14px; line-height:1.35; }
+#v-overview .station-rain .rain-summary-pair .rain-day .big { font-size:30px; line-height:1.15; }
+#v-overview .station-rain .rain-summary-pair .rain-storm .big { font-size:24px; line-height:1.2; font-weight:650; }
+#v-overview .station-rain .rain-hour-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:15px 0 0; }
+#v-overview .station-rain .rain-hour-head .rain-subheading { margin:0; font-size:14px; }
+#v-overview .station-rain .rain-hour-head .rain-graphs { padding:3px 0; font-size:13px; }
+@media(max-width:350px) { #v-overview .station-rain .rain-summary-pair{gap:10px;} #v-overview .station-rain .rain-summary-pair .rain-storm{padding-left:10px;} #v-overview .rain-hour-head .rain-graphs{font-size:12px;} }
+
+#v-climate .synopsis .climate-more { margin:14px 0 0; border-top:1px solid var(--line); }
+#v-climate .synopsis .climate-more > summary { min-height:44px; font-size:14px; font-weight:600; color:var(--cyan); }
+#v-climate .synopsis .climate-more[open] > summary { border-bottom:1px solid var(--line); }
+#v-climate .synopsis .climate-more > summary:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; border-radius:4px; }
