@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const source=fs.readFileSync(new URL('../js/station.js',import.meta.url),'utf8');
+function load({total=0.84,rate=0.35,stale=false,brief=true}={}) {
+  const now=Date.parse('2026-12-30T02:25:00Z'), t=Math.floor(now/60000), reading=t-(stale?40:1);
+  const C={ok:Number.isFinite,esc:s=>String(s),set24(){},theme(){},offset:()=>-480,fmt:()=> 'Dec 29',time:()=> '6:24 PM',compass:()=> 'ESE'};
+  const window={StationCharts:C,StationIntel:{STALE_MIN:30,sunElevation:()=>-10,clearSky:()=>0},STATION_PREVIEW:{now:new Date(now).toISOString()}};
+  const ctx=vm.createContext({window,document:{documentElement:{dataset:{}}},localStorage:{getItem:()=>null},console,Date});
+  // Export the pure rendering functions for a fixture only; skip startup network/UI.
+  const cut=source.indexOf('  if (PREVIEW) { $(\'preview\')');
+  assert.ok(cut>0);
+  vm.runInContext(source.slice(0,cut)+'\nwindow.__test={S, current, vOverview, vGraphs, vClimate};})();',ctx);
+  const api=window.__test,S=api.S;
+  S.day={date:'2026-12-29',latest:{observed_utc:new Date(reading*60000).toISOString(),temp:50.2,dew:49.9,rh:99,press:29.50,wind:.5,gust:1.1,dir:111,rate,total,solar:0,uv:0}};
+  S.rows=[{t:reading-180,temp:50,dew:49.5,press:29.61,wind:4,gust:16,rh:98,rain:.1,rate:.2,solar:188,uv:1,feels:50},{t:reading,temp:50.2,dew:49.9,press:29.50,wind:.5,gust:1.1,dir:111,rh:99,rain:total==null?null:.2,rate,solar:0,uv:0,feels:50.2}];
+  S.daily={days:[{d:'2026-12-28',hi:56,lo:45,rain:.25,gust:15,src:'archive'}],events:[],archive_from:'2026-12-28'};
+  if(brief) S.brief={last:{through:reading,checked:reading,written:reading,figures:reading,change:'Rain',text:'Test observation discussion',evidence:[]},log:[]};
+  return api;
+}
+test('overview puts rain inside current conditions and groups remaining information',()=> {
+  const out=load().vOverview();
+  assert.match(out,/aria-label="Rainfall today"/);
+  assert.match(out,/Rain today<\/dt><dd>0\.84/);
+  assert.match(out,/Rain rate now<\/dt><dd>0\.35/);
+  assert.match(out,/Wind now/);
+  assert.match(out,/Gust now/);
+  assert.ok(out.indexOf('station-rain')<out.indexOf('Atmospheric Intelligence'));
+  assert.ok(out.includes('Rain by hour today'));
+  assert.equal((out.match(/data-c=/g)||[]).length,0);
+  assert.ok(out.includes('Explore the station')&&out.includes('href="#graphs"')&&out.includes('href="#climate"'));
+});
+test('rain reports true zero distinctly from missing values and labels stale rate',()=>{
+  const zero=load({total:0,rate:0}).vOverview();
+  assert.match(zero,/Rain today<\/dt><dd>0\.00/);
+  assert.match(zero,/Rain rate now<\/dt><dd>0\.00/);
+  const missing=load({total:null,rate:null}).vOverview();
+  assert.match(missing,/Rain today<\/dt><dd><span class="na"/);
+  assert.match(missing,/Rain rate now<\/dt><dd><span class="na"/);
+  assert.match(load({stale:true}).vOverview(),/Rain rate \(last reading\)/);
+});
+test('overview with no discussion still preserves rainfall and navigation',()=>{
+  const out=load({brief:false}).vOverview();
+  assert.match(out,/station-core-single/);
+  assert.ok(out.includes('Rainfall')&&out.includes('Explore the station'));
+});
+test('dedicated Graphs and Climate retain chart entry points',()=>{
+  const api=load();
+  assert.deepEqual([...api.vGraphs().matchAll(/data-group="([^"]+)"/g)].map(x=>x[1]),['th','wind','press','rain','sun']);
+  const climate=api.vClimate();
+  for(const c of ['months2','daily','weekly','season','hilo']) assert.ok(climate.includes('data-c="'+c+'"'));
+});
