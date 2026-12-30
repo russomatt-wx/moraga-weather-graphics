@@ -221,11 +221,3 @@
 .eq-popup-actions button.eq-popup-details{background:transparent;color:#cbd9e2}
 .eq-popup-actions button:focus-visible{outline:2px solid #9eedfb;outline-offset:2px}
 .eq-popup-status{font-size:11px;line-height:1.35;color:#b9dbe6;margin-top:7px;overflow-wrap:anywhere}
-/* Blend the boundary of the true high-resolution Bay relief over the broader
-   statewide raster instead of showing an abrupt rectangular rendering seam. */
-.eq-map .eq-bay-detail,.eq-map-wrap .eq-bay-detail {
-  -webkit-mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent),linear-gradient(to bottom,transparent,#000 7%,#000 93%,transparent);
-  -webkit-mask-composite:source-in;
-  mask-image:linear-gradient(to right,transparent,#000 7%,#000 93%,transparent),linear-gradient(to bottom,transparent,#000 7%,#000 93%,transparent);
-  mask-composite:intersect;
-}
