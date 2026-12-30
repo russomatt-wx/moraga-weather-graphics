@@ -86,3 +86,22 @@ test('Station discussion labels measurement through-time separately from writing
   assert.match(html,/Station through 2026-12-30T14:00:00.000Z · Written 2026-12-30T14:20:00.000Z/);
   assert.match(html,/Change over three hours, to 2026-12-30T14:00:00.000Z/);
 });
+
+
+test('a stale historical discussion is not presented as current when a live observation is fresh', () => {
+  const source=fs.readFileSync(new URL('../js/station.js',import.meta.url),'utf8');
+  const b={status:'ok',through,checked:through,written:through,figures:through,change:'Rain',
+    text:'Historical heavy rain',evidence:[{label:'Temp, 3 h',value:'+1.0°F'}]};
+  const ctx=vm.createContext({S:{brief:{last:b,log:[]},analysisLate:true,analysisThrough:through},
+    STALE:45,nowMin:()=>through+220,current:()=>({stale:false}),ok:Number.isFinite,
+    ago:n=>new Date(n*60000).toISOString(),esc:s=>String(s),hic:()=>'',C:{time:()=>''}});
+  vm.runInContext(source.slice(source.indexOf('  function brief()'),source.indexOf('  function dial(c)')),ctx);
+  const html=ctx.brief();
+  assert.match(html,/History delayed/);
+  assert.match(html,/Live station readings are current, but recent measurement history is incomplete/);
+  assert.match(html,/<summary>Last valid discussion/);
+  assert.doesNotMatch(html,/Current Conditions|Change over three hours/);
+  assert.ok(html.indexOf('Historical heavy rain')>html.indexOf('<summary>Last valid discussion'));
+  ctx.S.brief.last={...b,through:through+220};
+  assert.doesNotMatch(ctx.brief(),/Historical heavy rain/);
+});
