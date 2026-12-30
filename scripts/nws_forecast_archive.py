@@ -50,6 +50,13 @@ def rain_total(url, day):
     return round(mm / 25.4, 2) if covered >= 20 * 3600 else None
 
 
+def tomorrow_low(periods, tomorrow):
+    """The low of the night that ENDS tomorrow morning. After midnight the first night listed ("Overnight") ends today, so a
+    night is chosen by when it ends. (Until Dec 30, 2026 it was chosen by its start, which saved the wrong night's low
+    whenever this ran between midnight and 6 AM; see verification/nws_low_corrections.json.)"""
+    return next((p["temperature"] for p in periods if not p["isDaytime"] and p["endTime"][:10] == tomorrow), None)
+
+
 def main():
     try:
         arch = json.loads(OUT.read_text())
@@ -63,7 +70,7 @@ def main():
             pt = get(f"https://api.weather.gov/points/{l['lat']:.4f},{l['lon']:.4f}")
             periods = get(pt["properties"]["forecast"])["properties"]["periods"]
             hi = next((p["temperature"] for p in periods if p["isDaytime"] and p["startTime"][:10] == tomorrow), None)
-            lo = next((p["temperature"] for p in periods if not p["isDaytime"] and p["startTime"][:10] == today), None)
+            lo = tomorrow_low(periods, tomorrow)
             if hi is not None:
                 arch.setdefault(l["id"], {})[tomorrow] = {"high_f": hi, "low_f": lo, "issued": now.isoformat(timespec="minutes")}
                 ok += 1

@@ -46,7 +46,7 @@ def evidence(orig, adap):
 def build():
     locs = at.places()
     ids = [l["id"] for l in locs]
-    obs, nws, dwl = fvn.load("town_observed_noaa.json"), fvn.load("nws_forecast_archive.json"), fvn.load("dwl_forecast_archive.json")
+    obs, nws, dwl = fvn.load("town_observed_noaa.json"), fvn.nws_archive(), fvn.load("dwl_forecast_archive.json")
     for t, days in fvn.station_truth().items():
         if len(days) >= 7:
             obs[t] = days

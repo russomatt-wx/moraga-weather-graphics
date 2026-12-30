@@ -16,7 +16,7 @@
 
 
 
-<link rel="stylesheet" href="css/site-nav.css?v=6">  <link rel="stylesheet" href="css/performance.css?v=1">
+<link rel="stylesheet" href="css/site-nav.css?v=6">  <link rel="stylesheet" href="css/performance.css?v=2">
 </head>
 <body class="pf-page">
 <div class="dsn-host" id="dwl-sitenav" data-page="lab"></div>
@@ -37,6 +37,14 @@
     <section class="pf-card pf-a" aria-labelledby="h-a"><h2 id="h-a">All 58 locations</h2><div id="pf-headline"></div></section>
     <section class="pf-card pf-b" aria-labelledby="h-b"><h2 id="h-b">Adaptive correction <span class="pf-exp">Experimental</span></h2>
       <p class="pf-note">Learns how each model tends to miss in each weather pattern. It is being tested and is not in the published forecast.</p><div id="pf-three"></div></section>
+    <section class="pf-card pf-g" id="pf-ten" aria-labelledby="h-g" hidden><div class="pf-row"><h2 id="h-g">Accuracy by day</h2><div class="pf-seg" role="group" aria-label="Highs or lows"><button type="button" data-v="high">Highs</button><button type="button" data-v="low">Lows</button></div></div>
+      <p class="pf-note">Average miss for each day of the 10-day forecast. Lower is better. Tap a day to see its weather patterns.</p>
+      <div class="pf-tools pf-ten-tools"><label><span>Location</span><select id="pf-ten-loc"><option value="">All 58 locations</option></select></label></div>
+      <p class="pf-legend"><span><i class="pf-sw original"></i>Original</span><span><i class="pf-sw adaptive"></i>Adaptive, experimental</span><span><i class="pf-sw nws"></i>NWS, to day 7</span></p>
+      <p class="pf-ten-sum" id="pf-ten-sum" aria-live="polite"></p>
+      <div class="pf-ten-grid"><div class="pf-chart" id="pf-ten-chart"></div>
+      <div><div class="pf-ten-h" aria-hidden="true"><span>Forecast day</span><span>Original</span><span>Adaptive</span><span>NWS</span><span>Change</span></div><div id="pf-ten-rows"></div></div></div>
+      <p class="pf-note" id="pf-ten-note"></p></section>
     <section class="pf-card pf-c" aria-labelledby="h-c"><div class="pf-row"><h2 id="h-c">Learning over time</h2><div class="pf-seg" role="group" aria-label="Rolling average" data-k="roll"><button type="button" data-v="7">7-day</button><button type="button" data-v="30">30-day</button></div></div>
       <p class="pf-note" id="pf-trend-cap"></p>
       <p class="pf-legend"><span><i class="pf-sw original"></i>Original, as published</span><span><i class="pf-sw adaptive"></i>Adaptive, experimental</span><span><i class="pf-sw nws"></i>NWS</span></p>
@@ -64,6 +72,7 @@
       <p class="pf-note"><a href="scorecard.html">Daily scorecard and rainfall accuracy</a></p></details></section>
   </div>
 </main>
-<script src="js/performance.js?v=1"></script>
+<script src="js/performance.js?v=2"></script>
+<script src="js/ten-day-skill.js?v=1"></script>
 </body>
 </html>
