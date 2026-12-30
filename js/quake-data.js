@@ -291,3 +291,15 @@ export function sameRecentEvents(a,b){
   const fields=['id','lat','lon','depth','mag','place','time','updated','status','felt','mmi','cdi','alert','tsunami','url','detail'];
   return a.every((e,i)=>fields.every(k=>e[k]===b[i]?.[k]));
 }
+
+// Cartographic size is a bounded, continuous screen-radius scale of the
+// reported earthquake magnitude. It is deliberately not physical energy,
+// rupture size, shaking intensity, or a radius of earthquake impacts.
+export function magnitudeMarkerRadius(magnitude){
+  if(!Number.isFinite(magnitude))return 3;
+  return Math.max(3,Math.min(17,2.2+1.55*magnitude));
+}
+export function magnitudeMarkerColor(magnitude){
+  if(!Number.isFinite(magnitude))return '#9eb0bd';
+  return magnitude>=7?'#f49b87':magnitude>=5?'#f4c47d':magnitude>=3?'#35c0df':'#81e1ea';
+}

@@ -7,7 +7,7 @@
 <link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=28">
 <link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
 <link rel="stylesheet" href="css/site-nav.css?v=8">
-<link rel="stylesheet" href="css/earthquake.css?v=3">
+<link rel="stylesheet" href="css/earthquake.css?v=4">
 </head>
 <body>
 <header class="eq-header"><div class="dsn-host" id="dwl-sitenav" data-page="quake"></div><script src="js/site-nav.js?v=9"></script></header>
@@ -35,10 +35,10 @@
       <div class="eq-map-badge"><span id="eq-map-mode">RECENT ACTIVITY</span><span id="eq-map-range">24 HOUR WINDOW</span><span id="eq-map-overlay-count"></span></div>
       <button type="button" id="eq-reset" class="eq-map-reset" title="Fit map to selected region" aria-label="Fit map to selected region"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button>
     </div>
-    <div class="eq-legend" aria-label="Magnitude legend"><b>MAGNITUDE</b><span><i class="eq-dot tiny"></i>&lt;3</span><span><i class="eq-dot small"></i>3–4.9</span><span><i class="eq-dot medium"></i>5–6.9</span><span><i class="eq-dot large"></i>7+</span><span><i class="eq-fault-line"></i>Named fault</span><span><i class="eq-minor-fault-line"></i>Other mapped traces</span></div>
+    <div class="eq-legend" id="eq-mag-legend" aria-label="Earthquake magnitude legend. Dot diameter increases continuously with magnitude, not intensity."><b>MAGNITUDE · DOT SIZE</b><span><i class="eq-dot" data-example-mag="1" aria-hidden="true"></i>M1 · &lt;3</span><span><i class="eq-dot" data-example-mag="3" aria-hidden="true"></i>M3 · 3–&lt;5</span><span><i class="eq-dot" data-example-mag="5" aria-hidden="true"></i>M5 · 5–&lt;7</span><span><i class="eq-dot" data-example-mag="7" aria-hidden="true"></i>M7 · 7+</span><span><i class="eq-fault-line" aria-hidden="true"></i>Named fault</span><span><i class="eq-minor-fault-line" aria-hidden="true"></i>Other mapped traces</span></div>
     <div class="eq-topo-key" id="eq-topo-key" aria-label="Elevation tint: lowlands through high mountains"><span>Elevation tint</span><div class="eq-elevation-scale"><i></i><div><span>0 m</span><span>1,500</span><span>3,000</span><span>4,500+</span></div></div><small id="eq-contour-key" hidden>100 m contours</small></div>
     <div class="eq-layer-row">
-      <div class="eq-layer-controls" role="group" aria-label="Map layers"><button id="eq-terrain" type="button" aria-pressed="true">Terrain</button><button id="eq-faults" type="button" aria-pressed="true">Faults</button><button id="eq-shaking" type="button" aria-pressed="false" disabled>Shaking</button></div>
+      <div class="eq-layer-controls" role="group" aria-label="Map layers"><button id="eq-terrain" type="button" aria-pressed="true">Terrain</button><button id="eq-faults" type="button" aria-pressed="true">Faults</button><button id="eq-shaking" type="button" aria-pressed="false" disabled>ShakeMap</button></div>
       <label class="eq-select eq-fault-select">Choose fault<select id="eq-fault" disabled><option value="">All mapped faults</option></select></label>
     </div>
     <p class="eq-map-note" id="eq-fault-note" hidden></p><p class="eq-fault-coverage" id="eq-fault-coverage">CGS regional Quaternary fault mapping. Generalized statewide; more mapped detail appears when zooming into the Bay Area.</p>
@@ -59,5 +59,5 @@
 </main>
 <script src="js/vendor/leaflet-1.9.4.js"></script>
 <script src="js/vendor/protomaps-leaflet-5.1.0.js"></script>
-<script type="module" src="js/earthquake.js?v=4"></script>
+<script type="module" src="js/earthquake.js?v=5"></script>
 </body></html>
