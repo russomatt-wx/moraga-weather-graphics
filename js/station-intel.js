@@ -320,25 +320,24 @@
     var heavy = ok(p) && p >= 0.3, phr = [];
     if (hasFront) {
       var adjective = front[1] ? front[1].trim().toLowerCase() + ' ' : '';
-      phr.push('Moraga lies within the broad precipitation shield accompanying the ' + adjective + 'cold front forecast by NWS to cross the Bay Area ' + (/this evening|tonight/i.test(around) ? 'this evening' : 'in the near term') + '.');
-    }
-    if (widespread) phr.push('The ' + clock(rt) + ' MRMS radar scan shows widespread precipitation from the western East Bay through Moraga into the Diablo Valley.');
-    else phr.push('The ' + clock(rt) + ' MRMS radar scan detects rain over the Moraga area.');
-    // Use only measured spatial contrasts, not unmeasured movement or extrapolated arrival times.
+      phr.push('MRMS radar shows Moraga within the broad rain shield of the ' + adjective + 'cold front identified by NWS.');
+    } else if (widespread) phr.push('MRMS radar shows widespread rain across the East Bay and Diablo Valley.');
+    else phr.push('MRMS radar detects rain over Moraga.');
+    // Prioritize the dominant dynamics and local observations; source times remain in the footer.
     var stronger = rainy.filter(function (s) { return s.radar.rate >= 0.3 && s.radar.rate >= local.rate + 0.10; }).sort(function (x,y) { return y.radar.rate - x.radar.rate; }).slice(0,2);
-    if (stronger.length) phr.push('Radar estimates heavier rain near ' + stronger.map(function (s) { return s.name; }).join(' and ') + ' than directly over Moraga.');
-    if (heavy) phr.push((ok(latest) && latest >= 0.3 ? 'Heavy rain is falling at the station' : 'The station has recorded heavy rain') + ', with peak rates near ' + rateTxt(p) + ' in the past hour.');
-    else if (wet || (ok(latest) && latest > 0)) phr.push('Rain is reaching the station' + (ok(p) && p > 0 ? ', with peak rates near ' + rateTxt(p) + ' over the past hour' : '') + '.');
-    // Quote the layer and jet only when the NWS explicitly supplies them in the active short-term discussion.
+    if (stronger.length) phr.push('Radar estimates higher rates near ' + stronger.map(function (s) { return s.name; }).join(' and ') + '.');
+    if (heavy) phr.push('Heavy rain at the station peaked near ' + rateTxt(p) + ' in the last observed hour.');
+    else if (ok(p) && p > 0) phr.push('Station rain rates peaked near ' + rateTxt(p) + ' in the last observed hour.');
+    else if (wet || (ok(latest) && latest > 0)) phr.push('Station observations confirm rain.');
     if (hasFront) {
       var llj = short.match(/\b(?:H85|850\s*(?:mb|hPa))\s+(?:LLJ|low.level jet)(?:\s+of)?\s+(\d{2,3})\s*[-–]\s*(\d{2,3})\s*(?:kts?|knots)\b/i);
-      if (llj && +llj[1] >= 20 && +llj[2] >= +llj[1] && +llj[2] <= 150) phr.push('NWS guidance indicates a ' + llj[1] + '–' + llj[2] + ' kt low-level jet at 850 mb, supporting strong moisture transport into the frontal zone.');
+      if (llj && +llj[1] >= 20 && +llj[2] >= +llj[1] && +llj[2] <= 150) phr.push('A ' + llj[1] + '–' + llj[2] + ' kt low-level jet at 850 mb supports strong moisture transport.');
     }
     var pressure = a.trends.press[3];
     if (ok(pressure)) {
-      if (Math.abs(pressure) < 0.025) phr.push('Pressure has been nearly steady over three hours' + (hasFront ? '; a sustained wind shift and cooling would help identify passage of the surface front at the station.' : '.'));
-      else if (pressure < 0) phr.push('Pressure is still falling' + (hasFront ? ', consistent with the station remaining in the active frontal environment rather than a clear postfrontal regime.' : ' as the rain continues.'));
-      else phr.push('Pressure has risen over the past three hours' + (hasFront ? ', consistent with a possible transition toward postfrontal air if corroborated by a wind shift and cooling.' : '.'));
+      if (Math.abs(pressure) < 0.025) phr.push(hasFront ? 'Steady pressure leaves frontal passage unconfirmed; watch for cooling and a wind shift.' : 'Pressure is steady over three hours.');
+      else if (pressure < 0) phr.push(hasFront ? 'Falling pressure suggests frontal passage remains unconfirmed.' : 'Pressure fell over three hours.');
+      else phr.push(hasFront ? 'Rising pressure suggests a possible postfrontal transition; look for corroborating cooling and a wind shift.' : 'Pressure rose over three hours.');
     }
     return {text:phr.join(' '), radarAt:rt, nwsAt:hasFront ? at : null, stationAt:a.through, checked:now};
   }
