@@ -10,7 +10,7 @@
 | Daily peaks of gust, solar, UV | worker `/station/month?m=YYYY-MM` | only when Records opens; one request a month, cached 1 h or 1 day |
 | History | `station-data/*.json` from `scripts/station_history.py` | every site publish, reads the private archive, no weather API calls |
 
-The Weather Outlook is shown on the Local page only. Station does not load or display it.
+The Weather Outlook is shown on the Local page only. Station does not load or display the forecast outlook. Its live Atmospheric Intelligence can add observed NOAA MRMS radar context from the existing `map-radar/rain.json` branch feed (max age 25 minutes) and explicitly sourced near-term NWS Bay Area discussion context from `forecast-package/regional.json` (max package age 90 minutes, discussion age six hours). Radar town samples are rain coverage and estimated rates, not station accumulations or radar motion. The regional discussion is not treated as proof of a local frontal passage. Missing or stale sources fall back to station-only analysis; historical discussions remain station-only. The browser reads these existing public feeds, with no new workflow, credentials, AI calls or paid service.
 
 ## Things to know
 - The archive's `precip_observation_in` is a rain **rate** (in/hr). Integrated over a day it matches the gauge total.
