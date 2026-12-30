@@ -69,3 +69,12 @@ html.dsn-bar.dsn-scrolled::before { opacity: 1; } html.dsn-bar[data-theme="black
   html:is(.dsn-bar, .dsn-bar-map) { --dsn-bar-h: 44px; }
 }
 @media print { .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs { display: none; } }
+
+/* Six primary sections: preserve all destinations, including narrow phones. */
+@media (min-width: 900px) and (max-width: 1120px) {
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact) .dsn-tabs > * { padding: 0 13px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs > :is(a,button),
+  .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs > :is(a,button) { min-width: 0; font-size: 10.5px; padding-inline: 1px; }
+}
