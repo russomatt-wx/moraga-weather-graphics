@@ -14,7 +14,7 @@ eq('no ensemble mean without both', R.model({ dates: days, model_daily_inches: {
 eq('axis steps', [0, .04, .3, .8, 1.7, 3.3, 8.4, 24].map(x => R.scale(x)).map(s => [s.step, +s.top.toFixed(2)]), [[.1, .2], [.1, .2], [.1, .3], [.2, .8], [.5, 2], [1, 4], [3, 9], [10, 30]]);
 const real = JSON.parse(fs.readFileSync(path.join(__dirname, '../moraga_rainfall_10day.json'))), X = R.model(real, {});
 eq('published file: totals match the data', X.rows.map(r => r.total.toFixed(2)), X.rows.map(r => real.model_daily_inches[r.name].slice(0, 14).filter(v => v !== null).reduce((a, b) => a + b, 0).toFixed(2)));
-eq('chance color: dark blue, green, light green; missing has none', [0, 50, 100, null].map(R.chanceColor), ['rgb(28,54,112)', 'rgb(22,118,92)', 'rgb(150,240,160)', 'none']);
+eq('chance color: slate, blue, cyan; missing has none', [0, 50, 100, null].map(R.chanceColor), ['rgb(57,77,99)', 'rgb(38,142,192)', 'rgb(104,230,255)', 'none']);
 const marks = totals => R.runMarks(totals.map(total => ({ total })));
 eq('wettest and driest run totals', marks([8.19, 4.92, 8.58, 5.4]), ['', 'dry', 'wet', '']);
 eq('ties mark every matching model', marks([8.19, 4.92, 8.19, 4.92, 6]), ['wet', 'dry', 'wet', 'dry', '']);

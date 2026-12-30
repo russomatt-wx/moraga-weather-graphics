@@ -38,9 +38,12 @@ html[data-theme="light"] #public-shell #public-outlook-disclosure { color: #056b
 .rl-cards > .rl-card > .rl-tabs button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .rl-cards .rm-svg .rm-wd { font-weight: 600; }
 .rl-cards .rm-svg .rm-dn { font-weight: 750; }
-.rl-cards .rm-mark { border-radius: 0; width: 9px; height: 9px; }
-.rl-cards .rm-mark.is-wet { clip-path: polygon(50% 0,100% 100%,0 100%); background: #48bd73; box-shadow: none; }
-.rl-cards .rm-mark.is-dry { clip-path: polygon(0 0,100% 0,50% 100%); background: #d5aa48; box-shadow: none; }
+.rl-cards .rm-mark { width: 7px; height: 7px; }
+.rl-cards .rm-mark.is-wet { background: #48bd73; box-shadow: none; }
+.rl-cards .rm-mark.is-dry { background: #d5aa48; box-shadow: none; }
+/* Room for a short run's label ("10d") beside a two-digit total. */
+.rl-cards .rl-card .rm-table thead th:last-child { width: 33%; }
+.rl-cards .rm-bar { margin-left: 6px; }
 html[data-theme="light"] .rl-cards .rm-mark.is-wet { background: #187244; }
 html[data-theme="light"] .rl-cards .rm-mark.is-dry { background: #88621a; }
 
