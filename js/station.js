@@ -209,7 +209,7 @@
   function win(p) { var end = S.rows.length ? Math.max(S.rows[S.rows.length - 1].t, nowMin() - 1440) : nowMin(), d = PER.find(function (x) { return x[0] === p; }) || PER[0], long = d[2] === 0 || d[2] > 8, rows = long ? S.hourly.concat(S.rows.filter(function (r) { return !S.hourly.length || r.t > S.hourly[S.hourly.length - 1].t + 59; })) : S.rows; return { rows: rows, t1: end, t0: d[2] ? end - d[2] * 1440 : (S.hourly.length ? S.hourly[0].t : end - 1440), step: long ? 60 : 10, long: long }; }
   /* Graphs: five instrument groups, one shared period. A group's selector changes its chart and its figures, never its size. */
   var GROUPS = {
-    th: { icon: 'temp', title: 'Temperature, RH, DPt', tabs: [['temp', 'Temperature'], ['rh', 'RH'], ['dew', 'DPt']] },
+    th: { icon: 'temp', title: 'Temp, RH, & DP', tabs: [['temp', 'Temp'], ['rh', 'RH'], ['dew', 'DP']] },
     wind: { icon: 'wind', title: 'Wind', tabs: [['speed', 'Speed & gusts'], ['dir', 'Direction'], ['rose', 'Wind rose']] },
     press: { icon: 'press', title: 'Barometric Pressure', tabs: [['press', 'Pressure']] },
     rain: { icon: 'rain', title: 'Precipitation', tabs: [['rate', 'Rain rate'], ['accum', 'Accumulation'], ['daily', 'Daily totals']] },
@@ -242,7 +242,7 @@
         unit = k === 'rh' ? '%' : '°', dg = function (v) { return k === 'rh' || (long && v % 1 === 0) ? 0 : dp; },
         hi = max(vals(k).concat(k === 'temp' ? whole.map(function (d) { return d.hi; }) : k === 'rh' ? whole.map(function (d) { return d.rhmax; }) : [])),
         lo = min(vals(k).concat(k === 'temp' ? whole.map(function (d) { return d.lo; }) : k === 'rh' ? whole.map(function (d) { return d.rhmin; }) : [])),
-        prefix = selected.length > 1 ? (k === 'temp' ? 'Temp ' : k === 'dew' ? 'DPt ' : 'RH ') : '',
+        prefix = selected.length > 1 ? (k === 'temp' ? 'Temp ' : k === 'dew' ? 'DP ' : 'RH ') : '',
         mixed = selected.indexOf('rh') !== -1 && selected.length > 1;
       x.stats = [[prefix ? prefix + 'now' : 'Current', U(c[k], k === 'rh' ? 0 : c.fine ? 1 : 0, unit)], [prefix ? prefix + 'max' : 'Maximum', U(hi, dg(hi), unit)], [prefix ? prefix + 'min' : 'Minimum', U(lo, dg(lo), unit)]];
       x.key = selected;
@@ -283,7 +283,7 @@
     if (W.long && !x.draw.type && x.draw.series && x.draw.series.some(function (y) { return y.range; }) && set.period === 'all') x.note += '; the shaded band spans each group of hours';
     if (set.period === 'all' && S.daily) x.note += (x.note ? '. ' : '') + 'Archive begins ' + dname(S.daily.archive_from);
     if (long && !S.hourly && g !== 'sun') x.note += '. Older readings could not be loaded';
-    if (c.stale) x.stats.forEach(function (y) { y[0] = y[0].replace('Current', 'Last').replace(/^(Speed|Gust|Rate|Temp|DPt|RH) now$/, function (z, w) { return 'Last ' + w.toLowerCase(); }); });
+    if (c.stale) x.stats.forEach(function (y) { y[0] = y[0].replace('Current', 'Last').replace(/^(Speed|Gust|Rate|Temp|DP|RH) now$/, function (z, w) { return 'Last ' + w.toLowerCase(); }); });
     x.draw = Object.assign(o, x.draw); return x;
   }
   function groupBody(g) {
