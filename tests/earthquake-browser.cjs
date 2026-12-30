@@ -1,7 +1,7 @@
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),out=path.resolve(process.env.QUAKE_PREVIEW_DIR||'quake-previews');fs.mkdirSync(out,{recursive:true});
 const fixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/earthquake-day.json'))),week=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/earthquake-week-eastbay.json'))),ridge=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/ridgecrest-detail.json')));
-const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.pmtiles':'application/octet-stream'};
+const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.pmtiles':'application/octet-stream'};
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1');const file=path.resolve(root,'.'+url.pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}
  const size=fs.statSync(file).size,range=/bytes=(\d+)-(\d*)/.exec(req.headers.range||'');let a=0,b=size-1;
@@ -30,6 +30,10 @@ const checkNav=async(page,width)=>{
   assert.equal(await page.locator('#eq-mag').inputValue(),'2.5');assert.equal(await page.locator('#eq-period').inputValue(),'day');assert.equal(await page.locator('#eq-region').inputValue(),'california');
   const nav=await checkNav(page,width);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   assert(await page.locator('.eq-viewport-image').count()>0);assert(await page.locator('#eq-topo-key').isVisible());const dimensions=await page.evaluate(()=>({mapTop:document.querySelector('#eq-map').getBoundingClientRect().top,mapHeight:document.querySelector('#eq-map').getBoundingClientRect().height,selectedHeight:document.querySelector('.eq-selected').getBoundingClientRect().height,headerHeight:document.querySelector('.eq-header').getBoundingClientRect().height}));if(name==='mobile'){assert(dimensions.mapTop<240,JSON.stringify(dimensions));assert(dimensions.headerHeight<60,JSON.stringify(dimensions));assert(dimensions.mapHeight>=400,JSON.stringify(dimensions));assert(dimensions.selectedHeight<=300,JSON.stringify(dimensions));}assert(await page.locator('.eq-fault-label').count()>0);assert.equal(await page.locator('#eq-fault option[value=greenville]').count(),1);assert.equal(await page.locator('#eq-fault option[value=concord-green-valley]').count(),1);
+  if(name==='mobile'){// The clock and home bar of a notched iPhone must not push the map under the bottom bar.
+   const cdp=await page.context().newCDPSession(page),insets=(top,bottom)=>cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,topMax:top,bottom,bottomMax:bottom}}),clear=()=>page.evaluate(()=>document.querySelector('#dwl-sitenav .dsn-tabs').getBoundingClientRect().top-document.querySelector('#eq-map').getBoundingClientRect().bottom);
+   assert(await clear()>=0);await insets(59,34);await page.waitForTimeout(200);assert(await clear()>=0,'map is under the bottom bar');await insets(0,0);await page.waitForTimeout(200);
+  }
   const initial=await page.locator('#eq-count').innerText();
   const legend=await page.locator('#eq-mag-legend [data-example-mag]').evaluateAll(nodes=>nodes.map(n=>({m:Number(n.dataset.exampleMag),w:n.getBoundingClientRect().width,color:getComputedStyle(n).backgroundColor})));
   assert(legend.every(x=>Math.abs(x.w-2*Math.max(3,Math.min(22,2.6+.62*Math.exp(.41*x.m))))<.15),JSON.stringify(legend));assert.equal(new Set(legend.map(x=>x.color)).size,7);

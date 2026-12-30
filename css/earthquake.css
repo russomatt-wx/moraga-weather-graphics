@@ -193,9 +193,10 @@
   .eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact){padding:calc(env(safe-area-inset-top,0px) + 5px) 0 5px}
   .eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-brand{font-size:clamp(9px,calc((100vw - 34px) / 34),11px)}
   .eq-header .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tag{font-size:.83em;letter-spacing:.09em}
-  .eq-map-wrap #eq-map{height:clamp(360px,calc(100svh - 275px),595px)}
+  /* The room the masthead, filters and bottom bar take, plus what the phone's clock and home bar add to them. */
+  .eq-map-wrap #eq-map{height:clamp(330px,calc(100svh - 275px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),595px)}
 }
-@media(max-width:360px){.eq-map-wrap #eq-map{height:clamp(335px,calc(100svh - 255px),565px)}}
+@media(max-width:360px){.eq-map-wrap #eq-map{height:clamp(284px,calc(100svh - 266px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),565px)}}
 
 /* Dot symbols are the same CSS-pixel diameter as the map's continuous
    magnitude-marker radius function, not classifications of shaking. */
