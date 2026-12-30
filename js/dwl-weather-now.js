@@ -57,10 +57,28 @@
     if(!/\b(?:will|is|continues to|expected to)\s+(?:push|move|cross|sweep|pass|advance|progress|track)/i.test(near)||!/\b(?:this afternoon|this evening|tonight|today|overnight)\b/i.test(near)||!/\b(?:our area|Bay Area|North Bay|East Bay|region|Valley)\b/i.test(near))return null;
     return {at,strong:!!m[1]};
   }
+  function activeWindAlert(bundle,now){
+    if(!bundle||!fresh(bundle.checked,now,15*MIN)||!Array.isArray(bundle.items))return null;
+    const rank={'High Wind Warning':2,'Wind Advisory':1};
+    const matches=bundle.items.filter(x=>{
+      const p=x?.properties||x;
+      const start=stamp(p?.onset||p?.effective||p?.sent),end=stamp(p?.ends||p?.expires);
+      return !x?._nearby&&!x?._upcoming&&!!rank[p?.event]&&finite(start)&&start<=now&&finite(end)&&end>now&&p.status!=='Test'&&p.messageType!=='Cancel';
+    }).map(x=>{
+      const p=x.properties||x;
+      return {event:p.event,rank:rank[p.event],end:stamp(p.ends||p.expires),at:stamp(p.sent||p.effective)||bundle.checked};
+    }).sort((a,b)=>b.rank-a.rank||a.end-b.end);
+    return matches[0]||null;
+  }
+  function alertUntil(end,now){
+    const t=clock(end).replace(':00','');
+    if(end-now<=12*HOUR)return t;
+    return new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',weekday:'short'}).format(end)+' '+t;
+  }
   function build(loc,feeds={},now=Date.now()){
     if(!loc?.id||!loc?.place||!finite(loc.lat)||!finite(loc.lon))return null;
-    const place=loc.place,ob=observed(feeds.observation,now),r=radarAt(feeds.radar,loc.id,now),f=outlook(feeds.short,loc,now);
-    if(!ob&&!r&&!f)return null;
+    const place=loc.place,ob=observed(feeds.observation,now),r=radarAt(feeds.radar,loc.id,now),f=outlook(feeds.short,loc,now),alert=activeWindAlert(feeds.alerts,now);
+    if(!ob&&!r&&!f&&!alert)return null;
     const obsWet=!!(ob&&/\brain\b|drizzl|shower|thunderstorm/.test(ob.sky));
     const obsFog=!!(ob&&/\bfog\b|mist/.test(ob.sky));
     const obsHeavy=!!(ob&&/heavy rain|heavy shower/.test(ob.sky));
@@ -68,11 +86,19 @@
     const raining=!!(r?.wet||obsWet);
     const front=r?.wet&&r.share>=.5?frontContext(feeds.regional,loc,now):null;
     const parts=[], sources={};
+    if(alert){
+      const wind=alert.rank===2?'Strong, potentially damaging gusts':'Gusty winds';
+      let lead=wind+' remain possible until '+alertUntil(alert.end,now)+' under the '+alert.event;
+      if(ob&&finite(ob.wind)&&ob.wind<10&&!obsWind){
+        lead+=', even though winds are light locally right now';sources.observations=ob.at;
+      }
+      parts.push(lead+'.');sources.alerts=alert.at;
+    }
     if(raining){
       if(r?.wet){
         if(r.rate>=.3)parts.push('Radar shows heavy rain around '+place+'.');
         else if(obsHeavy)parts.push('Radar shows rain around '+place+', with heavy rain reported locally.');
-        else if(r.share>=.7)parts.push('Radar shows rain covering much of the area around '+place+'.');
+        else if(r.share>=.7)parts.push('Radar shows widespread rain around '+place+'.');
         else parts.push('Radar shows rain around '+place+'.');
         sources.radar=r.at;
         if(obsHeavy&&ob)sources.observations=ob.at;
@@ -81,13 +107,13 @@
         sources.observations=ob.at;
       }
       if(front){
-        parts.push('The wet weather accompanies a '+(front.strong?'strong ':'')+'cold front forecast to move through the region.');
+        parts[parts.length-1]=parts[parts.length-1].replace(/\.$/,'')+' as a '+(front.strong?'strong ':'')+'cold front affects the region.';
         sources.discussion=front.at;
       }
     }else if(obsFog){
       parts.push('Fog or mist is being reported near '+place+', so visibility may be reduced.');
       sources.observations=ob.at;
-    }else if(obsWind){
+    }else if(obsWind&&!alert){
       parts.push('Gusty winds are the main weather feature near '+place+' right now.');
       sources.observations=ob.at;
     }else if(ob&&/clear|sunny|cloud|overcast/.test(ob.sky)){
@@ -105,7 +131,7 @@
       else if(f.dry)future=raining?'Rain may ease over the next few hours as the forecast turns drier.':'The next few hours look mainly dry.';
       if(future){parts.push(future);sources.forecast=f.at;}
       if(parts.join(' ').split(/\s+/).length<38){
-        if(obsWind&&raining){parts.push('Strong gusts are also being reported locally.');sources.observations=ob.at;}
+        if(obsWind&&raining&&!alert){parts.push('Strong gusts are also being reported locally.');sources.observations=ob.at;}
         else if(!raining&&f.clearing){parts.push('Skies may brighten later on.');sources.forecast=f.at;}
         else if(f.cooling){parts.push('Temperatures are expected to drop a few degrees.');sources.forecast=f.at;}
         else if(f.warming){parts.push('Temperatures should climb a few degrees.');sources.forecast=f.at;}
@@ -121,19 +147,21 @@
     return {text:parts.join(' '),sources,at:Math.max(...Object.values(sources))};
   }
   function controller(w){
-    let active=null,seq=0,lastCheck=0,data={},obs={},shared={};
+    let active=null,seq=0,lastCheck=0,data={},obs={},warnings={},shared={};
     const doc=w.document;
     const card=()=>doc.getElementById('dwl-weather-now');
     function hide(){const c=card();if(c)c.hidden=true;}
     function paint(){
       if(!active||!card())return;
-      const b=build(active,{...data,observation:obs[active.key]},Date.now());
+      const b=build(active,{...data,observation:obs[active.key],alerts:warnings[active.key]},Date.now());
       if(!b){hide();return;}
       const text=doc.getElementById('weather-now-text'),ts=doc.getElementById('weather-now-time'),source=doc.getElementById('weather-now-sources');
       if(text.textContent!==b.text)text.textContent=b.text;
       ts.textContent=clock(b.at);ts.dateTime=new Date(b.at).toISOString();
-      const labels={radar:'Radar',observations:'Local readings',forecast:'Forecast',discussion:'Weather discussion'};
+      const labels={radar:'Radar',observations:'Local readings',forecast:'Forecast',discussion:'Weather discussion',alerts:'Wind alert issued'};
       source.textContent=Object.entries(b.sources).map(([k,v])=>labels[k]+' '+clock(v)).join(' · ');
+      const toggle=doc.getElementById('weather-now-source-toggle');
+      if(toggle){const label=()=>toggle.setAttribute('aria-label','Weather update '+clock(b.at)+', '+(source.hidden?'show':'hide')+' source times');label();toggle.onclick=()=>{const open=source.hidden;source.hidden=!open;toggle.setAttribute('aria-expanded',String(open));label();};}
       card().hidden=false;
     }
     function read(url){
@@ -146,7 +174,7 @@
     function refresh(loc){
       if(!loc?.key||!loc.id||!card())return Promise.resolve();
       const changed=active?.key!==loc.key;
-      if(changed){active=loc;data={};lastCheck=0;seq++;hide();}
+      if(changed){active=loc;data={};lastCheck=0;seq++;hide();const s=doc.getElementById('weather-now-sources'),t=doc.getElementById('weather-now-source-toggle');if(s)s.hidden=true;if(t)t.setAttribute('aria-expanded','false');}
       // Refresh whenever the Local page opens or changes location, and keep the nowcast
       // current while viewed. No separate job, no LLM calls, no modification to outlooks.
       if(Date.now()-lastCheck<CHECK){paint();return Promise.resolve();}
@@ -156,10 +184,11 @@
       });
     }
     function observe(city,ob){if(!city||!ob)return;obs[city]=ob;if(active?.key===city)paint();}
+    function alerts(city,items){if(!city)return;warnings[city]={checked:Date.now(),items:Array.isArray(items)?items:[]};if(active?.key===city)paint();}
     // The Local page already has a periodic refresh; this also ages out data if a
     // tab is backgrounded and returns without an otherwise successful refresh.
     if(w.addEventListener){w.addEventListener('pageshow',()=>{if(active)refresh(active);});doc.addEventListener('visibilitychange',()=>{if(!doc.hidden&&active)refresh(active);});}
-    return {refresh,observe};
+    return {refresh,observe,alerts};
   }
-  return {build,controller,radarAt,outlook,frontContext};
+  return {build,controller,radarAt,outlook,frontContext,activeWindAlert};
 });
