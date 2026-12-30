@@ -10,7 +10,9 @@ export const REGION_BOUNDS = Object.freeze({
   eastBay: Object.freeze([37.35, -122.48, 38.25, -121.35]),
 });
 export const PERIODS = Object.freeze({day:86400000, week:604800000, month:2592000000});
-export const HISTORY_START = Date.UTC(1900,0,1);
+export const HISTORY_START = Date.UTC(1769,0,1); // the first earthquake USGS lists here is from 1769
+// Before instruments: times, places and magnitudes are estimated from what people wrote down.
+export const INSTRUMENTAL_START = Date.UTC(1900,0,1);
 export const HISTORY_MIN_MAG = 4;
 export const DEFAULT_NEAR_KM = 25;
 export const STALE_MS = 5 * 60 * 1000;
@@ -128,7 +130,7 @@ export function mergeHistory(saved,changes) {
   const ids=new Set(changes.map(e=>e.id));
   return [...saved.filter(e=>!ids.has(e.id) && !changes.some(c=>sameQuake(e,c))),...changes].sort((a,b)=>b.time-a.time);
 }
-// The full 1900-present query takes USGS 10-15 s. With a snapshotUrl the saved catalog goes to onSnapshot at once and
+// The full query takes USGS 10-15 s. With a snapshotUrl the saved catalog goes to onSnapshot at once and
 // USGS is asked only for records added or revised since it was saved. The full query runs when that cannot be complete.
 export async function loadHistory({fetchImpl=fetch,signal,now=Date.now(),pageSize=5000,maxPages=4,snapshotUrl,onSnapshot}={}) {
   if(!Number.isInteger(pageSize)||pageSize<1||pageSize>20000||!Number.isInteger(maxPages)||maxPages<1) throw new RangeError('Invalid page limit');

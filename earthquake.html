@@ -7,7 +7,7 @@
 <link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png?v=28">
 <link rel="stylesheet" href="js/vendor/leaflet-1.9.4.css">
 <link rel="stylesheet" href="css/site-nav.css?v=8">
-<link rel="stylesheet" href="css/earthquake.css?v=8">
+<link rel="stylesheet" href="css/earthquake.css?v=9">
 </head>
 <body>
 <header class="eq-header"><div class="dsn-host" id="dwl-sitenav" data-page="quake"></div><script src="js/site-nav.js?v=9"></script></header>
@@ -22,7 +22,7 @@
   <div class="eq-filters">
     <label class="eq-select" id="eq-region-label"><span class="eq-filter-caption">Region</span><select id="eq-region" aria-label="Region"><option value="california">CA + nearby</option><option value="bay">Bay Area</option><option value="eastBay">East Bay</option></select></label>
     <label class="eq-select" id="eq-period-label"><span class="eq-filter-caption">Time range</span><select id="eq-period" aria-label="Time range"><option value="day">24 hours</option><option value="week">7 days</option><option value="month">30 days</option></select></label>
-    <label class="eq-select" id="eq-years-label" hidden><span class="eq-filter-caption">Since</span><select id="eq-years" aria-label="Historical start year"><option value="1900">Since 1900</option><option value="1950">Since 1950</option><option value="1980">Since 1980</option><option value="2000">Since 2000</option><option value="2010">Since 2010</option><option value="2020">Since 2020</option></select></label>
+    <label class="eq-select" id="eq-years-label" hidden><span class="eq-filter-caption">Since</span><select id="eq-years" aria-label="Historical start year"><option value="1769">Since 1769</option><option value="1900">Since 1900</option><option value="1950">Since 1950</option><option value="1980">Since 1980</option><option value="2000">Since 2000</option><option value="2010">Since 2010</option><option value="2020">Since 2020</option></select></label>
     <label class="eq-select" id="eq-mag-label"><span class="eq-filter-caption">Magnitude</span><select id="eq-mag" aria-label="Minimum magnitude"><option value="all">All</option><option value="1">M1+</option><option value="2.5" selected>M2.5+</option><option value="4">M4+</option></select></label>
     <button class="eq-refresh" type="button" id="eq-refresh" aria-label="Refresh earthquake catalog" title="Refresh earthquake catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg><span>Refresh</span></button>
   </div>
@@ -58,5 +58,5 @@
 </main>
 <script src="js/vendor/leaflet-1.9.4.js"></script>
 <script src="js/vendor/protomaps-leaflet-5.1.0.js"></script>
-<script type="module" src="js/earthquake.js?v=10"></script>
+<script type="module" src="js/earthquake.js?v=11"></script>
 </body></html>
