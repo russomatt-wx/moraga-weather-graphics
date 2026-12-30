@@ -38,8 +38,18 @@ def station_truth():
 STATION_TRUTH_NOTE = {"moraga": "KCAMORAG71 (our own station)"}
 
 
+def nws_archive():
+    """The saved NWS forecasts, with the right night's low on days when the wrong one was saved (nws_low_corrections.json)."""
+    nws = load("nws_forecast_archive.json")
+    for town, days in load("nws_low_corrections.json").get("towns", {}).items():
+        for d, fix in days.items():
+            if d in nws.get(town, {}):
+                nws[town][d]["low_f"] = fix["low_f"]
+    return nws
+
+
 def main():
-    obs, nws, dwl = load("town_observed_noaa.json"), load("nws_forecast_archive.json"), load("dwl_forecast_archive.json")
+    obs, nws, dwl = load("town_observed_noaa.json"), nws_archive(), load("dwl_forecast_archive.json")
     for town, days in station_truth().items():
         if len(days) >= 7:
             obs[town] = days

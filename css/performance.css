@@ -97,6 +97,13 @@
 .pf-day summary b { font-weight: 600; } .pf-day small { display: block; font-size: 11.5px; color: var(--t3); }
 .pf-f dt { font-weight: 600; color: var(--t1); font-size: 14px; } .pf-f dd { margin: 2px 0 12px; font-size: 14px; }
 .pf-f dl { margin: 6px 0; }
+.pf-ten-h, .pf-ten-row > summary { display: grid; grid-template-columns: minmax(0, 1fr) 54px 56px 46px 56px; gap: 4px; align-items: center; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-ten-h { padding: 4px 0; font-size: 12px; color: var(--t3); border-bottom: 1px solid var(--line); } .pf-ten-h span:first-child { text-align: left; }
+.pf-ten-row { border-bottom: 1px solid var(--line); } .pf-ten-row > summary { min-height: 40px; list-style: none; font-size: 13.5px; } .pf-ten-row summary b { text-align: left; color: #fff; font-weight: 600; font-size: 14px; }
+.pf-ten-row summary b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid var(--t3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); } .pf-ten-row[open] summary b::after { transform: rotate(-135deg); margin-bottom: 0; }
+.pf-ten-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 10px; }
+.pf-ten-sum { margin: 8px 0 10px; font-size: 14.5px; color: #fff; }
+.pf-ten-tools { max-width: 420px; } #pf .pf-ten-tools label { grid-column: 1 / -1; }
 @media (max-width: 480px) { .pf-seg[data-k="win"] { width: 100%; } .pf-seg[data-k="win"] button { flex: 1 1 auto; padding: 0 6px; } }
 @media (min-width: 700px) {
   .pf-tools { grid-template-columns: 1fr 1.25fr 1fr 1fr; align-items: end; } .pf-tools input, .pf-tools label:first-of-type { grid-column: auto; }
@@ -107,7 +114,8 @@
   #pf { padding: 20px 24px 60px; } #pf h1 { font-size: 34px; }
   .pf-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
   .pf-card { padding: 20px; }
-  .pf-a { grid-area: 1 / 1; } .pf-b { grid-area: 2 / 1; } .pf-c { grid-area: 1 / 2 / 3 / 3; } .pf-e { grid-area: 3 / 1; } .pf-d { grid-area: 3 / 2 / 5 / 3; } .pf-f { grid-area: 4 / 1; }
+  .pf-a { grid-area: 1 / 1; } .pf-b { grid-area: 2 / 1; } .pf-c { grid-area: 1 / 2 / 3 / 3; } .pf-g { grid-area: 3 / 1 / 4 / 3; } .pf-e { grid-area: 4 / 1; } .pf-d { grid-area: 4 / 2 / 6 / 3; } .pf-f { grid-area: 5 / 1; }
+  .pf-ten-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px; align-items: start; }
   #pf-upgrades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
 }
 @media (prefers-reduced-motion: no-preference) { .pf-grid { transition: opacity .2s; } }
