@@ -1,8 +1,8 @@
-/* Estimated shaking for quakes without an official USGS ShakeMap: rings around the epicenter, nothing more.
+/* Estimated shaking for quakes without an official USGS ShakeMap: shaking that fades evenly with distance, nothing more.
    Shape of the equation: Allen, Wald & Worden (2012), J. Seismology 16, 409-433. Coefficients: fitted to 124 official
    California-region ShakeMaps, M4.0-7.9, out to 250 km (docs/EARTHQUAKE_SHAKING_ESTIMATE.md).
    It knows magnitude, depth and distance. It does not know the fault that broke, the ground type or any reading. */
-export const MIN_MAG = 4, MAX_MAG = 7;      // below: not tested. From 7: the broken fault is far too long for rings around a point.
+export const MIN_MAG = 4, MAX_MAG = 7;      // below: not tested. From 7: the broken fault is far too long to treat as a point.
 export const MAX_KM = 250, WEAK = 2, ASSUMED_DEPTH = 8;
 const C = [8.5106, 2.0992, -.0679, -1.3716, -.1886, .3898], NEAR = [6, .4];
 const RAD = Math.PI / 180, EARTH = 6371;
@@ -49,14 +49,15 @@ export function kmBetween(aLat, aLon, bLat, bLon) {
   const h = Math.sin((bLat - aLat) * RAD / 2) ** 2 + Math.cos(aLat * RAD) * Math.cos(bLat * RAD) * Math.sin((bLon - aLon) * RAD / 2) ** 2;
   return 2 * EARTH * Math.asin(Math.sqrt(h));
 }
-// What the map draws: the outer edge, its bounds, and a ring for each whole intensity from III up.
+// What the map draws: the outer edge and its bounds.
+// A rectangle, as USGS frames its own maps; its corners reach about as far as the edge.
+const FRAME = .75;
 export function estimateShaking(event) {
   if (!canEstimate(event)) return null;
-  const edge = reachKm(event, WEAK), dLat = edge / (EARTH * RAD), dLon = dLat / Math.cos((Math.abs(event.lat) + dLat) * RAD), rings = [];
-  for (let mmi = 3; mmi <= 9; mmi++) { const km = reachKm(event, mmi); if (km >= 1 && km < MAX_KM) rings.push({ mmi, km }); }
-  return { peak: intensityAt(event, 0), edge, rings, assumedDepth: !depthKnown(event), bounds: [[event.lat - dLat, event.lon - dLon], [event.lat + dLat, event.lon + dLon]] };
+  const edge = reachKm(event, WEAK), dLat = edge * FRAME / (EARTH * RAD), dLon = dLat / Math.cos(event.lat * RAD);
+  return { peak: intensityAt(event, 0), edge, assumedDepth: !depthKnown(event), bounds: [[event.lat - dLat, event.lon - dLon], [event.lat + dLat, event.lon + dLon]] };
 }
-// The estimate as a Web Mercator picture, clear outside the edge.
+// The estimate as a Web Mercator picture.
 export function paintEstimate(event, est, size = 420) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const g = canvas.getContext('2d'), img = g.createImageData(size, size), [[south, west], [north, east]] = est.bounds;
@@ -65,9 +66,8 @@ export function paintEstimate(event, est, size = 420) {
     const lat = (2 * Math.atan(Math.exp(top - (y + .5) / size * span)) - Math.PI / 2) / RAD;
     for (let x = 0; x < size; x++) {
       const km = kmBetween(event.lat, event.lon, lat, west + (x + .5) / size * (east - west));
-      if (km >= est.edge) continue;
       const i = (y * size + x) * 4, [r, gr, b] = mmiColor(intensityAt(event, km));
-      img.data[i] = r; img.data[i + 1] = gr; img.data[i + 2] = b; img.data[i + 3] = 255 * Math.min(1, (1 - km / est.edge) / .2);
+      img.data[i] = r; img.data[i + 1] = gr; img.data[i + 2] = b; img.data[i + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
