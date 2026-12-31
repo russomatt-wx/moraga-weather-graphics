@@ -1,23 +1,28 @@
-# Estimated shaking
+# Our shaking maps (quakes with no official USGS ShakeMap)
 
-Shown only when USGS has no ShakeMap for a quake, and always labeled "Estimated by Diablo Labs, not a USGS ShakeMap".
-Code: `js/shake-estimate.js`. It is drawn to look the same as an official map; the label carries the difference. Range: M4.0 to below M7.0, out to 250 km.
+Code: `js/shake-estimate.js`, `js/shake-data.js`, `js/shake-history.js`. Research scripts, kept for reference (paths are from the session that ran them): `scripts/shaking/`.
+An official USGS ShakeMap is always shown when one exists. It is built from instruments and reports of that quake, and ours is not meant to replace it.
 
-**Equation.** The shape follows Allen, Wald & Worden (2012), *J. Seismology* 16, 409-433. With m = M - 5, r = distance from the
-quake's focus in km, and L = ln(sqrt(r^2 + (6 e^(0.4 m))^2)):
+## Method (M4 to below 7)
+1. **Curve.** Intensity from magnitude, epicentral distance, depth and ground stiffness (Vs30). Fitted to 122 quakes, 53,166 reports and instrument readings.
+   Softer ground raises it by about half a level between 800 and 200 m/s.
+2. **Reports.** What people reported moves the curve: the whole quake up or down (sd 0.45), and each area (sd 0.4, fading over 30 km). A Gaussian process.
+   One report counts with sd 0.7 (1.1 before 1932; 0.4 to 0.8 for Did You Feel It, by number of responses).
+3. **Edge correction.** Towns that felt nothing did not write in, so reports from weakly shaken places read high. The expected excess is taken off;
+   from intensity V up it is about zero.
 
-    MMI = 8.5106 + 2.0992 m - 0.0679 m^2 - 1.3716 L - 0.1886 m L + 0.3898 r/100     (kept between 1 and 10)
+## Data
+- `earthquakes-data/shaking-reports.json`: 1,204 quakes, 30,376 reports. NOAA NCEI/WDS U.S. Earthquake Intensity Database 1638-1985 (public domain), matched on time
+  and place, and USGS Did You Feel It for 157 later quakes. NOAA pins some towns to the middle of their county: 1,815 rows were moved to the town, 747 doubtful rows dropped.
+- `earthquakes-data/shaking-ground.png`: Vs30 from the grids of 45 official ShakeMaps, 1/60 degree, 32 steps.
 
-Depth is limited to 2-25 km; 8 km is assumed, and said so, when it is missing or zero.
+## Tests (quakes left out of the fit, neighbours kept together)
+Average miss, in intensity levels, at spots where 10 or more people reported (45 modern quakes, only sparse reports given to the model):
+previous version 0.50, new curve 0.46, with 5 reports 0.38, 15 reports 0.37, 30 reports 0.34.
+Against instruments the gain is small: 0.61, 0.59, 0.55, 0.57, 0.56. Turning ground motion into intensity is itself uncertain.
+Hidden reports of 680 quakes USGS never mapped: previous 1.19, now 0.65; within one level 45% then, 82% now. The 80% range held 84% of the time.
+Much of that last gain is matching how old reports were written, so the first line is the fairer measure of better maps.
+**Tried and dropped:** carrying local patterns from one quake to the next (no gain on held-out quakes); separate fading for the east side of the state.
 
-**Fit.** 124 official ShakeMaps in the History area (M4.0-7.9), compared as distance-ring averages. Tested on quakes left out of the fit
-(10 groups): average miss 0.30 intensity levels, 97% of ring averages within one level. The published equation unadjusted: 0.60 and 87%.
-These are ring averages. A single spot can differ more, since soft ground and the direction of the fault are not in it.
-The comparison is with other modeled maps, mostly from modern quakes, not with recorded damage, and older quakes also have uncertain magnitudes and places.
-
-**Not estimated here.** M7 and up: see `docs/EARTHQUAKE_HISTORICAL_SHAKING.md`. Below M4: not tested.
-
-**Tap to read.** Estimates are calculated at the spot. Official maps are read back from the colors of USGS's own overlay image; on four maps checked
-against the USGS grid, 95% of points were within about 0.1. Coastlines drawn on older maps are skipped.
-
-**Older official maps** use `ii_overlay.png` and have no legend file. `parseShakeMap` accepts both formats.
+## Limits
+A quake below M7 is treated as a point, except 1868. Reports cluster in towns. Old epicenters can be tens of km off.

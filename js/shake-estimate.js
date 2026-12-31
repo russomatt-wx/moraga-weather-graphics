@@ -1,31 +1,63 @@
-/* Estimated shaking for quakes without an official USGS ShakeMap: shaking that fades evenly with distance, nothing more.
-   Shape of the equation: Allen, Wald & Worden (2012), J. Seismology 16, 409-433. Coefficients: fitted to 124 official
-   California-region ShakeMaps, M4.0-7.9, out to 250 km (docs/EARTHQUAKE_SHAKING_ESTIMATE.md).
-   It knows magnitude, depth and distance. It does not know the fault that broke, the ground type or any reading. */
-export const MIN_MAG = 4, MAX_MAG = 7;      // below: not tested. From 7: the broken fault is far too long to treat as a point.
+/* Shaking for quakes without an official USGS ShakeMap. Method, tests and sources: docs/EARTHQUAKE_SHAKING_ESTIMATE.md
+   1. A curve: magnitude, depth, distance and how soft the ground is.
+   2. What people reported at the time pulls the curve up or down, most of all near each report. */
+export const MIN_MAG = 4, MAX_MAG = 7;      // below: not tested. From 7 the broken fault is too long to treat as a point: js/shake-history.js
 export const MAX_KM = 250, WEAK = 2, ASSUMED_DEPTH = 8;
-const C = [8.5106, 2.0992, -.0679, -1.3716, -.1886, .3898], NEAR = [6, .4];
+const C = [9.3433, 2.704, .1944, -1.6435, -.39, .7573], NEAR = [6, .5], GROUND = -.3853, DEEP = .2294;
 const RAD = Math.PI / 180, EARTH = 6371;
+export const REFERENCE_VS = 450, WATER_VS = 600;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function canEstimate(event) {
   return Boolean(event) && Number.isFinite(event.mag) && event.mag >= MIN_MAG && event.mag < MAX_MAG && Number.isFinite(event.lat) && Number.isFinite(event.lon);
 }
 export const depthKnown = event => Number.isFinite(event.depth) && event.depth > 0;
-const depthUsed = event => Math.min(25, Math.max(2, depthKnown(event) ? event.depth : ASSUMED_DEPTH));
+const depthUsed = event => clamp(depthKnown(event) ? event.depth : ASSUMED_DEPTH, 2, 25);
+export const softness = vs => Math.log(clamp(vs, 180, 900) / REFERENCE_VS);
 
-// Modified Mercalli intensity at a distance along the ground from the epicenter.
-export function intensityAt(event, km) {
-  const m = event.mag - 5, r = Math.hypot(km, depthUsed(event)), l = Math.log(Math.hypot(r, NEAR[0] * Math.exp(NEAR[1] * m)));
-  return Math.min(10, Math.max(1, C[0] + C[1] * m + C[2] * m * m + C[3] * l + C[4] * m * l + C[5] * r / 100));
+// Modified Mercalli intensity at a distance along the ground from the epicenter, held level where the fitted curve bottoms out. vs: ground stiffness in m/s, lower is softer.
+export function intensityAt(event, km, vs = REFERENCE_VS) {
+  const m = event.mag - 5, h = depthUsed(event), r = Math.min(Math.hypot(km, h), 100 * -(C[3] + C[4] * m) / C[5]), l = Math.log(Math.hypot(r, NEAR[0] * Math.exp(NEAR[1] * m)));
+  return clamp(C[0] + C[1] * m + C[2] * m * m + C[3] * l + C[4] * m * l + C[5] * r / 100 + GROUND * softness(vs) + DEEP * (h - 8) / 10, 1, 10);
 }
-// How far from the epicenter an intensity reaches: 0 when it is not reached at all, at most MAX_KM.
-export function reachKm(event, mmi) {
-  if (intensityAt(event, 0) < mmi) return 0;
-  if (intensityAt(event, MAX_KM) >= mmi) return MAX_KM;
-  let a = 0, b = MAX_KM;
-  for (let i = 0; i < 40; i++) { const c = (a + b) / 2; if (intensityAt(event, c) >= mmi) a = c; else b = c; }
-  return a;
+
+/* Reports. TAU: how far a whole quake can sit from the curve. PHI: how far one area can, fading over REACH km. Both from quakes left out of the fit.
+   Report: [lat, lon, intensity, spread of one report]. */
+const TAU = .45, PHI = .4, REACH = 30, SPOT = .35, EDGE_SD = .8, EDGE = 2.1;
+const phiCdf = x => { const t = 1 / (1 + .2316419 * Math.abs(x)), p = Math.exp(-x * x / 2) / 2.5066283 * t * (.31938153 + t * (-.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return x >= 0 ? 1 - p : p; };
+// Towns that felt nothing did not write in, so where shaking was weak the reports that exist read high. By how much:
+export function reportBias(mmi) { const z = (EDGE - mmi) / EDGE_SD; return EDGE_SD * Math.exp(-z * z / 2) / 2.5066283 / Math.max(1 - phiCdf(z), 1e-3); }
+function cholesky(A) {
+  const n = A.length, L = A.map(() => new Float64Array(n));
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+    let s = A[i][j]; for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+    L[i][j] = i === j ? Math.sqrt(s) : s / L[j][j];
+  }
+  return L;
 }
+const forward = (L, b) => { const y = new Float64Array(b.length); for (let i = 0; i < y.length; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i][k] * y[k]; y[i] = s / L[i][i]; } return y; };
+const solve = (L, b) => { const x = forward(L, b); for (let i = x.length - 1; i >= 0; i--) { let s = x[i]; for (let k = i + 1; k < x.length; k++) s -= L[k][i] * x[k]; x[i] = s / L[i][i]; } return x; };
+/* curve(lat, lon) is the intensity before reports. Returns shift(lat, lon), its sd(lat, lon), the whole-quake shift and how well the curve fits the reports (log). */
+export function learn(curve, reports) {
+  const n = reports?.length || 0;
+  if (!n) return { shift: () => 0, sd: () => Math.hypot(TAU, PHI), all: 0, fit: 0, n: 0 };
+  const lat0 = reports[0][0], kx = EARTH * RAD * Math.cos(lat0 * RAD), ky = EARTH * RAD, X = reports.map(r => r[1] * kx), Y = reports.map(r => r[0] * ky);
+  const cov = (x, y, j) => TAU * TAU + PHI * PHI * Math.exp(-Math.hypot(x - X[j], y - Y[j]) / REACH);
+  const K = reports.map((r, i) => reports.map((q, j) => cov(X[i], Y[i], j))), L = cholesky(K.map((row, i) => row.map((v, j) => v + (i === j ? reports[i][3] ** 2 : 0))));
+  const base = reports.map(r => curve(r[0], r[1])); let mu = base.slice(), w, r;
+  for (let k = 0; k < 6; k++) {
+    r = reports.map((q, i) => q[2] - reportBias(clamp(mu[i], 1, 10)) - base[i]); w = solve(L, r);
+    mu = mu.map((m, i) => { let s = 0; for (let j = 0; j < n; j++) s += K[i][j] * w[j]; return .5 * m + .5 * (base[i] + s); });
+  }
+  const z = forward(L, r); let fit = 0; for (let i = 0; i < n; i++) fit -= z[i] * z[i] / 2 + Math.log(L[i][i]);
+  return {
+    n, fit, all: TAU * TAU * w.reduce((a, b) => a + b, 0),
+    shift(lat, lon) { const x = lon * kx, y = lat * ky; let s = 0; for (let j = 0; j < n; j++) s += cov(x, y, j) * w[j]; return s; },
+    sd(lat, lon) { const x = lon * kx, y = lat * ky, v = forward(L, X.map((_, j) => cov(x, y, j))); let s = TAU * TAU + PHI * PHI; for (const q of v) s -= q * q; return Math.sqrt(Math.max(0, s)); },
+  };
+}
+// The 80% range around a value: what is still unknown about the area, plus how much single spots differ.
+export const spread = sd => 1.2816 * Math.hypot(sd, SPOT);
 // USGS ShakeMap intensity colors, I to X.
 const SCALE = [[255, 255, 255], [191, 204, 255], [160, 230, 255], [128, 255, 255], [122, 255, 147], [255, 255, 0], [255, 200, 0], [255, 145, 0], [255, 0, 0], [200, 0, 0]];
 export function mmiColor(mmi) {
@@ -44,18 +76,34 @@ export function mmiFromColor(r, g, b) {
   return mmi;
 }
 export const romanMMI = mmi => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][Math.min(10, Math.max(1, Math.round(mmi)))];
+// USGS's expected damage at each intensity.
+export const damageWord = mmi => ['', 'No damage', 'No damage', 'No damage', 'No damage', 'Very light damage', 'Light damage', 'Moderate damage', 'Moderate to heavy damage', 'Heavy damage', 'Very heavy damage'][Math.min(10, Math.max(1, Math.round(mmi)))];
 export const shakingWord = mmi => ['', 'Not felt', 'Weak', 'Weak', 'Light', 'Moderate', 'Strong', 'Very strong', 'Severe', 'Violent', 'Extreme'][Math.min(10, Math.max(1, Math.round(mmi)))];
 export function kmBetween(aLat, aLon, bLat, bLon) {
   const h = Math.sin((bLat - aLat) * RAD / 2) ** 2 + Math.cos(aLat * RAD) * Math.cos(bLat * RAD) * Math.sin((bLon - aLon) * RAD / 2) ** 2;
   return 2 * EARTH * Math.asin(Math.sqrt(h));
 }
-// What the map draws: the outer edge and its bounds.
-// A rectangle, as USGS frames its own maps; its corners reach about as far as the edge.
+// What the map draws. ground(lat, lon) gives stiffness; reports may be empty. A rectangle, as USGS frames its own maps, out to where shaking gets weak.
 const FRAME = .75;
-export function estimateShaking(event) {
+export function estimateShaking(event, reports = [], ground = () => REFERENCE_VS) {
   if (!canEstimate(event)) return null;
-  const edge = reachKm(event, WEAK), dLat = edge * FRAME / (EARTH * RAD), dLon = dLat / Math.cos(event.lat * RAD);
-  return { peak: intensityAt(event, 0), edge, assumedDepth: !depthKnown(event), bounds: [[event.lat - dLat, event.lon - dLon], [event.lat + dLat, event.lon + dLon]] };
+  const km = (lat, lon) => kmBetween(event.lat, event.lon, lat, lon), curve = (lat, lon) => intensityAt(event, km(lat, lon), ground(lat, lon)), known = learn(curve, reports);
+  let edge = 20; while (edge < MAX_KM && intensityAt(event, edge) + known.all >= WEAK) edge += 5;
+  const dLat = edge * FRAME / (EARTH * RAD), dLon = dLat / Math.cos(event.lat * RAD), bounds = [[event.lat - dLat, event.lon - dLon], [event.lat + dLat, event.lon + dLon]];
+  const mix = (lat, lon, shift) => clamp(curve(lat, lon) + shift, 1, 10);
+  return {
+    bounds, edge, reports: known.n, paint: paintable(bounds, known.shift, mix),
+    at(lat, lon) { const d = km(lat, lon), mmi = mix(lat, lon, known.shift(lat, lon)), s = spread(known.sd(lat, lon)); return { mmi, low: clamp(mmi - s, 1, 10), high: clamp(mmi + s, 1, 10), km: d, far: d > MAX_KM }; },
+  };
+}
+// The reports' pull changes slowly, so for the picture it is worked out on a coarse grid and blended between.
+export function paintable(bounds, shift, mix, n = 48) {
+  const [[s, w], [t, e]] = bounds; let G = null;
+  return (lat, lon) => {
+    G ||= Array.from({ length: n + 1 }, (_, j) => Float64Array.from({ length: n + 1 }, (_, i) => shift(s + (t - s) * j / n, w + (e - w) * i / n)));
+    const x = clamp((lon - w) / (e - w) * n, 0, n - 1e-9), y = clamp((lat - s) / (t - s) * n, 0, n - 1e-9), i = x | 0, j = y | 0, u = x - i, v = y - j;
+    return mix(lat, lon, (G[j][i] * (1 - u) + G[j][i + 1] * u) * (1 - v) + (G[j + 1][i] * (1 - u) + G[j + 1][i + 1] * u) * v);
+  };
 }
 // Any shaking map as a Web Mercator picture. `at(lat, lon)` gives an intensity, or null where there is none.
 export function paintShaking(bounds, at, size = 420) {

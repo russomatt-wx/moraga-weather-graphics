@@ -1,33 +1,24 @@
-# Shaking for historical M7+ quakes
+# Large historical quakes
 
-Code: `js/shake-history.js`. Used only when USGS has no ShakeMap. Quakes below M7 use `docs/EARTHQUAKE_SHAKING_ESTIMATE.md`.
-Order: official ShakeMap, then published intensity contours, then the finite-rupture model, then a reason why there is no map.
-A quake gets a map only if it is listed by hand with a source. Nothing is inferred from an epicenter being near a fault.
+Code: `js/shake-history.js`. Order: official ShakeMap, published USGS contours, rupture model, or a reason why there is no map.
+Every entry is listed by hand from a source. Nothing is inferred from an epicenter being near a fault.
 
 | Quake | Shown | Source |
 |---|---|---|
-| 1838 San Andreas | Model, M7.1 (6.8-7.4), San Francisco to San Juan Bautista | Toppozada et al. 2002 (rupture); Felzer & Cao, OFR 2007-1437H (magnitudes, "very poorly constrained", under 5 intensity points) |
-| 1857 Fort Tejon | Published map, bands II-VI and VII-IX | Stover & Coffman 1993, PP 1527, fig. 13 |
-| 1872 Owens Valley | Published map, contours V to IX | PP 1527, fig. 14 |
-| 1892 Laguna Salada | Model, M7.2 (7.1-7.3), mapped fault trace (about 40 km) | Rockwell et al. 2015 (magnitude, 58 km rupture); Hough & Elliot 2004 |
-| Dec 8, 1812 Wrightwood | No map: extent and San Jacinto involvement debated | Lozos 2016; PP 1527 |
-| Dec 21, 1812 Santa Barbara Channel | No map: fault not identified | PP 1527 |
+| 1838 San Andreas | Model, three ruptures | SF to near Santa Clara, M6.8 (Bakun 1999; USGS OFR 03-214); to Hazel Dell, M7.1 (Streig et al. 2014); to San Juan Bautista, M7.4 (Toppozada et al. 2002) |
+| 1868 Hayward | Model, four cases | San Leandro to Warm Springs, 32 km seen (PP 1527), or to Berkeley, 52 km (USGS fault report 55b); M6.5 to 7.0 (Hough & Martin 2015; USGS; CGS) |
+| 1892 Laguna Salada | Model, M7.1 to 7.3 | Mapped trace, about 40 km. Rockwell et al. 2015 argue for 58 km; no published endpoints were available to us |
+| 1857 Fort Tejon | Published bands II-VI, VII-IX | Stover & Coffman 1993, PP 1527, fig. 13. The ocean side is open in the original; the edge along the coast is ours |
+| 1872 Owens Valley | Published contours V to IX | PP 1527, fig. 14; lines across Nevada are inferred by USGS |
+| Dec 8 and Dec 21, 1812 | No map | Which faults broke is debated or unknown |
 
-**Tracing.** Contours were read by hand off the printed maps and placed with their latitude/longitude grid. Cities on the maps land within about 5 km
-of their true positions. On the 1857 map the offshore edge is open; ours closes it along the coast. Between two contours the color blends; the reading is always the printed zone.
+**Model.** MMI = 6.6072 + 0.5313 (M - 7) - 1.3411 ln(r/20) + 0.1078 r/100 - 0.5006 ln(Vs30/450), r = sqrt(d^2 + 8^2), d in km to the rupture.
+Fitted to 18 quakes of M6.4 to 7.9 with mapped ruptures and at least 60 reports. Left-out miss against single reports 0.68 (0.67 at M6.9+).
+Reports then adjust each case as in `EARTHQUAKE_SHAKING_ESTIMATE.md`; cases start equal and are weighted by how well they fit the reports.
+The range shown covers the disagreement between cases as well.
 
-**Model.** With d the distance to the rupture line in km and r = sqrt(d^2 + 8^2):
-
-    MMI = 6.618 + 0.6585 (M - 7) - 1.4546 ln(r/20) + 0.2785 r/100
-
-Fitted to the 21 official ShakeMaps from M6.4 up that include a mapped rupture. With each quake left out in turn, ring averages missed by 0.22 at M7+,
-and on average 94% of single spots were within 0.8.
-
-**Range.** Down: 0.8, combined (root sum of squares) with the low magnitude and the shorter published rupture. Up: 1.5, combined with the high magnitude.
-The upper side is wider because the model reads low against the two published historical maps. Along the line entering VII the model's median was 5.5 in 1857
-and 4.6 in 1872, where 6.5 would match: about 1 and 2 levels low. Old maps follow the worst damage, often on soft ground and in weak adobe, so some of that gap
-is expected, but it has not been separated out. 1.5 is the middle of the two; two quakes are not enough to calibrate it.
-
-**1838 against reports.** The model gives VII at Mission Dolores and San Jose, VIII at Woodside, VII at Santa Cruz, VI at San Leandro and Monterey. Reports: cracked
-walls in San Francisco and Monterey, a house shaken down in San Jose, adobes badly cracked at Woodside, an adobe destroyed at San Leandro. USGS's
-maximum is VII. San Leandro looks low, inside the range. This is a rough check, not a score.
+**1838** has four reports: San Francisco, San Jose, Santa Clara (NOAA, VIII each) and Monterey VI (USGS OFR 03-214). They favor the longer ruptures only slightly (0.21, 0.34, 0.44).
+NOAA's intensity X for "San Francisco region" is left out: it has no town.
+**1892** report sites Carrizo and Paradise Valley are placed by us from the account in PP 1527.
+Fault lines: UCERF3 and Villegas traces from the GEM Global Active Faults database (CC BY-SA 4.0); Hayward from the California Geological Survey.
+**Tracing.** Contours were read by hand off the printed maps with their latitude/longitude grid; cities land within about 5 km.
