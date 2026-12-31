@@ -1,7 +1,7 @@
-import {distanceKm, REGION_BOUNDS, DEFAULT_NEAR_KM, PERIODS, HISTORY_START, INSTRUMENTAL_START, loadRecent, loadHistory, loadShakeMap, filterEvents, distanceToFaultKm, withinFaultKm, inRegion, freshness, createRecentPoller, sameRecentEvents, magnitudeMarkerRadius, magnitudeMarkerColor} from './quake-data.js?v=7';
+import {distanceKm, REGION_BOUNDS, DEFAULT_NEAR_KM, PERIODS, HISTORY_START, INSTRUMENTAL_START, loadRecent, loadHistory, loadShakeMap, filterEvents, distanceToFaultKm, withinFaultKm, inRegion, freshness, createRecentPoller, sameRecentEvents, magnitudeMarkerRadius, magnitudeMarkerColor} from './quake-data.js?v=8';
 import {createViewportImage} from './viewport-image.js?v=2';
 import {estimateShaking, paintShaking, mmiColor, mmiFromColor, romanMMI, shakingWord, damageWord, feelsLike, MAX_MAG} from './shake-estimate.js?v=6';
-import {loadShakingData} from './shake-data.js?v=3';
+import {loadShakingData} from './shake-data.js?v=4';
 import {historicalShaking, whyNoMap} from './shake-history.js?v=4';
 const $=id=>document.getElementById(id);
 const REGIONS={california:'California + nearby',bay:'Bay Area',eastBay:'East Bay'};

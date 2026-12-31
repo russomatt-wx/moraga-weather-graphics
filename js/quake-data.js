@@ -264,6 +264,13 @@ export function distanceToFaultKm(event,fault) {
   return nearest;
 }
 
+// A few USGS maps of old quakes were drawn for another place than the quake's own USGS location (1922 Parkfield: 198 km off, near Oxnard)
+// or for a very different size. Those are not shown.
+const MAP_OFF_KM=40,MAP_OFF_MAG=.8;
+function misplaced(payload,p){
+  const [lon,lat]=payload.geometry?.coordinates||[],la=parsedNumber(p.latitude),lo=parsedNumber(p.longitude),mag=parsedNumber(p.magnitude),own=payload.properties.mag;
+  return la!==null&&lo!==null&&Number.isFinite(lat)&&Number.isFinite(lon)&&distanceKm(lat,lon,la,lo)>MAP_OFF_KM||mag!==null&&Number.isFinite(own)&&Math.abs(mag-own)>=MAP_OFF_MAG;
+}
 export function parseShakeMap(payload) {
   const maps=payload?.properties?.products?.shakemap;
   if(!Array.isArray(maps))return null;
@@ -272,6 +279,7 @@ export function parseShakeMap(payload) {
   for(const product of [...maps].sort((a,b)=>(parsedNumber(b.preferredWeight)??0)-(parsedNumber(a.preferredWeight)??0))) {
     if(product?.status==='DELETE' || !product?.properties || !product.contents)continue;
     const p=product.properties;
+    if(misplaced(payload,p))continue;
     const south=parsedNumber(p['minimum-latitude']),west=parsedNumber(p['minimum-longitude']);
     const north=parsedNumber(p['maximum-latitude']),east=parsedNumber(p['maximum-longitude']);
     if ([south,west,north,east].some(v=>v===null) || south>=north || west>=east || south < -90 || north > 90 || west < -180 || east > 180)continue;

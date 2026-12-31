@@ -2,7 +2,7 @@
    shaking-ground.png: ground stiffness (Vs30) from the official USGS ShakeMap grids, one pixel per 1/60 degree, 32 steps from 150 to 1000 m/s.
    shaking-reports.json: what people reported, from NOAA's intensity database (1638-1985) and USGS Did You Feel It. */
 import { WATER_VS } from './shake-estimate.js?v=6';
-const DATA = new URL('../earthquakes-data/', import.meta.url), V = '?v=2', NORTH = 43, WEST = -126.5, STEP = 60;
+const DATA = new URL('../earthquakes-data/', import.meta.url), V = '?v=3', NORTH = 43, WEST = -126.5, STEP = 60;
 let ready = null;
 async function load() {
   const [json, img] = await Promise.all([

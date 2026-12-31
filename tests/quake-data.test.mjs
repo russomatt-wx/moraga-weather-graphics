@@ -158,3 +158,11 @@ test('history shows the saved catalog first, then asks USGS only for what change
 test('an earthquake USGS has re-identified is not listed twice',()=>{
   const e=(id,time)=>({id,time,lat:37,lon:-122});assert.deepEqual(D.mergeHistory([e('a',1e6),e('b',9e6)],[e('c',1e6+900)]).map(x=>x.id),['b','c']);
 });
+
+test('an official map drawn far from its quake, or for another size, is passed over',()=>{
+  const map=(latitude,longitude,magnitude,preferredWeight)=>({preferredWeight,source:'atlas',properties:{latitude:String(latitude),longitude:String(longitude),magnitude:String(magnitude),'minimum-latitude':'31','maximum-latitude':'37','minimum-longitude':'-122','maximum-longitude':'-116'},contents:{'download/intensity_overlay.png':{url:'https://earthquake.usgs.gov/product/shakemap/'+preferredWeight+'/a.png'},'download/mmi_legend.png':{url:'https://earthquake.usgs.gov/product/shakemap/l.png'}}});
+  const event=maps=>({geometry:{coordinates:[-120.25,35.75,null]},properties:{mag:6.5,products:{shakemap:maps}}});
+  assert.equal(D.parseShakeMap(event([map(34.243,-119.097,6.5,9)])),null);                 // 1922 Parkfield, as USGS serves it
+  assert.equal(D.parseShakeMap(event([map(35.75,-120.25,5.6,9)])),null);
+  assert.match(D.parseShakeMap(event([map(34.243,-119.097,6.5,9),map(35.7,-120.3,6.4,3)])).imageUrl,/\/3\//);
+});
