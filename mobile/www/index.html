@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#031a30">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Diablo Labs</title>
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <section id="welcome" class="welcome hidden">
+    <img class="hero" src="assets/icon.png" alt="Diablo Labs">
+    <p class="kicker">Hyperlocal Weather Intelligence</p>
+    <h1>Diablo Labs</h1>
+    <p class="muted">Moraga and nearby towns, with station readings, NWS alerts, and the full Diablo Labs forecast. Location is optional and stays on this phone. Alerts are optional.</p>
+    <button class="btn" id="welcome-continue" type="button">Continue</button>
+    <button class="btn-secondary" id="welcome-locate" type="button">Use my location</button>
+    <a class="muted" href="privacy.html">Privacy policy</a>
+  </section>
+
+  <div id="shell" class="hidden">
+    <div class="app">
+      <header class="top">
+        <div class="brand">
+          <img src="assets/icon-192.png" alt="">
+          <div>
+            <b>Diablo Labs</b>
+            <small>Hyperlocal Weather Intelligence</small>
+          </div>
+        </div>
+        <button class="icon-btn" id="refresh" type="button" aria-label="Refresh">↻</button>
+      </header>
+      <div id="offline-banner" class="banner">You’re offline. Showing the last saved conditions for this town.</div>
+
+      <section id="view-now">
+        <div class="card">
+          <button class="place-btn" id="open-places" type="button">
+            <span>
+              <b id="place-name">Moraga</b>
+              <small class="muted" id="place-sub">Lamorinda</small>
+            </span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div class="now-main">
+            <div>
+              <div class="temp" id="now-temp">—</div>
+              <div class="cond" id="now-cond">Loading…</div>
+              <div class="hl" id="now-hl">H: —  L: —</div>
+            </div>
+          </div>
+          <div class="tiles">
+            <div><span>Humidity</span><b id="now-humidity">—</b></div>
+            <div><span>Dew point</span><b id="now-dew">—</b></div>
+            <div><span>Wind</span><b id="now-wind">—</b></div>
+            <div><span>Rain today</span><b id="now-rain">—</b></div>
+          </div>
+          <p class="status-line" id="now-status"></p>
+        </div>
+        <div class="card" id="now-alerts-card" hidden>
+          <h2>NWS alerts</h2>
+          <div id="now-alerts"></div>
+        </div>
+        <div class="card">
+          <h2>Next hours</h2>
+          <div class="hours" id="now-hours"></div>
+        </div>
+        <div class="card">
+          <h2>10-day</h2>
+          <div class="days" id="now-days"></div>
+        </div>
+        <button class="btn" id="open-forecast" type="button">Open full forecast</button>
+        <div class="forecast-links">
+          <button class="btn-secondary" data-open="map" type="button">Map</button>
+          <button class="btn-secondary" data-open="lab" type="button">Lab</button>
+          <button class="btn-secondary" data-open="marine" type="button">Marine</button>
+          <button class="btn-secondary" data-open="station" type="button">Station</button>
+        </div>
+      </section>
+
+      <section id="view-alerts" class="hidden">
+        <div class="card">
+          <h2>Weather alerts</h2>
+          <p class="muted">National Weather Service alerts for the town you follow. Turn on notifications to be told when a new warning or watch is issued.</p>
+          <label class="switch">
+            <span>Notify me of new alerts</span>
+            <input id="notify-toggle" type="checkbox">
+          </label>
+          <p class="status-line" id="notify-status"></p>
+        </div>
+        <div class="card">
+          <div id="alerts-list"></div>
+        </div>
+      </section>
+
+      <section id="view-places" class="hidden">
+        <div class="card">
+          <h2>Forecast towns</h2>
+          <button class="btn-secondary" id="locate-btn" type="button">Use my location</button>
+          <p class="status-line" id="locate-status"></p>
+          <input class="search" id="place-search" type="search" placeholder="Search towns" enterkeyhint="search">
+          <div class="list" id="place-list"></div>
+        </div>
+      </section>
+
+      <section id="view-more" class="hidden">
+        <div class="card">
+          <h2>Full forecast</h2>
+          <p class="muted">The Local, Map, Lab, Marine, and Station pages from the Diablo Labs site, inside this app.</p>
+          <button class="btn" data-open="local" type="button">Local</button>
+          <div class="forecast-links">
+            <button class="btn-secondary" data-open="map" type="button">Map</button>
+            <button class="btn-secondary" data-open="lab" type="button">Lab</button>
+            <button class="btn-secondary" data-open="marine" type="button">Marine</button>
+            <button class="btn-secondary" data-open="station" type="button">Station</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Home Screen widget</h2>
+          <p class="muted">On Android, long-press the home screen, choose Widgets, and add Diablo Labs. On iPhone, long-press the Home Screen, tap Edit, add the Diablo Labs widget, and it will follow the town chosen in this app.</p>
+        </div>
+        <div class="card">
+          <h2>About</h2>
+          <p class="muted">Diablo Labs is an independent hyperlocal forecast. Official warnings come from the National Weather Service. This app is not a replacement for Wireless Emergency Alerts.</p>
+          <a class="btn-secondary" href="privacy.html">Privacy policy</a>
+          <button class="btn-secondary" id="open-site" type="button">Open website in browser</button>
+        </div>
+      </section>
+    </div>
+    <nav class="tabs" aria-label="App sections">
+      <button type="button" data-tab="now" aria-current="page">Now</button>
+      <button type="button" data-tab="alerts">Alerts</button>
+      <button type="button" data-tab="places">Places</button>
+      <button type="button" data-tab="more">More</button>
+    </nav>
+  </div>
+  <script src="js/app.js"></script>
+</body>
+</html>
