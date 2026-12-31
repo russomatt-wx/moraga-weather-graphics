@@ -15,7 +15,7 @@ Depth is limited to 2-25 km; 8 km is assumed, and said so, when it is missing or
 These are ring averages. A single spot can differ more, since soft ground and the direction of the fault are not in it.
 The comparison is with other modeled maps, mostly from modern quakes, not with recorded damage, and older quakes also have uncertain magnitudes and places.
 
-**Not estimated.** M7 and up: the broken fault is too long to treat as a point. Below M4: not tested.
+**Not estimated here.** M7 and up: see `docs/EARTHQUAKE_HISTORICAL_SHAKING.md`. Below M4: not tested.
 
 **Tap to read.** Estimates are calculated at the spot. Official maps are read back from the colors of USGS's own overlay image; on four maps checked
 against the USGS grid, 95% of points were within about 0.1. Coastlines drawn on older maps are skipped.

@@ -57,16 +57,17 @@ export function estimateShaking(event) {
   const edge = reachKm(event, WEAK), dLat = edge * FRAME / (EARTH * RAD), dLon = dLat / Math.cos(event.lat * RAD);
   return { peak: intensityAt(event, 0), edge, assumedDepth: !depthKnown(event), bounds: [[event.lat - dLat, event.lon - dLon], [event.lat + dLat, event.lon + dLon]] };
 }
-// The estimate as a Web Mercator picture.
-export function paintEstimate(event, est, size = 420) {
+// Any shaking map as a Web Mercator picture. `at(lat, lon)` gives an intensity, or null where there is none.
+export function paintShaking(bounds, at, size = 420) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d'), img = g.createImageData(size, size), [[south, west], [north, east]] = est.bounds;
+  const g = canvas.getContext('2d'), img = g.createImageData(size, size), [[south, west], [north, east]] = bounds;
   const merc = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)), top = merc(north), span = top - merc(south);
   for (let y = 0; y < size; y++) {
     const lat = (2 * Math.atan(Math.exp(top - (y + .5) / size * span)) - Math.PI / 2) / RAD;
     for (let x = 0; x < size; x++) {
-      const km = kmBetween(event.lat, event.lon, lat, west + (x + .5) / size * (east - west));
-      const i = (y * size + x) * 4, [r, gr, b] = mmiColor(intensityAt(event, km));
+      const mmi = at(lat, west + (x + .5) / size * (east - west));
+      if (!Number.isFinite(mmi)) continue;
+      const i = (y * size + x) * 4, [r, gr, b] = mmiColor(mmi);
       img.data[i] = r; img.data[i + 1] = gr; img.data[i + 2] = b; img.data[i + 3] = 255;
     }
   }
