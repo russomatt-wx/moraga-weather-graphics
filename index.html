@@ -318,7 +318,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
   applyMoragaBlend(lastDaily.d);showToday(lastDaily.d);renderDays(lastDaily.d,lastDaily.feed,lastDaily.hourly);
   if(lastOutlook)set('public-discussion',nwsWeatherOutlook(lastOutlook.afd,lastOutlook.d,lastOutlook.h));
  });
- // Today's rainfall matches today's 10-day card: after 6 AM, only the rain still to come.
+ // Legacy observed-panel fallback: use rain still to come only until observations arrive.
  function todayRain(wholeDay,feed,date){
   const r=DWL.restOfToday(feed?.hourly_conditions,date);
   if(!r)return rain(wholeDay);
@@ -412,7 +412,6 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
   // Rain timing uses the published multi-model hours (shared with the Observation Lab so both
   // views agree); live hourly guidance only if the feed has none.
   const timingFor=date=>DWL.timingPrefix(DWL.modelPeriodAmounts(forecastFeed?.hourly_conditions,date)||DWL.periodAmounts(hourly,date));
-  const wetNow=withObservedRain(hourly);
   const host=el('public-days'),sums=[];host.replaceChildren();host.classList.add('dwl-days');
   for(let i=0;i<Math.min(10,d.time.length);i++){
    
@@ -445,23 +444,22 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
    const rainLabel=wet?'<span class="public-rain-chance">'+(Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'')+'</span>'+(Number.isFinite(total)&&total>=0.01?'<span class="public-rain-amount"><span aria-hidden="true">💧</span>'+rain(total)+'</span>':''):'';
    if(wet)condition=DWL.timedCondition(condition,timingFor(d.time[i]));
    // Dry days the hourly forecast covers: sky from those same daytime hours, so the row agrees with its
-   // expanded hourly icons and description (and tomorrow with the hourly cards). Today: applyRestOfToday.
+   // expanded hourly icons and description (and tomorrow with the hourly cards). Today keeps calendar-day guidance.
    let skyIcon=null;
    if(i>=1&&!wet){const hs=lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly,sk=DWL.daySkyFromHourly(hs,d.time[i]);if(sk){condition=sk.text;skyIcon=sk.code;}}
-   let dayObj;host.insertAdjacentHTML('beforeend',DWL.dayCard(dayObj=DWL.traceIcon(DWL.rainIcon(DWL.applyRestOfToday({tag:'div',today:i===0,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
-    pop:Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'',amount:Number.isFinite(total)?(total<0.005&&!wet?'0.00″':total<0.05?'<0.05″':rain(total)):'',rainIn:Number.isFinite(total)?total:undefined},forecastFeed?.hourly_conditions,d.time[i],i===0?wetNow:hourly),forecastFeed?.hourly_conditions,d.time[i],i===0?wetNow:hourly),d.time[i],lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly)));
-   sums.push(Number.isFinite(dayObj.rainIn)?Math.max(0,dayObj.rainIn):NaN);
-   if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';
-    // Today: the rest of the day, like the hourly cards (a 100% full-day chance beside a 0.00″ rest-of-day amount contradicted itself).
-    if(i===0&&dayObj&&dayObj.rest){const pp=parseFloat(dayObj.pop),aa=dayObj.rainIn;
-     r.dataset.pop=Number.isFinite(pp)?pp:0;r.dataset.amt=Number.isFinite(aa)?aa:0;r.dataset.rest='1';}}
+   // Calendar-day guidance belongs on every daily row, including today. The hourly strip
+   // deals with future hours independently and must never overwrite today's forecast total.
+   const dayObj=DWL.traceIcon(DWL.rainIcon({tag:'div',today:false,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
+    pop:Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'',amount:Number.isFinite(total)?(total<0.005&&!wet?'0.00″':total<0.05?'<0.05″':rain(total)):'',rainIn:Number.isFinite(total)?total:undefined},forecastFeed?.hourly_conditions,d.time[i],hourly),d.time[i],lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly);
+   dayObj.today=i===0;
+   host.insertAdjacentHTML('beforeend',DWL.dayCard(dayObj));
+   sums.push(Number.isFinite(total)?Math.max(0,total):NaN);
+   if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';}
   }
   if(V2){v2Rows(host);v2Bind(host);v2Fold(host);}
   else{DWL.markHolidays(host);DWL.collapseDays(host,'local');fitDayConds();}
-  // Current-conditions rainfall = today's forecast amount, exactly as shown on the 10-day Today row.
-  const todayAmt=host.querySelector('.dwl-day.is-today .dwl-day-amount')?.textContent;
-  rainDays={city,dates:d.time.slice(0,sums.length),sums};
-  applyBarsToday();rainTotal();
+  // All dates, including today, contribute their unrounded calendar-day forecast amount.
+  DWL.rainSummary(host,d.time.slice(0,sums.length),sums);
   // Keep the hourly temperatures on the same highs / lows as these rows.
   if(lastHourly&&lastHourly.city===city)renderHourly(lastHourly.hourly,lastHourly.currentTime);
  }
@@ -566,7 +564,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
    const dot=i===0&&Number.isFinite(nowT)&&nowT>=lo-1&&nowT<=hi+1?'<b class="v2-d-now" style="left:'+Math.max(0,Math.min(100,(nowT-mn)/sp*100)).toFixed(1)+'%" title="Now"></b>':'';
    const rc=wet?DWL.rainColor(amtTxt?Math.max(amt,.01):amt):''; // trace rain is light blue, never the dry gray
    const dry=pop!==null&&pop<20&&!amtTxt; // only the crossed-out drop, centred across the whole rain column
-   r.innerHTML='<div class="v2-d-day"><b'+(i===0&&DWL.tonight()?' class="is-tonight"':'')+'>'+(i===0?(DWL.tonight()?'Tonight':'Today'):v2Esc(day))+'</b><span>'+v2Esc(date)+'</span></div><div class="v2-d-ic">'+ic+'</div><div class="v2-d-cond">'+v2Esc(cond)+'</div>'
+   r.innerHTML='<div class="v2-d-day"><b>'+(i===0?'Today':v2Esc(day))+'</b><span>'+v2Esc(date)+'</span></div><div class="v2-d-ic">'+ic+'</div><div class="v2-d-cond">'+v2Esc(cond)+'</div>'
     +(dry?'<div class="v2-d-rain v2-d-dry" role="img" aria-label="'+pop+'% chance of rain"><i class="v2-d-drop" aria-hidden="true">'+V2_DRY+'</i></div>'
     :'<div class="v2-d-rain"'+(rc?' style="--rain-amt:'+rc+'"':'')+'><span class="v2-d-pop">'+(pop!==null?pop+'%':'')+'</span>'
     +'<i class="v2-d-drop" aria-hidden="true">'+(pop===null?'':V2_DROP)+'</i>'
@@ -574,7 +572,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
     +'<div class="v2-d-lo" style="color:'+v2Temp(lo)+'">'+fmt(lo)+'</div><div class="v2-d-bar" aria-hidden="true"><i style="left:'+a.toFixed(1)+'%;right:'+(100-b).toFixed(1)+'%;background:linear-gradient(90deg,'+v2Temp(lo)+','+v2Temp(hi)+')"></i>'+dot+'</div>'
     +'<div class="v2-d-hi" style="color:'+v2Temp(hi)+'">'+fmt(hi)+'</div>';
    r.classList.add('v2-d');r.dataset.hi=hi;r.dataset.lo=lo;
-   r.setAttribute('aria-label',(i===0?(DWL.tonight()?'Tonight':'Today'):day)+' '+date+': '+cond+', high '+fmt(hi)+', low '+fmt(lo)+(pop!==null?', '+pop+'% chance of rain':''));});
+   r.setAttribute('aria-label',(i===0?'Today':day)+' '+date+': '+cond+', high '+fmt(hi)+', low '+fmt(lo)+(pop!==null?', '+pop+'% chance of rain':''));});
   // Holiday highlight (e.g. Christmas): the rows were just rebuilt, so tag them again from their date labels.
   try{if(window.DWL&&DWL.markHolidays&&rows[0])DWL.markHolidays(rows[0].parentElement);}catch(e){}
  }
@@ -589,8 +587,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
   const hi=Number(row.dataset.hi),lo=Number(row.dataset.lo);
   let pop=Number.isFinite(d.precipitation_probability_max?.[i])?Math.min(100,Math.round(d.precipitation_probability_max[i]/10)*10):null;
   let total=Number.isFinite(d.precipitation_sum?.[i])?Math.max(0,d.precipitation_sum[i]):null;
-  // Today: the rest of the day, as the row shows (rain earlier this morning isn't in the forecast anymore).
-  if(i===0&&row.dataset.pop!==''&&row.dataset.pop!=null){pop=Number(row.dataset.pop);const ra=Number(row.dataset.amt);if(Number.isFinite(ra))total=ra;}
+  // The detail shares the full calendar-day amount shown on its daily row.
   const cond=row.querySelector('.v2-d-cond')?.textContent||'',iconHtml=row.querySelector('.v2-d-ic')?.innerHTML||'';
   const out={hol:row.dataset.holiday||'',date,hi,lo,pop,total,cond,iconHtml,slots:[],m:{}};
   const dt=new Date(date+'T12:00:00');out.title=dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});out.long=dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
@@ -599,14 +596,15 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
    if(idx.length>=6){
     const T=fitToDaily(H),nowH=i===0?new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',hourCycle:'h23'})*1:-1;
     const clampT=v=>Number.isFinite(hi)&&Number.isFinite(lo)?Math.max(lo,Math.min(hi,v)):v;
-    const left=i===0&&row.dataset.rest?idx.filter(k=>+H.time[k].slice(11,13)>=nowH):idx; // today's amount covers the hours left, so only those share it out
-    const hsum=left.reduce((a,k)=>a+Math.max(0,Number(H.precipitation?.[k])||0),0),scale=total!==null&&hsum>0.004?total/hsum:(total===0?0:1);
+    const left=i===0?idx.filter(k=>+H.time[k].slice(11,13)>=nowH):idx;
+    // Today's remaining hours must not be inflated to the full-day model precipitation total.
+    const hsum=left.reduce((a,k)=>a+Math.max(0,Number(H.precipitation?.[k])||0),0),scale=i===0?1:total!==null&&hsum>0.004?total/hsum:(total===0?0:1);
     // Every 2 hours (1 AM, 3 AM … 11 PM); each slot covers its 2 hours. Today starts at the current slot.
     const cloud=easedCloud(H,i===0?idx.find(k=>+H.time[k].slice(11,13)>=nowH)??-1:-1); // today's next hours start from the observed sky
     for(const k of idx){const h=+H.time[k].slice(11,13);if(h%2!==1)continue;if(i===0&&h+2<=nowH)continue;
      const win=[k,k+1].filter(j=>j<H.time.length&&H.time[j].slice(0,10)===date);
      const pops=win.map(j=>Number(H.precipitation_probability?.[j])).filter(Number.isFinite);let ch=pops.length?Math.max(...pops):NaN;
-     if(Number.isFinite(ch)){ch=Math.round(ch/10)*10;if(pop!==null)ch=Math.min(ch,pop);}
+     if(Number.isFinite(ch)){ch=Math.round(ch/10)*10;if(i!==0&&pop!==null)ch=Math.min(ch,pop);}
      const amt=win.filter(j=>left.includes(j)).reduce((a,j)=>a+Math.max(0,Number(H.precipitation?.[j])||0),0)*scale;
      const gusts=win.map(j=>Number(H.wind_gusts_10m?.[j])).filter(Number.isFinite);
      const ccs=win.map(j=>cloud[j]).filter(Number.isFinite),cc=ccs.length?ccs.reduce((a,b)=>a+b,0)/ccs.length:NaN,raw=H.weather_code?.[k];
@@ -646,7 +644,10 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
  // 1-3 plain sentences from the numbers, most important first: rain, wind, temperature change, sky trend.
  function v2Story(o,i){
   const s=[],m=o.m,when=(a,b)=>a===undefined?'':a<=3&&b>=21?'on and off through the day':'between '+v2Hr(a)+' and '+v2Hr(b);
-  if(o.pop!==null&&o.pop>=20){
+  if(i===0&&o.pop!==null&&o.pop>=20&&o.total!==null){
+   s.push('The full-day forecast calls for '+(o.total<0.01?'little accumulation':v2Words(o.total)+' of rain')+'.');
+   if(m.rainFrom!==undefined)s.push('Additional rain is most likely '+when(m.rainFrom,m.rainTo)+'.');
+  }else if(o.pop!==null&&o.pop>=20){
    const amt=o.total!==null&&o.total>=0.01?v2Words(o.total):'';
    // A likely trace: say how little, and what the daytime sky does.
    if(o.pop>=60&&o.total!==null&&o.total<0.05){const a=m.rainFrom,b=m.rainTo,sky=m.sky||'';
@@ -817,11 +818,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
   return elev>-0.833;
  }
  // Latest station reading and live sky, used to anchor the first hours of the strip to reality.
- let lastObs=null,lastSky=null,lastHourly=null,barsToday=null;
- // The rows' own amounts, added up; today is the amount its row shows (the hours still ahead).
- let rainDays=null;
- function rainTotal(){if(!rainDays||rainDays.city!==city)return;const a=[...rainDays.sums];if(barsToday&&barsToday.city===city&&barsToday.date===rainDays.dates[0]&&Number.isFinite(a[0]))a[0]=barsToday.inches;DWL.rainSummary(el('public-days'),rainDays.dates,a);}
- function applyBarsToday(){if(!barsToday||barsToday.city!==city)return;const a=document.querySelector('#public-days .dwl-day.is-today .dwl-day-amount');if(a&&!(V2&&barsToday.text==='0.00″')){a.textContent=barsToday.text;const c=DWL.rainColor(Math.max(barsToday.inches,barsToday.text==='0.00″'?0:.01));if(c)a.closest('.v2-d-rain,.dwl-day-rain')?.style.setProperty('--rain-amt',c);}}
+ let lastObs=null,lastSky=null,lastHourly=null;
  // Sky words for 'now' from the hourly series already on screen (published blend), when live sky is unavailable.
  function publishedSky(chosen){
   const h=lastHourly&&lastHourly.city===chosen?lastHourly.hourly:null;if(!h?.time)return '';
@@ -1099,16 +1096,10 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
     if(d.sun)card.innerHTML='<span class="public-hour-day">'+d.day+'</span><strong>'+d.hour+'</strong><div class="public-hour-icon">'+SUN_ICON[d.sun]+'</div><strong class="public-hour-sunlabel">'+(d.sun==='rise'?'Sunrise':'Sunset')+'</strong>';else card.innerHTML='<span class="public-hour-day">'+d.day+'</span><strong>'+d.hour+'</strong><div class="public-hour-icon">'+d.icon+'</div><strong class="public-hour-temp">'+d.temp+'</strong>'+d.rain+d.wind;host.appendChild(card);
     const q=document.createElement('div');q.className='public-hour-qpf';q.setAttribute('aria-hidden','true');q.innerHTML=qpfBar(d);host.appendChild(q);});
   }
-  // The 10-day Today amount: the hours left until midnight, taken 3 at a time (2 in the older layout) and counted when
-  // their highest chance is 20%+, added up before rounding so several light hours are not lost.
-  const todayKey=ptDate(),grp=V2?3:2;let barSum=0,chanceToday=false;
-  for(let i=start;hourly.time[i]?.slice(0,10)===todayKey;i+=grp){const ks=Array.from({length:grp},(_,n)=>i+n),ch=ks.map(k=>Number(shown.precipitation_probability?.[k])).filter(Number.isFinite);
-   if(!ch.length||Math.round(Math.max(...ch)/10)*10<20)continue;chanceToday=true;
-   barSum+=ks.filter(k=>hourly.time[k]?.slice(0,10)===todayKey).reduce((a,k)=>a+Math.max(0,Number(hourly.precipitation?.[k])||0),0);}
-  barsToday={city,date:todayKey,inches:barSum,text:barSum<0.01&&chanceToday?'<0.01″':barSum.toFixed(2)+'″'};applyBarsToday();rainTotal();
+  // The hourly strip shows upcoming precipitation only; daily guidance is independent.
   if(window.dwlRadarSync)window.dwlRadarSync(hourly,currentTime);
   try{wearGuide(shown,currentTime);}catch(e){console.warn('What to Wear unavailable',e)}
-  // Rain started or stopped: the 10-day's Today row follows the same chances.
+  // Refresh the daily view when observed rain changes, without overriding calendar-day rainfall.
   if(lastDaily&&lastDaily.city===city&&daysRainKey!==rainKey(hourly)){daysRainKey=rainKey(hourly);renderDays(lastDaily.d,lastDaily.feed,lastDaily.hourly);}
   if(!(el('public-current-condition')?.textContent||'').trim()||/Loading current/.test(el('public-current-condition')?.textContent||'')){const w=lastSky&&lastSky.city===city?skyWords(lastSky):publishedSky(city);if(w)set('public-current-condition',w);}
  }
