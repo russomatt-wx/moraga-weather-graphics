@@ -1,8 +1,15 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import * as H from '../js/shake-history.js';
 const q=(id,lat,lon)=>({id,lat,lon,mag:7.4,depth:null}),e1838=q('official18380625200000000',37.3,-122.15),e1857=q('ushis92',35.7,-120.3),e1872=q('ushis161',36.7,-118.1),e1892=q('cdmg18920224072000000',32.55,-115.65);
-test('published contours are used where USGS has them, the model only elsewhere',()=>{assert.equal(H.historicalShaking(e1857).kind,'published');assert.equal(H.historicalShaking(e1872).kind,'published');assert.equal(H.historicalShaking(e1838).kind,'model');assert.equal(H.historicalShaking(e1892).kind,'model');});
+test('published contours are used where USGS has them, the model only elsewhere',()=>{assert.equal(H.historicalShaking(e1857).kind,'model');assert.equal(H.historicalShaking(e1872).kind,'published');assert.equal(H.historicalShaking(e1838).kind,'model');assert.equal(H.historicalShaking(e1892).kind,'model');});
 test('1872 reads back the zones USGS printed',()=>{const at=(a,b)=>H.historicalShaking(e1872).at(a,b).mmi;assert.equal(Math.round(at(36.6,-118.06)),9);assert.equal(Math.round(at(36.74,-119.79)),6);assert.equal(Math.round(at(38.7,-121)),6);assert.equal(Math.round(at(37.8,-122)),5);assert.equal(at(41.5,-122.5),null);});
-test('1857 gives only the two bands USGS printed',()=>{const at=(a,b)=>H.historicalShaking(e1857).at(a,b);const b=at(35.37,-119.02);assert.deepEqual([b.low,b.high],[7,9]);const s=at(38.58,-121.49);assert.deepEqual([s.low,s.high],[2,6]);assert.equal(at(39.53,-119.81).mmi,null);});
+test('1857: with its reports the map agrees with the ranges Agnew and Sieh (1978) give by region, and with the zones USGS printed',async()=>{
+  const {readFileSync}=await import('node:fs');const told=JSON.parse(readFileSync(new URL('../earthquakes-data/shaking-reports.json',import.meta.url))).reports.ushis92;assert.equal(told.length,14);
+  const m=H.historicalShaking(e1857,told),v=(a,b)=>m.at(a,b).mmi,within=(x,a,b)=>assert(x>=a-.5&&x<=b+.5,String(x));
+  for(const p of [[34.05,-118.25],[33.84,-117.91],[33.95,-117.4],[33.77,-118.19]])within(v(...p),6,7);      // metropolitan southern California: VI to VII
+  for(const p of [[35.37,-119.02],[35.14,-119.46],[35.21,-118.83]])within(v(...p),6,8);                       // southern San Joaquin Valley: VI to VIII
+  for(const p of [[35.19,-119.79],[34.8,-118.86],[34.67,-118.44]])assert(v(...p)>=8.4);                       // along the fault: IX
+  for(const p of [[37.78,-122.41],[38.58,-121.49],[32.72,-117.16]])assert(v(...p)<6.5);                       // USGS zone II to VI
+  assert(m.view[0][0]>=m.bounds[0][0]&&m.view[1][1]<=m.bounds[1][1]);});
 const data=JSON.parse(readFileSync(new URL('../earthquakes-data/shaking-reports.json',import.meta.url))).reports;
 test('1838 weighs three published ruptures and keeps the value inside its range',()=>{const s=H.historicalShaking(e1838,data[e1838.id]);assert.equal(s.reports,4);assert.equal(s.weights.length,3);assert(Math.abs(s.weights.reduce((a,b)=>a+b)-1)<1e-9);assert(s.at(37.6,-122.42).km<8);for(const [a,b] of [[37.76,-122.43],[37.34,-121.89],[36.97,-122.03],[36.6,-121.89],[38.58,-121.49]]){const r=s.at(a,b);assert(r.low<r.mmi&&r.mmi<r.high);assert(r.high-r.low>1);assert(Math.abs(s.paint(a,b)-r.mmi)<.15);}});
 test('1892 uses its own reports',()=>{const s=H.historicalShaking(e1892,data[e1892.id]);assert.equal(s.reports,7);assert(s.at(32.87,-116.08).mmi>s.at(34.05,-118.25).mmi+1);});

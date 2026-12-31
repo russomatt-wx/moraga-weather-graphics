@@ -1,14 +1,11 @@
 /* Shaking for large historical quakes that have no official USGS ShakeMap. docs/EARTHQUAKE_HISTORICAL_SHAKING.md
    Two sources, in this order: USGS's own published intensity contours, then a finite-rupture model along a rupture named in the literature.
    Every entry is written by hand from a source. Nothing here is worked out from an epicenter being close to a fault: a quake that is not listed gets no map. */
-import { kmBetween, learn, spread, softness, paintable, REFERENCE_VS } from './shake-estimate.js?v=5';
+import { kmBetween, learn, spread, softness, paintable, REFERENCE_VS } from './shake-estimate.js?v=6';
 const RAD = Math.PI / 180, KM = 6371 * RAD;
 
-// Stover & Coffman (1993), USGS Professional Paper 1527, figures 13 and 14, traced by hand. [lat, lon]
+// Stover & Coffman (1993), USGS Professional Paper 1527, figure 14, traced by hand. [lat, lon]
 export const PUBLISHED = {
-  ushis92: { figure: 13, bands: [
-    { from: 2, to: 6, ring: [[38.94,-122.68],[39.21,-122.35],[39.37,-121.96],[39.39,-121.73],[39.29,-121.46],[39.11,-121.27],[38.79,-121.1],[38.4,-120.9],[38.04,-120.67],[37.71,-120.35],[37.41,-119.95],[37.26,-119.36],[37.14,-118.59],[36.98,-117.67],[36.88,-116.85],[36.68,-115.99],[36.45,-115.34],[36.22,-114.92],[35.99,-114.64],[35.54,-114.31],[35.13,-114.08],[34.68,-113.92],[34.2,-113.9],[33.64,-113.98],[33.08,-114.1],[32.44,-114.31],[31.89,-114.63],[31.56,-115.02],[31.27,-115.43],[31.26,-115.51],[31.24,-115.67],[31.21,-115.91],[31.16,-116.22],[31.18,-116.51],[31.26,-116.77],[31.4,-117.0],[31.6,-117.2],[31.81,-117.39],[32.02,-117.58],[32.24,-117.76],[32.46,-117.94],[32.67,-118.14],[32.86,-118.36],[33.02,-118.61],[33.17,-118.89],[33.31,-119.18],[33.44,-119.49],[33.55,-119.83],[33.65,-120.17],[33.79,-120.48],[33.98,-120.73],[34.21,-120.92],[34.49,-121.08],[34.77,-121.26],[35.07,-121.47],[35.39,-121.71],[35.71,-121.99],[36.02,-122.23],[36.31,-122.44],[36.58,-122.62],[36.83,-122.77],[37.08,-122.92],[37.33,-123.08],[37.58,-123.23],[37.83,-123.38],[38.05,-123.49],[38.25,-123.56],[38.43,-123.6],[38.57,-123.6],[38.7,-123.54],[38.79,-123.43],[38.85,-123.25],[38.89,-123.03],[38.91,-122.85],[38.93,-122.74]] },
-    { from: 7, to: 9, ring: [[36.91,-120.73],[36.86,-121.08],[36.69,-121.28],[36.42,-121.36],[36.07,-121.18],[35.6,-120.88],[35.13,-120.36],[34.82,-119.95],[34.56,-119.63],[34.22,-119.34],[34.07,-119.1],[34.01,-118.8],[34.06,-118.51],[34.1,-118.21],[34.05,-117.87],[34.06,-117.58],[34.15,-117.32],[34.31,-117.16],[34.55,-117.12],[34.79,-117.18],[35.03,-117.35],[35.17,-117.57],[35.35,-118.02],[35.51,-118.57],[35.63,-119.02],[35.8,-119.33],[36.03,-119.56],[36.3,-119.69],[36.6,-119.87],[36.79,-120.11],[36.91,-120.42]] } ]},
   ushis161: { figure: 14, bands: [
     { from: 5, to: 5, ring: [[40.26,-122.01],[40.13,-122.32],[39.95,-122.45],[39.48,-122.55],[38.88,-122.62],[38.11,-122.61],[37.16,-122.51],[36.58,-122.28],[35.99,-121.89],[35.13,-121.2],[34.48,-120.61],[34.0,-119.95],[33.42,-119.01],[32.96,-118.16],[32.67,-117.37],[32.57,-116.62],[32.64,-116.01],[32.95,-115.52],[33.53,-115.08],[34.18,-114.71],[34.9,-114.44],[35.74,-114.23],[36.65,-114.12],[37.5,-114.11],[38.23,-114.22],[38.97,-114.37],[39.64,-114.6],[40.19,-114.89],[40.63,-115.3],[40.86,-115.77],[40.94,-116.24],[40.9,-116.8],[40.75,-117.44],[40.55,-118.0],[40.22,-118.48],[39.83,-119.03],[39.59,-119.5],[39.49,-119.81],[39.55,-120.2],[39.82,-120.67],[40.13,-121.3],[40.25,-121.66]] },
     { from: 6, to: 6, ring: [[39.33,-121.28],[39.23,-121.55],[39.05,-121.64],[38.73,-121.63],[38.2,-121.55],[37.57,-121.36],[37.01,-121.05],[36.36,-120.63],[35.68,-120.03],[34.96,-119.36],[34.44,-118.78],[34.1,-118.27],[33.98,-117.91],[33.95,-117.58],[33.99,-117.14],[34.21,-116.73],[34.56,-116.39],[34.97,-116.11],[35.39,-115.94],[35.93,-115.77],[36.59,-115.62],[37.31,-115.56],[38.04,-115.57],[38.65,-115.63],[39.07,-115.73],[39.3,-115.92],[39.4,-116.26],[39.33,-116.77],[39.07,-117.4],[38.78,-118.03],[38.56,-118.65],[38.49,-119.35],[38.57,-119.96],[38.84,-120.5],[39.13,-120.82],[39.29,-121.05]] },
@@ -19,12 +16,16 @@ export const PUBLISHED = {
 // Ruptures named in the literature, each with the magnitude its authors give. The reports decide how much each one counts.
 // Lines follow the UCERF3 and Villegas traces in the GEM Global Active Faults database (CC BY-SA 4.0).
 const SAN_ANDREAS = [[37.700, -122.523], [37.678, -122.502], [37.624, -122.445], [37.515, -122.356], [37.423, -122.266], [37.352, -122.202], [37.317, -122.166], [37.279, -122.116], [37.222, -122.054], [37.175, -122.002], [37.158, -121.976], [37.094, -121.887], [37.058, -121.820], [37.023, -121.764], [36.987, -121.730], [36.933, -121.665], [36.905, -121.617], [36.845, -121.535]], HAYWARD = [[37.87,-122.251],[37.84,-122.224],[37.81,-122.199],[37.78,-122.177],[37.75,-122.152],[37.73,-122.136],[37.7,-122.112],[37.67,-122.079],[37.64,-122.051],[37.61,-122.019],[37.58,-121.99],[37.55,-121.968],[37.52,-121.942],[37.49,-121.918]],
+  SOUTH_SAN_ANDREAS = [[36.003, -120.561], [35.752, -120.3], [35.533, -120.087], [35.414, -119.97], [35.314, -119.866], [35.161, -119.707], [35.047, -119.558], [34.988, -119.471], [34.944, -119.403], [34.916, -119.363], [34.864, -119.21], [34.829, -119.03], [34.808, -118.89], [34.773, -118.767], [34.698, -118.509], [34.548, -118.104], [34.403, -117.754], [34.316, -117.549], [34.271, -117.451], [34.233, -117.389], [34.173, -117.274], [34.15, -117.222]],
   LAGUNA_SALADA = [[32.707, -115.916], [32.664, -115.907], [32.640, -115.877], [32.600, -115.791], [32.579, -115.750], [32.563, -115.719], [32.536, -115.678], [32.507, -115.642], [32.495, -115.625], [32.470, -115.638]], north = lat => SAN_ANDREAS.filter(p => p[0] >= lat);
 export const RUPTURES = {
   official18380625200000000: [
     { mag: 6.8, line: north(37.2) },      // Peninsula only: Bakun 1999; USGS OFR 03-214
     { mag: 7.1, line: north(36.98) },     // to Hazel Dell: Streig et al. 2014
     { mag: 7.4, line: SAN_ANDREAS } ],    // to San Juan Bautista: Toppozada et al. 2002
+  ushis92: [                              // 1857: Parkfield to Wrightwood (Professional Paper 1527), or on to San Bernardino (Sieh 1978)
+    { mag: 7.9, line: [...SOUTH_SAN_ANDREAS.filter(p => p[1] < -117.6), [34.34, -117.6]] },
+    { mag: 7.9, line: SOUTH_SAN_ANDREAS } ],
   ushis139: [                             // 1868, Hayward fault
     { mag: 6.5, line: HAYWARD.filter(p => p[0] < 37.74) },   // San Leandro to Warm Springs, where slip was seen; size: Hough & Martin 2015
     { mag: 6.8, line: HAYWARD.filter(p => p[0] < 37.74) },
@@ -37,7 +38,7 @@ export const NOT_SETTLED = {
 };
 
 /* Finite-rupture model: magnitude, distance to the broken fault and ground. Fitted to 18 quakes of M6.4-7.9 with mapped ruptures and their reports. */
-const M = [6.6072, .5313, -1.3411, .1078, -.5006], DEPTH = 8, PAD_KM = 150;
+const M = [6.6072, .5313, -1.3411, .1078, -.5006], DEPTH = 8, PAD_KM = 150, REACH_KM = 280, FAINT = 4.3;
 export function ruptureMMI(mag, km, vs = REFERENCE_VS) {
   const r = Math.hypot(km, DEPTH);
   return Math.min(10, Math.max(1, M[0] + M[1] * (mag - 7) + M[2] * Math.log(r / 20) + M[3] * r / 100 + M[4] * softness(vs)));
@@ -65,13 +66,12 @@ const around = (points, km) => {
 };
 
 function fromPublished(event, p) {
-  const closed = p.bands.map(b => [...b.ring, b.ring[0]]), wide = p.bands.some(b => b.to > b.from);
+  const closed = p.bands.map(b => [...b.ring, b.ring[0]]);
   const at = (lat, lon) => {
     const km = kmBetween(event.lat, event.lon, lat, lon); let i = p.bands.length - 1;
     while (i >= 0 && !inside(p.bands[i].ring, lat, lon)) i--;
     if (i < 0) return { mmi: null, km };
     const b = p.bands[i];
-    if (wide) return { mmi: (b.from + b.to) / 2, low: b.from, high: b.to, km };        // a band is all USGS gives: one color, no made-up detail
     const out = kmToLine(closed[i], lat, lon), into = closed[i + 1] ? kmToLine(closed[i + 1], lat, lon) : Math.max(out, 20);
     return { mmi: b.from - .5 + Math.min(.999, out / (out + into || 1)), km };
   };
@@ -80,10 +80,13 @@ function fromPublished(event, p) {
 function fromRupture(cases, reports, ground) {
   const all = cases.map(c => { const curve = (lat, lon) => ruptureMMI(c.mag, kmToLine(c.line, lat, lon), ground(lat, lon)); return { ...c, curve, known: learn(curve, reports) }; });
   const top = Math.max(...all.map(c => c.known.fit)), sum = all.reduce((t, c) => t + Math.exp(c.known.fit - top), 0); for (const c of all) c.weight = Math.exp(c.known.fit - top) / sum;
-  const longest = all.at(-1).line, bounds = around(longest, PAD_KM), clamp = v => Math.min(10, Math.max(1, v));
+  const longest = all.at(-1).line, best = all.reduce((a, c) => c.weight > a.weight ? c : a), clamp = v => Math.min(10, Math.max(1, v));
+  // Painted out to where shaking turns light; the map opens on the nearer part.
+  let reach = PAD_KM; while (reach < REACH_KM && ruptureMMI(best.mag, reach) + best.known.all > FAINT) reach += 10;
+  const bounds = around(longest, reach), view = around(longest, PAD_KM);
   const parts = all.map(c => paintable(bounds, c.known.shift, (lat, lon, shift) => clamp(c.curve(lat, lon) + shift)));
   return {
-    kind: 'model', bounds, reports: all[0].known.n, weights: all.map(c => c.weight),
+    kind: 'model', bounds, view, reports: all[0].known.n, weights: all.map(c => c.weight),
     paint: (lat, lon) => all.reduce((t, c, i) => t + c.weight * parts[i](lat, lon), 0),
     at(lat, lon) {
       const v = all.map(c => clamp(c.curve(lat, lon) + c.known.shift(lat, lon))), mmi = v.reduce((t, x, i) => t + all[i].weight * x, 0);

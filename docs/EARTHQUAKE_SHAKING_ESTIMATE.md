@@ -12,7 +12,7 @@ An official USGS ShakeMap is always shown when one exists. It is built from inst
    from intensity V up it is about zero.
 
 ## Data
-- `earthquakes-data/shaking-reports.json`: 1,204 quakes, 30,376 reports. NOAA NCEI/WDS U.S. Earthquake Intensity Database 1638-1985 (public domain), matched on time
+- `earthquakes-data/shaking-reports.json`: 1,205 quakes, 30,390 reports. NOAA NCEI/WDS U.S. Earthquake Intensity Database 1638-1985 (public domain), matched on time
   and place, and USGS Did You Feel It for 157 later quakes. NOAA pins some towns to the middle of their county: 1,815 rows were moved to the town, 747 doubtful rows dropped.
 - `earthquakes-data/shaking-ground.png`: Vs30 from the grids of 45 official ShakeMaps, 1/60 degree, 32 steps.
 

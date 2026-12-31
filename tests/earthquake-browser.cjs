@@ -36,7 +36,9 @@ const checkNav=async(page,width)=>{
   }
   const initial=await page.locator('#eq-count').innerText();
   const legend=await page.locator('#eq-mag-legend [data-example-mag]').evaluateAll(nodes=>nodes.map(n=>({m:Number(n.dataset.exampleMag),w:n.getBoundingClientRect().width,color:getComputedStyle(n).backgroundColor})));
-  assert(legend.every(x=>Math.abs(x.w-2*Math.max(3,Math.min(22,2.6+.62*Math.exp(.41*x.m))))<.15),JSON.stringify(legend));assert.equal(new Set(legend.map(x=>x.color)).size,6);
+  const full=m=>2*Math.max(3,Math.min(22,2.6+.62*Math.exp(.41*m)));
+  // Statewide, dots below M7 are 10 to 28% under full size (never under 6 px); M7+ are full size.
+  assert(legend.every(x=>x.m>=7?Math.abs(x.w-full(x.m))<.15:x.w>=Math.max(6,.71*full(x.m))&&x.w<full(x.m)),JSON.stringify(legend));assert.equal(new Set(legend.map(x=>x.color)).size,6);
   // Tapping the already selected map dot must show an immediately visible date
   // and the correct magnitude, not silently change to an overlapping fault.
   const tapSelected=async()=>{await page.evaluate(()=>window.scrollTo(0,0));const path=page.locator('#eq-map .leaflet-selected-pane .leaflet-interactive').last();await path.waitFor({state:'visible'});const b=await path.boundingBox();if(name==='desktop')await page.mouse.click(b.x+b.width/2,b.y+b.height/2);else await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);await page.locator('.eq-event-popup').waitFor({state:'visible'});};

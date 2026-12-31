@@ -14,3 +14,6 @@ test('ground grid: blends between cells, water outside',()=>{const g=groundFrom(
 test('colors are the USGS scale at whole intensities',()=>{assert.deepEqual(E.mmiColor(1),[255,255,255]);assert.deepEqual(E.mmiColor(6),[255,255,0]);assert.deepEqual(E.mmiColor(10),[200,0,0]);});
 test('a USGS map color reads back as its intensity, and drawn lines do not',()=>{for(let m=1;m<=10;m+=.25)assert(Math.abs(E.mmiFromColor(...E.mmiColor(m))-m)<.02,m);assert.equal(E.mmiFromColor(0,0,0),null);assert.equal(E.mmiFromColor(120,120,120),null);});
 test('names follow the USGS scale',()=>{assert.equal(E.romanMMI(6.4),'VI');assert.equal(E.shakingWord(7),'Very strong');assert.equal(E.feelsLike(7),'Hard to stand');assert.equal(E.feelsLike(1),'Not felt');assert.equal(E.damageWord(4),'No damage');assert.equal(E.damageWord(8),'Moderate to heavy damage');});
+
+test('a painted map fades to nothing at its frame',()=>{const n=21,g=Float32Array.from({length:n*n},(_,k)=>8-Math.hypot(k%n-10,Math.floor(k/n)-10)/3);const cut=E.fadeFrom(g,n);assert(cut>=g[0]&&cut<=g[10]);
+  assert.equal(E.fadeFrom(Float32Array.from([NaN,NaN,NaN,NaN,5,NaN,NaN,NaN,NaN]),3),5);});

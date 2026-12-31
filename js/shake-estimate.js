@@ -109,19 +109,27 @@ export function paintable(bounds, shift, mix, n = 48) {
   };
 }
 // Any shaking map as a Web Mercator picture. `at(lat, lon)` gives an intensity, or null where there is none.
+// Colors fade out toward the weakest shaking found along the frame, so the map ends where the shaking does and not in a box.
 export function paintShaking(bounds, at, size = 420) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d'), img = g.createImageData(size, size), [[south, west], [north, east]] = bounds;
+  const g = canvas.getContext('2d'), img = g.createImageData(size, size), [[south, west], [north, east]] = bounds, seen = new Float32Array(size * size);
   const merc = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)), top = merc(north), span = top - merc(south);
   for (let y = 0; y < size; y++) {
     const lat = (2 * Math.atan(Math.exp(top - (y + .5) / size * span)) - Math.PI / 2) / RAD;
-    for (let x = 0; x < size; x++) {
-      const mmi = at(lat, west + (x + .5) / size * (east - west));
-      if (!Number.isFinite(mmi)) continue;
-      const i = (y * size + x) * 4, [r, gr, b] = mmiColor(mmi);
-      img.data[i] = r; img.data[i + 1] = gr; img.data[i + 2] = b; img.data[i + 3] = 255;
-    }
+    for (let x = 0; x < size; x++) seen[y * size + x] = at(lat, west + (x + .5) / size * (east - west)) ?? NaN;
+  }
+  const cut = fadeFrom(seen, size);
+  for (let k = 0; k < seen.length; k++) {
+    if (!Number.isFinite(seen[k])) continue;
+    const t = clamp((seen[k] - cut) / .7, 0, 1), i = k * 4, [r, gr, b] = mmiColor(seen[k]);
+    img.data[i] = r; img.data[i + 1] = gr; img.data[i + 2] = b; img.data[i + 3] = 255 * t * t * (3 - 2 * t);
   }
   g.putImageData(img, 0, 0);
   return canvas;
+}
+export function fadeFrom(seen, size) {
+  const rim = [], all = size * (size - 1);
+  for (let i = 0; i < size; i++) rim.push(seen[i], seen[all + i], seen[i * size], seen[i * size + size - 1]);
+  const v = rim.filter(Number.isFinite).sort((a, b) => a - b);
+  return v.length ? v[Math.floor(.9 * (v.length - 1))] : seen.reduce((m, x) => x < m ? x : m, 10);     // nothing at the rim: a drawn outline
 }

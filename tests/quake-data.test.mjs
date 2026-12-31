@@ -135,6 +135,11 @@ test('cartographic magnitude marker radius increases continuously inside magnitu
   for(let m=5;m<8;m++)assert(D.magnitudeMarkerRadius(m+1)/D.magnitudeMarkerRadius(m)>1.3);
   assert.equal(D.magnitudeMarkerRadius(-2)<3.1,true);assert.equal(D.magnitudeMarkerRadius(null),3);
   assert.equal(D.magnitudeMarkerRadius(20),22);
+  // Statewide: M5 to M6 about 28% smaller, M7+ unchanged, still increasing; full size again when zoomed in.
+  const wide=[...Array(64)].map((_,i)=>D.magnitudeMarkerRadius(2+i/10,6));assert(wide.every((r,i)=>i===0||r>wide[i-1]));
+  for(const m of [5,5.5,6,6.5])assert(Math.abs(D.magnitudeMarkerRadius(m,6)/D.magnitudeMarkerRadius(m,10)-.72)<.001);
+  assert.equal(D.magnitudeMarkerRadius(7.1,6),D.magnitudeMarkerRadius(7.1,10));
+  assert(D.magnitudeMarkerRadius(6,8)>D.magnitudeMarkerRadius(6,7));
   assert.equal(new Set([2.9,3,4,5,6,7].map(D.magnitudeMarkerColor)).size,6);
   assert.equal(D.magnitudeMarkerColor(4),'#f7dc6f');assert.equal(D.magnitudeMarkerColor(7),D.magnitudeMarkerColor(8.2));
   for(const m of [4,5,6,7])assert.equal(D.magnitudeMarkerColor(m),D.magnitudeMarkerColor(m+.9));

@@ -318,12 +318,16 @@ export function sameRecentEvents(a,b){
 // reported earthquake magnitude. It is deliberately not physical energy,
 // rupture size, shaking intensity, or a radius of earthquake impacts.
 // From M5 up, each whole magnitude is about 1.35-1.4 times as wide as the one below, in Recent and History alike.
-export function magnitudeMarkerRadius(magnitude){
+// Below M7 the dots are drawn smaller on a statewide map, so faults and names stay readable, and reach full size by zoom 10.
+export function magnitudeMarkerRadius(magnitude,zoom=10){
   if(!Number.isFinite(magnitude))return 3;
-  return Math.max(3,Math.min(22,2.6+.62*Math.exp(.41*magnitude)));
+  const full=2.6+.62*Math.exp(.41*magnitude);
+  const wide=magnitude>=7?1:magnitude>6.7?.72+.28*(magnitude-6.7)/.3:.72+.18*Math.max(0,Math.min(1,(5-magnitude)/2.5));
+  const near=Math.max(0,Math.min(1,((Number.isFinite(zoom)?zoom:6)-6.5)/3.5));
+  return Math.max(3,Math.min(22,full*(wide+(1-wide)*near)));
 }
-// One color per whole magnitude: cool below 4, then yellow, orange, red and, from 7, violet.
-export const MAGNITUDE_COLORS=[[7,'#c56cf5'],[6,'#ee4b48'],[5,'#f5973a'],[4,'#f7dc6f'],[3,'#35c0df'],[-Infinity,'#a5e9f0']];
+// One color per whole magnitude: ivory, lime, yellow, orange, red and, from 7, violet. No blue or cyan: those are the faults.
+export const MAGNITUDE_COLORS=[[7,'#c56cf5'],[6,'#ee4b48'],[5,'#f5973a'],[4,'#f7dc6f'],[3,'#a9d86e'],[-Infinity,'#efe8d2']];
 export function magnitudeMarkerColor(magnitude){
   if(!Number.isFinite(magnitude))return '#9eb0bd';
   return MAGNITUDE_COLORS.find(([from])=>magnitude>=from)[1];
