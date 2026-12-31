@@ -1,7 +1,7 @@
 /* Shaking for large historical quakes that have no official USGS ShakeMap. docs/EARTHQUAKE_HISTORICAL_SHAKING.md
    Two sources, in this order: USGS's own published intensity contours, then a finite-rupture model along a rupture named in the literature.
    Every entry is written by hand from a source. Nothing here is worked out from an epicenter being close to a fault: a quake that is not listed gets no map. */
-import { kmBetween, learn, spread, softness, paintable, REFERENCE_VS } from './shake-estimate.js?v=4';
+import { kmBetween, learn, spread, softness, paintable, REFERENCE_VS } from './shake-estimate.js?v=5';
 const RAD = Math.PI / 180, KM = 6371 * RAD;
 
 // Stover & Coffman (1993), USGS Professional Paper 1527, figures 13 and 14, traced by hand. [lat, lon]

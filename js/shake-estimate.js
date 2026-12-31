@@ -78,6 +78,9 @@ export function mmiFromColor(r, g, b) {
 export const romanMMI = mmi => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][Math.min(10, Math.max(1, Math.round(mmi)))];
 // USGS's expected damage at each intensity.
 export const damageWord = mmi => ['', 'No damage', 'No damage', 'No damage', 'No damage', 'Very light damage', 'Light damage', 'Moderate damage', 'Moderate to heavy damage', 'Heavy damage', 'Very heavy damage'][Math.min(10, Math.max(1, Math.round(mmi)))];
+// What people notice: the Modified Mercalli descriptions (USGS; Richter 1958; the last from the European scale), shortened.
+const FEEL = ['', 'Not felt', 'Barely noticed indoors', 'Like a passing truck', 'Like a heavy truck hitting the building', 'Everyone notices, many wake', 'Frightening, furniture moves', 'Hard to stand', 'Hard to steer a car', 'General panic', 'Throws people to the ground'];
+export const feelsLike = mmi => FEEL[Math.min(10, Math.max(1, Math.round(mmi)))];
 export const shakingWord = mmi => ['', 'Not felt', 'Weak', 'Weak', 'Light', 'Moderate', 'Strong', 'Very strong', 'Severe', 'Violent', 'Extreme'][Math.min(10, Math.max(1, Math.round(mmi)))];
 export function kmBetween(aLat, aLon, bLat, bLon) {
   const h = Math.sin((bLat - aLat) * RAD / 2) ** 2 + Math.cos(aLat * RAD) * Math.cos(bLat * RAD) * Math.sin((bLon - aLon) * RAD / 2) ** 2;
