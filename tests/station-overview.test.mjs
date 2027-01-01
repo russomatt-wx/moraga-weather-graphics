@@ -116,7 +116,7 @@ test('Records: rainfall by period totals the days and names the wettest',()=>{
   for(const name of ['Today','Yesterday','This week','This month','This year','Since Oct 1'])assert.ok(card.includes(name));
   assert.match(card,/0\.25<\/span>/); // yesterday
   assert.match(card,/1\.09<\/span>/); // yesterday and today together
-  assert.match(card,/<td>2<\/td><td>Dec 29<\/td><td>0\.84<\/td>/);
+  assert.match(card,/<td>2<\/td><td>12\/29<\/td><td>0\.84<\/td>/);
 });
 test('Records: a dry day shows no bar',()=>{
   const out=load({total:0}).vRecords(),card=out.slice(out.indexOf('Rainfall by period'));
@@ -127,7 +127,7 @@ test('Records: lowest light is the darkest finished day, never today',()=>{
   const api=load();api.S.daily.days=[{d:'2026-12-27',hi:56,lo:45,rain:0,src:'archive'},{d:'2026-12-28',hi:56,lo:45,rain:.25,src:'archive'}];
   api.S.months={'2026-12':{'2026-12-27':{solar:218.4,uv:2,gust:9},'2026-12-28':{solar:133.2,uv:1,gust:15}}};api.S._days=null;
   const out=api.vRecords(),rows=out.slice(out.indexOf('Wind and sunlight')).split('<tr>').slice(2);
-  assert.match(rows[2],/133<small>Dec 28/);          // this week
+  assert.match(rows[2],/133<small>12\/28/);          // this week
   assert.doesNotMatch(rows[0],/<small>/);             // today: one day, no dates
   assert.equal(rows[1].split('</td>').length,6);      // all five columns present
 });
@@ -135,7 +135,8 @@ test('Records: lowest light is the darkest finished day, never today',()=>{
 test('Records: temperature and rain both reach back to the first day',()=>{
   const api=load();api.S.daily.days=[{d:'2025-11-13',hi:99,lo:30,rain:3,src:'export'},...api.S.daily.days];api.S._days=null;
   const out=api.vRecords(),temp=out.slice(out.indexOf('Temperature range'),out.indexOf('Rainfall by period')),rain=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Wind and sunlight'));
-  assert.match(temp,/All time<\/td><td>Nov 13, 2025<\/td><td>Nov 13, 2025/);
-  assert.match(rain,/All time<\/td><td>3<\/td><td>Nov 13, 2025<\/td><td>3\.00/);
+  assert.match(temp,/30\.0<small>11\/13\/25<\/small>/);assert.match(temp,/99\.0<small>11\/13\/25<\/small>/);
+  assert.match(temp,/Today<\/span><span[^>]*>[\d.]+<\/span>/);
+  assert.match(rain,/All time<\/td><td>3<\/td><td>11\/13\/25<\/td><td>3\.00/);
   assert.match(rain,/4\.09<\/span>/);
 });

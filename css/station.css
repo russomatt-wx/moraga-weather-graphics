@@ -319,3 +319,6 @@ dialog h2 { font: 700 20px/1.3 var(--head); margin-bottom: 8px; } dialog h3 { fo
 @media (min-width: 560px) { .ranges.rains > div { grid-template-columns: 110px 1fr 54px; } }
 .peaks td { padding-top: 11px; padding-bottom: 11px; } .peaks td small { margin-top: 3px; }
 @media (max-width: 400px) { .tight th, .tight td { padding-left: 4px; padding-right: 4px; } .tight td:first-child, .tight th:first-child { padding-left: 0; } .tight td:last-child, .tight th:last-child { padding-right: 0; } }
+/* Temperature range: the day each high and low was set sits under its number. */
+.ranges.temps > div { grid-template-columns: 76px 52px 1fr 52px; min-height: 48px; } .ranges.temps .num:nth-child(n) { text-align: right; line-height: 1.25; } .ranges.temps small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--ink3); white-space: nowrap; }
+@media (min-width: 560px) { .ranges.temps > div { grid-template-columns: 110px 54px 1fr 54px; } }
