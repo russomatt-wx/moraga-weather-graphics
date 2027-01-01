@@ -11,7 +11,7 @@ function load({total=0.84,rate=0.35,stale=false,brief=true,wind=.5,dir=111,press
   // Export the pure rendering functions for a fixture only; skip startup network/UI.
   const cut=source.indexOf('  if (PREVIEW) { $(\'preview\')');
   assert.ok(cut>0);
-  vm.runInContext(source.slice(0,cut)+'\nwindow.__test={S, current, vOverview, vGraphs, vClimate};})();',ctx);
+  vm.runInContext(source.slice(0,cut)+'\nwindow.__test={S, current, vOverview, vGraphs, vClimate, days};})();',ctx);
   const api=window.__test,S=api.S;
   S.day={date:'2026-12-29',latest:{observed_utc:new Date(reading*60000).toISOString(),temp:50.2,dew:49.9,rh:99,press,wind,gust:1.1,dir,rate,total,solar:0,uv:0}};
   S.rows=[{t:reading-1440,temp:priorTemp},{t:reading-180,temp:50,dew:49.5,press:priorPress,wind:4,gust:16,rh:98,rain:.1,rate:.2,solar:188,uv:1,feels:50},{t:reading,temp:50.2,dew:49.9,press,wind,gust:1.1,dir,rh:99,rain:total==null?null:.2,rate,solar:0,uv:0,feels:50.2}];
@@ -101,4 +101,11 @@ test('conditions icon matches the Local page for every sky the feed can report',
     assert.equal(src(cond),want,text+(is_day?' day':' night'));
     assert.ok(fs.existsSync(new URL('../'+want.split('?')[0],import.meta.url)),want);
   }
+});
+
+test('whole-degree archive days take their tenths from the station summary, unless the two disagree',()=>{
+  const api=load();api.S.months={'2026-12':{'2026-12-28':{hi:55.9,lo:39.4}}};api.S._days=null;
+  const d=api.days().find(x=>x.d==='2026-12-28');
+  assert.equal(d.hi,55.9);assert.equal(d.lo,45);
+  assert.equal(api.S.daily.days[0].hi,56);
 });
