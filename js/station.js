@@ -258,7 +258,7 @@
   function reading(g) {
     var m = shown(g), W = win(set.period), rows = W.rows.filter(function (r) { return r.t >= W.t0 && r.t <= W.t1; }), c = current() || {}, D = inWindow(W), whole = D.filter(function (d) { return !d.partial && midnight(d.d) >= W.t0; }), long = set.period !== '24h';
     var vals = function (k) { return rows.map(function (r) { return r[k]; }).filter(ok); }, max = function (a) { a = a.filter(ok); return a.length ? Math.max.apply(null, a) : null; }, min = function (a) { a = a.filter(ok); return a.length ? Math.min.apply(null, a) : null; };
-    var U = function (v, d, u) { return ok(v) ? v.toFixed(d) + (u === '°' ? u : u ? '<small>' + u + '</small>' : '') : DASH; }, total = vals('rain').length ? vals('rain').reduce(function (a, b) { return a + b; }, 0) : null, last = days()[days().length - 1];
+    var U = function (v, d, u) { return ok(v) ? v.toFixed(d) + (u === '°' ? u : u ? '<small>' + u + '</small>' : '') : DASH; }, dp = S.day ? 1 : 0, total = vals('rain').length ? vals('rain').reduce(function (a, b) { return a + b; }, 0) : null, last = days()[days().length - 1];
     var every = W.long ? 'Hourly means' : S.day ? 'Ten-minute means, five-minute today' : 'Ten-minute means', o = { rows: W.rows, t0: W.t0, t1: W.t1, step: W.step }, x = { note: every };
     if (g === 'th') {
       var selected = thShown(), k = selected.indexOf('temp') !== -1 ? 'temp' : selected.indexOf('dew') !== -1 ? 'dew' : 'rh',
