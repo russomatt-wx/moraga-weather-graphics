@@ -111,7 +111,8 @@ test('whole-degree archive days take their tenths from the station summary, unle
 });
 
 test('Records: rainfall by period totals the days and names the wettest',()=>{
-  const out=load().vRecords(),card=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Peaks and totals'));
+  const out=load().vRecords(),card=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Peaks by period'));
+  assert.ok(out.includes('Peaks by period'));assert.doesNotMatch(out.slice(out.indexOf('Peaks by period')),/Rain<br>/);
   for(const name of ['Today','Yesterday','This week','This month','This year','Since Oct 1'])assert.ok(card.includes(name));
   assert.match(card,/0\.25<\/span>/); // yesterday
   assert.match(card,/1\.09<\/span>/); // yesterday and today together
