@@ -131,3 +131,11 @@ test('Records: lowest light is the darkest finished day, never today',()=>{
   assert.doesNotMatch(rows[0],/<small>/);             // today: one day, no dates
   assert.equal(rows[1].split('</td>').length,6);      // all five columns present
 });
+
+test('Records: temperature and rain both reach back to the first day',()=>{
+  const api=load();api.S.daily.days=[{d:'2025-11-13',hi:99,lo:30,rain:3,src:'export'},...api.S.daily.days];api.S._days=null;
+  const out=api.vRecords(),temp=out.slice(out.indexOf('Temperature range'),out.indexOf('Rainfall by period')),rain=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Wind and sunlight'));
+  assert.match(temp,/All time<\/td><td>Nov 13, 2025<\/td><td>Nov 13, 2025/);
+  assert.match(rain,/All time<\/td><td>3<\/td><td>Nov 13, 2025<\/td><td>3\.00/);
+  assert.match(rain,/4\.09<\/span>/);
+});
