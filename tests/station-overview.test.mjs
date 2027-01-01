@@ -141,3 +141,7 @@ test('Records: temperature and rain both reach back to the first day',()=>{
   assert.match(rain,/2025–26<\/td><td>1<\/td><td>11\/13<\/td><td>3\.00/);
   assert.doesNotMatch(rain,/4\.09/);
 });
+test('today\'s high and low cover every reading, even when the day summary lags',()=>{
+  const api=load();api.S.live={daily_date:'2026-12-29',daily_low_f:50.4,daily_high_f:52,observed_utc:'2026-12-30T02:20:00Z',temperature_f:50.2};api.S._days=null;
+  const d=api.days().at(-1);assert.equal(d.lo,50);assert.equal(d.hi,52);
+});
