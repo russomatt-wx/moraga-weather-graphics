@@ -449,12 +449,16 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
    if(i>=1&&!wet){const hs=lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly,sk=DWL.daySkyFromHourly(hs,d.time[i]);if(sk){condition=sk.text;skyIcon=sk.code;}}
    // Calendar-day guidance belongs on every daily row, including today. The hourly strip
    // deals with future hours independently and must never overwrite today's forecast total.
-   const dayObj=DWL.traceIcon(DWL.rainIcon({tag:'div',today:false,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
-    pop:Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'',amount:Number.isFinite(total)?(total<0.005&&!wet?'0.00″':total<0.05?'<0.05″':rain(total)):'',rainIn:Number.isFinite(total)?total:undefined},forecastFeed?.hourly_conditions,d.time[i],hourly),d.time[i],lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly);
+   // In the evening the row becomes 'Tonight': icon, chance and amount for the hours left. Only the row changes;
+   // the 10-day total below still counts today's full calendar-day amount.
+   const night=i===0&&DWL.tonight(),hrs=night?hoursFromNow(lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly):hourly,rest=o=>night?DWL.applyRestOfToday(o,forecastFeed?.hourly_conditions,d.time[i],hrs):o;
+   const dayObj=DWL.traceIcon(DWL.rainIcon(rest({tag:'div',today:night,rawHigh:rawHi,rawLow:rawLo,day,date:label,high,low:Number.isFinite(nightLow)?nightLow:low,highText:fmt(high),lowText:fmt(Number.isFinite(nightLow)?nightLow:low),iconCode:skyIcon??conditionIcon,condition,
+    pop:Number.isFinite(pop)?Math.min(100,Math.round(pop/10)*10)+'%':'',amount:Number.isFinite(total)?(total<0.005&&!wet?'0.00″':total<0.05?'<0.05″':rain(total)):'',rainIn:Number.isFinite(total)?total:undefined}),forecastFeed?.hourly_conditions,d.time[i],hrs),d.time[i],lastHourly&&lastHourly.city===city?lastHourly.hourly:hourly);
    dayObj.today=i===0;
    host.insertAdjacentHTML('beforeend',DWL.dayCard(dayObj));
    sums.push(Number.isFinite(total)?Math.max(0,total):NaN);
-   if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';}
+   if(V2){const r=host.lastElementChild;r.dataset.pop=roundedPop===null?'':roundedPop;r.dataset.amt=Number.isFinite(total)?total:'';
+    if(dayObj.rest){r.dataset.pop=parseFloat(dayObj.pop)||0;r.dataset.amt=Number.isFinite(dayObj.rainIn)?dayObj.rainIn:0;r.dataset.rest='1';}}
   }
   if(V2){v2Rows(host);v2Bind(host);v2Fold(host);}
   else{DWL.markHolidays(host);DWL.collapseDays(host,'local');fitDayConds();}
@@ -564,7 +568,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
    const dot=i===0&&Number.isFinite(nowT)&&nowT>=lo-1&&nowT<=hi+1?'<b class="v2-d-now" style="left:'+Math.max(0,Math.min(100,(nowT-mn)/sp*100)).toFixed(1)+'%" title="Now"></b>':'';
    const rc=wet?DWL.rainColor(amtTxt?Math.max(amt,.01):amt):''; // trace rain is light blue, never the dry gray
    const dry=pop!==null&&pop<20&&!amtTxt; // only the crossed-out drop, centred across the whole rain column
-   r.innerHTML='<div class="v2-d-day"><b>'+(i===0?'Today':v2Esc(day))+'</b><span>'+v2Esc(date)+'</span></div><div class="v2-d-ic">'+ic+'</div><div class="v2-d-cond">'+v2Esc(cond)+'</div>'
+   r.innerHTML='<div class="v2-d-day"><b'+(i===0&&DWL.tonight()?' class="is-tonight"':'')+'>'+(i===0?(DWL.tonight()?'Tonight':'Today'):v2Esc(day))+'</b><span>'+v2Esc(date)+'</span></div><div class="v2-d-ic">'+ic+'</div><div class="v2-d-cond">'+v2Esc(cond)+'</div>'
     +(dry?'<div class="v2-d-rain v2-d-dry" role="img" aria-label="'+pop+'% chance of rain"><i class="v2-d-drop" aria-hidden="true">'+V2_DRY+'</i></div>'
     :'<div class="v2-d-rain"'+(rc?' style="--rain-amt:'+rc+'"':'')+'><span class="v2-d-pop">'+(pop!==null?pop+'%':'')+'</span>'
     +'<i class="v2-d-drop" aria-hidden="true">'+(pop===null?'':V2_DROP)+'</i>'
@@ -572,7 +576,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
     +'<div class="v2-d-lo" style="color:'+v2Temp(lo)+'">'+fmt(lo)+'</div><div class="v2-d-bar" aria-hidden="true"><i style="left:'+a.toFixed(1)+'%;right:'+(100-b).toFixed(1)+'%;background:linear-gradient(90deg,'+v2Temp(lo)+','+v2Temp(hi)+')"></i>'+dot+'</div>'
     +'<div class="v2-d-hi" style="color:'+v2Temp(hi)+'">'+fmt(hi)+'</div>';
    r.classList.add('v2-d');r.dataset.hi=hi;r.dataset.lo=lo;
-   r.setAttribute('aria-label',(i===0?'Today':day)+' '+date+': '+cond+', high '+fmt(hi)+', low '+fmt(lo)+(pop!==null?', '+pop+'% chance of rain':''));});
+   r.setAttribute('aria-label',(i===0?(DWL.tonight()?'Tonight':'Today'):day)+' '+date+': '+cond+', high '+fmt(hi)+', low '+fmt(lo)+(pop!==null?', '+pop+'% chance of rain':''));});
   // Holiday highlight (e.g. Christmas): the rows were just rebuilt, so tag them again from their date labels.
   try{if(window.DWL&&DWL.markHolidays&&rows[0])DWL.markHolidays(rows[0].parentElement);}catch(e){}
  }
@@ -587,13 +591,14 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
   const hi=Number(row.dataset.hi),lo=Number(row.dataset.lo);
   let pop=Number.isFinite(d.precipitation_probability_max?.[i])?Math.min(100,Math.round(d.precipitation_probability_max[i]/10)*10):null;
   let total=Number.isFinite(d.precipitation_sum?.[i])?Math.max(0,d.precipitation_sum[i]):null;
-  // The detail shares the full calendar-day amount shown on its daily row.
+  // The detail shares the amount shown on its daily row: the full calendar day, or in the evening the hours left.
+  if(i===0&&row.dataset.rest){pop=Number(row.dataset.pop);total=Number(row.dataset.amt);}
   const cond=row.querySelector('.v2-d-cond')?.textContent||'',iconHtml=row.querySelector('.v2-d-ic')?.innerHTML||'';
-  const out={hol:row.dataset.holiday||'',date,hi,lo,pop,total,cond,iconHtml,slots:[],m:{}};
+  const out={hol:row.dataset.holiday||'',date,hi,lo,pop,total,cond,iconHtml,night:i===0&&DWL.tonight(),slots:[],m:{}};
   const dt=new Date(date+'T12:00:00');out.title=dt.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});out.long=dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   if(H&&H.time){
    const idx=[];H.time.forEach((t,k)=>{if(t.slice(0,10)===date)idx.push(k);});
-   if(idx.length>=6){
+   if(idx.length>=(i===0?1:6)){ // today's feed may start at the current hour, so late in the evening only a few are left
     const T=fitToDaily(H),nowH=i===0?new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',hourCycle:'h23'})*1:-1;
     const clampT=v=>Number.isFinite(hi)&&Number.isFinite(lo)?Math.max(lo,Math.min(hi,v)):v;
     const left=i===0?idx.filter(k=>+H.time[k].slice(11,13)>=nowH):idx;
@@ -644,7 +649,7 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
  // 1-3 plain sentences from the numbers, most important first: rain, wind, temperature change, sky trend.
  function v2Story(o,i){
   const s=[],m=o.m,when=(a,b)=>a===undefined?'':a<=3&&b>=21?'on and off through the day':'between '+v2Hr(a)+' and '+v2Hr(b);
-  if(i===0&&o.pop!==null&&o.pop>=20&&o.total!==null){
+  if(i===0&&!o.night&&o.pop!==null&&o.pop>=20&&o.total!==null){
    s.push('The full-day forecast calls for '+(o.total<0.01?'little accumulation':v2Words(o.total)+' of rain')+'.');
    if(m.rainFrom!==undefined)s.push('Additional rain is most likely '+when(m.rainFrom,m.rainTo)+'.');
   }else if(o.pop!==null&&o.pop>=20){
@@ -766,7 +771,14 @@ const windLabel=(mph,dir='')=>!Number.isFinite(mph)?'—':mph<1?'Calm':(dir||'')
    const seen=a===1&&now.min>=40?100:lasts[a];pop[start+a]=Math.round(Math.max(v,v+w*(seen-v)));});
   return {...hourly,precipitation_probability:pop};
  }
- const rainKey=h=>city+(withObservedRain(h)===h?'':'|'+withObservedRain(h).precipitation_probability.slice(0,30).join());
+ // The same hours the strip shows: rain chances and sky both start from what is observed now.
+ function hoursFromNow(hourly){
+  const h=withObservedRain(hourly);if(!h?.time||!h.cloud_cover)return h;
+  const now=ptParts(),stamp=now.date+'T'+String(now.hour).padStart(2,'0');
+  return {...h,cloud_cover:easedCloud(h,h.time.findIndex(t=>t.slice(0,13)===stamp))};
+ }
+ // Tonight's row also follows the observed sky.
+ const rainKey=h=>city+(DWL.tonight()&&lastSky&&lastSky.city===city?'|'+lastSky.code+(lastSky.text||''):'')+(withObservedRain(h)===h?'':'|'+withObservedRain(h).precipitation_probability.slice(0,30).join());
  let daysRainKey='';
  // Hourly icon follows the displayed (blended) rain chance, with the 10-day cards' thresholds:
  // >=60% rain, 20-50% chance of showers, <20% never a rain icon. Thunder codes are kept.

@@ -20,3 +20,13 @@ test('hourly rendering never overwrites daily totals, and today detail does not 
   assert.match(src,/scale=i===0\?1:total!==null/);
   assert.match(src,/left=i===0\?idx\.filter/);
 });
+test('in the evening the row is Tonight with only the rain left, and the 10-day total keeps the full day',()=>{
+  let cards=[],datasets=[],summary;
+  const host={classList:{add(){}},replaceChildren(){},insertAdjacentHTML(){this.lastElementChild={dataset:{}};datasets.push(this.lastElementChild.dataset);}};
+  const ctx={city:'Moraga',lastDaily:null,dayFix:null,lastHourly:null,applyNwsBlend(){},todayHL(){return {fixed:false}},tonightLow:()=>42,hoursFromNow:h=>h,el:()=>host,description:()=>'Cloudy',fmt:String,rain:x=>x.toFixed(2)+'″',V2:true,v2Rows(){},v2Bind(){},v2Fold(){},renderHourly(){},DWL:{tonight:()=>true,timingPrefix:()=>'',modelPeriodAmounts:()=>null,periodAmounts:()=>null,timedCondition:c=>c,daySkyFromHourly:()=>null,applyRestOfToday:o=>Object.assign(o,{rest:true,pop:'',amount:'',rainIn:0,condition:'Mostly cloudy',iconCode:2.5}),rainIcon:o=>o,traceIcon:o=>o,dayCard:o=>{cards.push({...o});return ''},rainSummary:(h,d,a)=>summary=[...a]}};
+  vm.runInNewContext(fn,ctx);
+  ctx.renderDays({time:['2026-12-31','2027-01-01'],temperature_2m_max:[57,51],temperature_2m_min:[42,39],precipitation_probability_max:[100,70],precipitation_sum:[.45,.05],weather_code:[61,61]},null,{});
+  assert.equal(cards[0].condition,'Mostly cloudy');assert.equal(datasets[0].pop,0);assert.equal(datasets[0].amt,0);
+  assert.equal(cards[1].today,false);assert.equal(datasets[1].amt,.05);assert.equal(datasets[1].rest,undefined);
+  assert.deepEqual(summary,[.45,.05]);
+});
