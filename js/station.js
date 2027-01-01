@@ -343,8 +343,8 @@
     });
   }
   // Rain totals run from hundredths in a day to tens of inches in a year, so the bars use a square-root scale, with its inches
-  // marked underneath. Same rain colours as the 10-day, spread over a season's amounts instead of one day's.
-  var RAINC = [[0, [130, 201, 245]], [1, [50, 205, 232]], [5, [57, 213, 139]], [12, [228, 220, 72]], [22, [255, 163, 67]], [35, [255, 98, 98]]];
+  // marked underneath. Blue to light green: rain's own colours, so the card is not read as a second temperature chart.
+  var RAINC = [[0, [74, 134, 236]], [2, [48, 154, 214]], [7, [38, 184, 150]], [18, [88, 214, 120]], [40, [184, 242, 130]]];
   function rainTone(v) {
     var i = 1; while (i < RAINC.length - 1 && v > RAINC[i][0]) i++;
     var a = RAINC[i - 1], b = RAINC[i], f = Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0]))), dim = document.documentElement.dataset.theme === 'light' ? 0.64 : 1;
