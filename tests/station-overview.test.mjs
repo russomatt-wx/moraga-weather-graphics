@@ -111,8 +111,8 @@ test('whole-degree archive days take their tenths from the station summary, unle
 });
 
 test('Records: rainfall by period totals the days and names the wettest',()=>{
-  const out=load().vRecords(),card=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Peaks by period'));
-  assert.ok(out.includes('Peaks by period'));assert.doesNotMatch(out.slice(out.indexOf('Peaks by period')),/Rain<br>/);
+  const out=load().vRecords(),card=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Wind and sunlight by period'));
+  assert.ok(out.includes('Wind and sunlight by period'));assert.doesNotMatch(out.slice(out.indexOf('Wind and sunlight by period')),/Rain<br>/);
   for(const name of ['Today','Yesterday','This week','This month','This year','Since Oct 1'])assert.ok(card.includes(name));
   assert.match(card,/0\.25<\/span>/); // yesterday
   assert.match(card,/1\.09<\/span>/); // yesterday and today together
@@ -121,4 +121,13 @@ test('Records: rainfall by period totals the days and names the wettest',()=>{
 test('Records: a dry day shows no bar',()=>{
   const out=load({total:0}).vRecords(),card=out.slice(out.indexOf('Rainfall by period'));
   assert.match(card,/<span>Today<\/span><span class="bar"><\/span><span class="num">0\.00/);
+});
+
+test('Records: lowest light is the darkest finished day, never today',()=>{
+  const api=load();api.S.daily.days=[{d:'2026-12-27',hi:56,lo:45,rain:0,src:'archive'},{d:'2026-12-28',hi:56,lo:45,rain:.25,src:'archive'}];
+  api.S.months={'2026-12':{'2026-12-27':{solar:218.4,uv:2,gust:9},'2026-12-28':{solar:133.2,uv:1,gust:15}}};api.S._days=null;
+  const out=api.vRecords(),rows=out.slice(out.indexOf('Wind and sunlight')).split('<tr>').slice(2);
+  assert.match(rows[2],/133<small>Dec 28/);          // this week
+  assert.doesNotMatch(rows[0],/<small>/);             // today: one day, no dates
+  assert.equal(rows[1].split('</td>').length,6);      // all five columns present
 });
