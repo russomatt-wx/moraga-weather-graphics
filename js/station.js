@@ -342,6 +342,28 @@
       if (k === 'hilo') { C.lines(el, { rows: days().map(function (x) { return { t: midnight(x.d) + 720, hi: x.hi, lo: x.lo }; }), t0: midnight(days()[0].d), t1: midnight(days()[days().length - 1].d) + 1440, step: 1440, h: 230, unit: '°F', label: 'Daily high and low temperature', series: [{ k: 'hi', name: 'High', color: COL.solar }, { k: 'lo', name: 'Low', color: COL.temp }] }); }
     });
   }
+  // Rain totals run from hundredths in a day to tens of inches in a year, so the bars use a square-root scale, with its inches
+  // marked underneath. Same rain colours as the 10-day, spread over a season's amounts instead of one day's.
+  var RAINC = [[0, [130, 201, 245]], [1, [50, 205, 232]], [5, [57, 213, 139]], [12, [228, 220, 72]], [22, [255, 163, 67]], [35, [255, 98, 98]]];
+  function rainTone(v) {
+    var i = 1; while (i < RAINC.length - 1 && v > RAINC[i][0]) i++;
+    var a = RAINC[i - 1], b = RAINC[i], f = Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0]))), dim = document.documentElement.dataset.theme === 'light' ? 0.64 : 1;
+    return 'rgb(' + a[1].map(function (c, k) { return Math.round((c + (b[1][k] - c) * f) * dim); }).join(',') + ')';
+  }
+  function rainRanges(P) {
+    var T = P.map(function (p) { return sum(p.days); }), most = Math.max.apply(null, T.filter(ok).concat(1)), full = [1, 2, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100].find(function (v) { return v >= most; }) || most, at = function (v) { return Math.sqrt(v / full) * 100; }, o = [];
+    for (var i = 0; i <= 24; i++) o.push(rainTone(full * i * i / 576) + ' ' + +(i / 24 * 100).toFixed(2) + '%');
+    var ticks = [full]; [30, 20, 10, 5, 2, 1, 0].forEach(function (v) { if (v < full && at(ticks[ticks.length - 1]) - at(v) >= 15) ticks.push(v); }); if (ticks.indexOf(0) === -1) ticks[ticks.length - 1] = 0;
+    return '<div class="ranges rains" style="--ramp:linear-gradient(90deg,' + o.join(',') + ')">' + P.map(function (p, i) {
+      var v = T[i], w = ok(v) && v > 0 ? Math.max(2, at(v)) : 0;
+      return '<div><span>' + p.name + '</span><span class="bar">' + (w ? '<i style="left:0;width:' + w + '%;--w:' + 1e4 / w + '%;--x:0"></i>' : '') + '</span><span class="num"' + (v > 0 ? ' style="color:' + rainTone(v) + '"' : '') + '>' + n(v, 2) + '</span></div>'; }).join('') +
+      '<div class="axis" aria-hidden="true"><span></span><span>' + ticks.map(function (v) { return '<i style="left:' + at(v) + '%">' + v + '</i>'; }).join('') + '</span><span></span></div></div>';
+  }
+  function rainPeriods(P) {
+    var t = dayKey(nowMin()), R = P.concat([{ name: 'Since Oct 1', days: span(waterYear(t), t) }]);
+    return '<article class="card">' + hd('rain', 'Rainfall by period', 'in') + rainRanges(R) + '<div class="scroll"><table style="margin-top:10px"><thead><tr><th>Period</th><th>Rainy days</th><th>Wettest on</th><th>Amount</th></tr></thead><tbody>' + R.slice(2).map(function (p) {
+      var w = top(p.days, 'rain'), wet = w && w.rain > 0; return '<tr><td>' + p.name + '</td><td>' + p.days.filter(function (d) { return d.rain >= 0.01; }).length + '</td><td>' + (wet ? dname(w.d) : DASH) + '</td><td>' + (wet ? w.rain.toFixed(2) : DASH) + '</td></tr>'; }).join('') + '</tbody></table></div></article>';
+  }
   function vRecords() {
     if (!S.daily) return '<div class="empty">The station’s history could not be loaded.</div>';
     var P = periods(), today = dayKey(nowMin()), first = days()[0].d, all = { name: 'On record', from: first, to: today, days: days() };
@@ -350,9 +372,9 @@
     var cell = function (b, d, u) { return b ? b.v.toFixed(d) + (u || '') + (b.est && u === '' ? '' : '') + '<small>' + (b.d === today ? 'today' : dname(b.d)) + '</small>' : DASH; };
     var hot = top(all.days, 'hi'), cold = top(all.days, 'lo', true), wet = top(all.days, 'rain'), g = ext(all, 'gust'), have = Object.keys(S.months).length;
     return '<article class="card">' + hd('records', 'Station extremes', dname(first, { month: 'short', year: 'numeric' }) + ' to today') + '<div class="facts ext">' + [['Highest temperature', hot, 'hi', '°F', 1], ['Lowest temperature', cold, 'lo', '°F', 1], ['Wettest day', wet, 'rain', ' in', 2]].map(function (x) { return '<div>' + x[0] + '<b>' + (x[1] ? x[1][x[2]].toFixed(x[4]) + x[3] : DASH) + '</b>' + (x[1] ? dname(x[1].d, { month: 'short', day: 'numeric', year: 'numeric' }) : '') + '</div>'; }).join('') + '<div>Peak gust<b>' + (g ? windN(g.v, have ? 1 : 0) + ' ' + windU() : DASH) + '</b>' + (g ? dname(g.d, { month: 'short', day: 'numeric', year: 'numeric' }) : '') + '</div></div></article>' +
-      '<div class="pair"><article class="card">' + hd('temp', 'Temperature range by period', '°F') + ranges(P) + '<div class="scroll"><table style="margin-top:10px"><thead><tr><th>Period</th><th>High on</th><th>Low on</th></tr></thead><tbody>' + P.slice(2).map(function (p) { var h = top(p.days, 'hi'), l = top(p.days, 'lo', true); return '<tr><td>' + p.name + '</td><td>' + (h ? dname(h.d) : DASH) + '</td><td>' + (l ? dname(l.d) : DASH) + '</td></tr>'; }).join('') + '</tbody></table></div></article>' +
-      '<article class="card">' + hd('station', 'Peaks and totals by period') + '<div class="scroll"><table><thead><tr><th>Period</th><th>Rain<br>in</th><th>Gust<br>' + windU() + '</th><th>Solar<br>W/m²</th><th>UV</th></tr></thead><tbody>' + P.map(function (p) { var g = ext(p, 'gust'); return '<tr><td>' + p.name + '</td><td>' + n(sum(p.days), 2) + '</td><td>' + (g ? windN(g.v, have ? 1 : 0) + (g.est ? '' : '') + '<small>' + (g.d === today ? 'today' : dname(g.d)) + '</small>' : DASH) + '</td><td>' + cell(ext(p, 'solar'), 0) + '</td><td>' + cell(ext(p, 'uv'), 0) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="note">' + (have ? 'Gust, solar and UV peaks come from the station’s daily summaries.' : 'Gusts here come from archive samples that began ' + dname(S.daily.archive_from, { month: 'short', day: 'numeric' }) + ' and run lower than the console’s true peaks. Solar and UV peaks were never archived; they fill in from the station’s daily summaries once the live station feed is connected.') + '</p></article></div>' +
-      '<p class="note">“This year” is the calendar year and weeks start on Sunday. Temperature records before ' + dname(addDays(S.daily.days.filter(function (d) { return d.src === 'export'; }).slice(-1)[0].d, 1)) + ' come from your Ambient Weather export, to a tenth of a degree; later ones come from the archive, to the nearest whole degree.</p>';
+      '<div class="pair"><article class="card">' + hd('temp', 'Temperature range by period', '°F') + ranges(P) + '<div class="scroll"><table style="margin-top:10px"><thead><tr><th>Period</th><th>High on</th><th>Low on</th></tr></thead><tbody>' + P.slice(2).map(function (p) { var h = top(p.days, 'hi'), l = top(p.days, 'lo', true); return '<tr><td>' + p.name + '</td><td>' + (h ? dname(h.d) : DASH) + '</td><td>' + (l ? dname(l.d) : DASH) + '</td></tr>'; }).join('') + '</tbody></table></div></article>' + rainPeriods(P) + '</div>' +
+      '<article class="card">' + hd('station', 'Peaks and totals by period') + '<div class="scroll"><table><thead><tr><th>Period</th><th>Rain<br>in</th><th>Gust<br>' + windU() + '</th><th>Solar<br>W/m²</th><th>UV</th></tr></thead><tbody>' + P.map(function (p) { var g = ext(p, 'gust'); return '<tr><td>' + p.name + '</td><td>' + n(sum(p.days), 2) + '</td><td>' + (g ? windN(g.v, have ? 1 : 0) + (g.est ? '' : '') + '<small>' + (g.d === today ? 'today' : dname(g.d)) + '</small>' : DASH) + '</td><td>' + cell(ext(p, 'solar'), 0) + '</td><td>' + cell(ext(p, 'uv'), 0) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="note">' + (have ? 'Gust, solar and UV peaks come from the station’s daily summaries.' : 'Gusts here come from archive samples that began ' + dname(S.daily.archive_from, { month: 'short', day: 'numeric' }) + ' and run lower than the console’s true peaks. Solar and UV peaks were never archived; they fill in from the station’s daily summaries once the live station feed is connected.') + '</p></article>' +
+      '<p class="note">“This year” is the calendar year and weeks start on Sunday.</p>';
   }
   // Written from the station's record and same-day comparisons with other towns. Fixed prose, dated; revise it as the record grows.
   var CLIMATE = [

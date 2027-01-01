@@ -11,7 +11,7 @@ function load({total=0.84,rate=0.35,stale=false,brief=true,wind=.5,dir=111,press
   // Export the pure rendering functions for a fixture only; skip startup network/UI.
   const cut=source.indexOf('  if (PREVIEW) { $(\'preview\')');
   assert.ok(cut>0);
-  vm.runInContext(source.slice(0,cut)+'\nwindow.__test={S, current, vOverview, vGraphs, vClimate, days};})();',ctx);
+  vm.runInContext(source.slice(0,cut)+'\nwindow.__test={S, current, vOverview, vGraphs, vClimate, vRecords, days};})();',ctx);
   const api=window.__test,S=api.S;
   S.day={date:'2026-12-29',latest:{observed_utc:new Date(reading*60000).toISOString(),temp:50.2,dew:49.9,rh:99,press,wind,gust:1.1,dir,rate,total,solar:0,uv:0}};
   S.rows=[{t:reading-1440,temp:priorTemp},{t:reading-180,temp:50,dew:49.5,press:priorPress,wind:4,gust:16,rh:98,rain:.1,rate:.2,solar:188,uv:1,feels:50},{t:reading,temp:50.2,dew:49.9,press,wind,gust:1.1,dir,rh:99,rain:total==null?null:.2,rate,solar:0,uv:0,feels:50.2}];
@@ -108,4 +108,16 @@ test('whole-degree archive days take their tenths from the station summary, unle
   const d=api.days().find(x=>x.d==='2026-12-28');
   assert.equal(d.hi,55.9);assert.equal(d.lo,45);
   assert.equal(api.S.daily.days[0].hi,56);
+});
+
+test('Records: rainfall by period totals the days and names the wettest',()=>{
+  const out=load().vRecords(),card=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Peaks and totals'));
+  for(const name of ['Today','Yesterday','This week','This month','This year','Since Oct 1'])assert.ok(card.includes(name));
+  assert.match(card,/0\.25<\/span>/); // yesterday
+  assert.match(card,/1\.09<\/span>/); // yesterday and today together
+  assert.match(card,/<td>2<\/td><td>Dec 29<\/td><td>0\.84<\/td>/);
+});
+test('Records: a dry day shows no bar',()=>{
+  const out=load({total:0}).vRecords(),card=out.slice(out.indexOf('Rainfall by period'));
+  assert.match(card,/<span>Today<\/span><span class="bar"><\/span><span class="num">0\.00/);
 });
