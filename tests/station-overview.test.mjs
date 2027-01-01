@@ -137,6 +137,7 @@ test('Records: temperature and rain both reach back to the first day',()=>{
   const out=api.vRecords(),temp=out.slice(out.indexOf('Temperature range'),out.indexOf('Rainfall by period')),rain=out.slice(out.indexOf('Rainfall by period'),out.indexOf('Wind and sunlight'));
   assert.match(temp,/30\.0<small>11\/13\/25<\/small>/);assert.match(temp,/99\.0<small>11\/13\/25<\/small>/);
   assert.match(temp,/Today<\/span><span[^>]*>[\d.]+<\/span>/);
-  assert.match(rain,/All time<\/td><td>3<\/td><td>11\/13\/25<\/td><td>3\.00/);
-  assert.match(rain,/4\.09<\/span>/);
+  assert.match(rain,/All time<small>2025–26<\/small>/); // 3.00 that season beats 1.09 so far in this one
+  assert.match(rain,/2025–26<\/td><td>1<\/td><td>11\/13<\/td><td>3\.00/);
+  assert.doesNotMatch(rain,/4\.09/);
 });

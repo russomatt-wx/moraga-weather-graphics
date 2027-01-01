@@ -358,13 +358,19 @@
     var ticks = [full]; [30, 20, 10, 5, 2, 1, 0].forEach(function (v) { if (v < full && at(ticks[ticks.length - 1]) - at(v) >= 15) ticks.push(v); }); if (ticks.indexOf(0) === -1) ticks[ticks.length - 1] = 0;
     return '<div class="ranges rains" style="--ramp:linear-gradient(90deg,' + o.join(',') + ')">' + P.map(function (p, i) {
       var v = T[i], w = ok(v) && v > 0 ? Math.max(2, at(v)) : 0;
-      return '<div><span>' + p.name + '</span><span class="bar">' + (w ? '<i style="left:0;width:' + w + '%;--w:' + 1e4 / w + '%;--x:0"></i>' : '') + '</span><span class="num"' + (v > 0 ? ' style="color:' + rainTone(v) + '"' : '') + '>' + n(v, 2) + '</span></div>'; }).join('') +
+      return '<div><span>' + p.name + (p.sub ? '<small>' + p.sub + '</small>' : '') + '</span><span class="bar">' + (w ? '<i style="left:0;width:' + w + '%;--w:' + 1e4 / w + '%;--x:0"></i>' : '') + '</span><span class="num"' + (v > 0 ? ' style="color:' + rainTone(v) + '"' : '') + '>' + n(v, 2) + '</span></div>'; }).join('') +
       '<div class="axis" aria-hidden="true"><span></span><span>' + ticks.map(function (v) { return '<i style="left:' + at(v) + '%">' + v + '</i>'; }).join('') + '</span><span></span></div></div>';
   }
-  function rainPeriods(P, all) {
-    var t = dayKey(nowMin()), R = P.concat([{ name: 'Since Oct 1', days: span(waterYear(t), t) }, all]);
+  // The rainiest water year (October to September) on record. It is named by both years, like 2025–26.
+  function rainiestYear() {
+    var Y = {}; days().forEach(function (d) { var w = waterYear(d.d); (Y[w] = Y[w] || []).push(d); });
+    var k = Object.keys(Y).sort().reduce(function (a, b) { return a && (sum(Y[a]) || 0) >= (sum(Y[b]) || 0) ? a : b; }, null), y = +k.slice(0, 4);
+    return { name: 'All time', sub: y + '–' + String(y + 1).slice(2), days: Y[k] };
+  }
+  function rainPeriods(P) {
+    var t = dayKey(nowMin()), R = P.concat([{ name: 'Since Oct 1', days: span(waterYear(t), t) }, rainiestYear()]);
     return '<article class="card">' + hd('rain', 'Rainfall by period', 'in') + rainRanges(R) + '<div class="scroll"><table class="tight" style="margin-top:10px"><thead><tr><th>Period</th><th>Rainy days</th><th>Wettest on</th><th>Amount</th></tr></thead><tbody>' + R.slice(2).map(function (p) {
-      var w = top(p.days, 'rain'), wet = w && w.rain > 0; return '<tr><td>' + p.name + '</td><td>' + p.days.filter(function (d) { return d.rain >= 0.01; }).length + '</td><td>' + (wet ? onDay(w.d, p) : DASH) + '</td><td>' + (wet ? w.rain.toFixed(2) : DASH) + '</td></tr>'; }).join('') + '</tbody></table></div></article>';
+      var w = top(p.days, 'rain'), wet = w && w.rain > 0; return '<tr><td>' + (p.sub || p.name) + '</td><td>' + p.days.filter(function (d) { return d.rain >= 0.01; }).length + '</td><td>' + (wet ? onDay(w.d, {}) : DASH) + '</td><td>' + (wet ? w.rain.toFixed(2) : DASH) + '</td></tr>'; }).join('') + '</tbody></table></div></article>';
   }
   // The darkest finished day: the one whose strongest light was the weakest. Today is left out until it is over.
   function dimmest(list) {
@@ -378,7 +384,7 @@
       var best = null; p.days.forEach(function (d) { var m = S.months[d.d.slice(0, 7)], x = m && m[d.d] ? m[d.d][k] : null, v = d.partial && ok(d[k]) ? Math.max(d[k], x || 0) : ok(x) ? x : k === 'gust' ? d.gust : null, est = !ok(x) && !(d.partial && d.full); if (ok(v) && (!best || v > best.v)) best = { v: v, d: d.d, est: est }; }); return best; };
     var hot = top(all.days, 'hi'), cold = top(all.days, 'lo', true), wet = top(all.days, 'rain'), g = ext(all, 'gust'), have = Object.keys(S.months).length;
     return '<article class="card">' + hd('records', 'Station extremes', dname(first, { month: 'short', year: 'numeric' }) + ' to today') + '<div class="facts ext">' + [['Highest temperature', hot, 'hi', '°F', 1], ['Lowest temperature', cold, 'lo', '°F', 1], ['Wettest day', wet, 'rain', ' in', 2]].map(function (x) { return '<div>' + x[0] + '<b>' + (x[1] ? x[1][x[2]].toFixed(x[4]) + x[3] : DASH) + '</b>' + (x[1] ? dname(x[1].d, { month: 'short', day: 'numeric', year: 'numeric' }) : '') + '</div>'; }).join('') + '<div>Peak gust<b>' + (g ? windN(g.v, have ? 1 : 0) + ' ' + windU() : DASH) + '</b>' + (g ? dname(g.d, { month: 'short', day: 'numeric', year: 'numeric' }) : '') + '</div></div></article>' +
-      '<div class="pair"><article class="card">' + hd('temp', 'Temperature range by period', '°F') + ranges(P.concat([all])) + '</article>' + rainPeriods(P, all) + '</div>' +
+      '<div class="pair"><article class="card">' + hd('temp', 'Temperature range by period', '°F') + ranges(P.concat([all])) + '</article>' + rainPeriods(P) + '</div>' +
       '<article class="card">' + hd('station', 'Wind and sunlight by period') + '<div class="scroll"><table class="peaks tight"><thead><tr><th>Period</th><th>Gust<br>' + windU() + '</th><th>High light<br>W/m²</th><th>Low light<br>W/m²</th><th>UV<br>peak</th></tr></thead><tbody>' + P.map(function (p, i) {
         // Today and Yesterday are single days, so their dates and a lowest would only repeat the row.
         var one = i < 2, td = function (b, v) { return '<td>' + (b ? v + (one ? '' : '<small>' + onDay(b.d, p) + '</small>') : DASH) + '</td>'; }, whole = function (k) { var b = ext(p, k); return td(b, b && b.v.toFixed(0)); }, g = ext(p, 'gust'), low = one ? null : dimmest(p.days);
