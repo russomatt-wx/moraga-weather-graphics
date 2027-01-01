@@ -303,7 +303,9 @@
       if (m === 'speed') {
         x.draw.rows = windRows(W.rows); x.draw.arrows = !W.long; x.draw.series[0].shape = 'veil'; x.draw.series[1].shape = 'line';
         var top1 = x.draw.rows.filter(function (r) { return r.t >= W.t0 && r.t <= W.t1 && ok(r.gust); }).reduce(function (a, r) { return !a || r.gust > a.gust ? r : a; }, null);
-        if (top1 && top1.gust > 0) x.draw.marks = [{ k: 'gust', t: top1.t, v: top1.gust, up: 1, text: top1.gust.toFixed(0) + ' ' + windU(), color: COL.wind }];
+        // The console's own daily peak carries the decimal that the archived reading dropped.
+        var full = windV(max(vals('gust').concat(whole.map(function (d) { return peakOf(d, 'gust'); })))), same = top1 && full - top1.gust < 1.2;
+        if (top1 && top1.gust > 0) x.draw.marks = [{ k: 'gust', t: top1.t, v: same ? full : top1.gust, up: 1, text: (same ? full : top1.gust).toFixed(1) + ' ' + windU(), color: COL.wind }];
       }
       x.reads = [{ k: 'wind', name: 'Wind', color: COL.wind, html: x.stats[0][1], say: function (r) { return U(r.wind, 1, windU()); } }, { k: 'gust', name: 'Gust', color: COL.gust, html: x.stats[2][1], say: function (r) { return U(r.gust, 1, windU()); } }]; x.side = [['Max gust', x.stats[3][1]], ['Direction', x.stats[1][1]]];
     }
