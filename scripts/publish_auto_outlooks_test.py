@@ -7,6 +7,8 @@ import json
 import os
 from publish_auto_outlooks import (
     attire_ok,
+    attire_matches_weather,
+    merge_entry,
     edition_for,
     gemini_key,
     model_chain,
@@ -76,6 +78,32 @@ def main():
     assert attire_ok(attire, "2026-12-29")
     assert attire["umbrella"]["use"] == "none"
 
+    # Dec 31 evening regression: tomorrow's daily chance is 70%, yet the
+    # waking-hour rain amount is light and the peak chance only 40%.
+    showery = {
+        "now_local": "2026-12-31T18:00",
+        "days": [{"date": "2027-01-01", "when": "tomorrow", "rain_chance_pct": 70, "rain_in": 0.03}],
+        "comfort": [{"date": "2027-01-01",
+                     "morning": {"rain_chance_pct": 40, "rain_in": 0.02, "gust_mph": 24, "feels_like_f": [38, 40]},
+                     "afternoon": {"rain_chance_pct": 30, "rain_in": 0, "gust_mph": 17, "feels_like_f": [42, 47]},
+                     "evening": {"rain_chance_pct": 0, "rain_in": 0, "gust_mph": 14, "feels_like_f": [41, 42]}}]
+    }
+    light = rule_attire(showery, "2027-01-01")
+    assert attire_ok(light, "2027-01-01")
+    assert light["umbrella"]["use"] == "optional" and light["layers"]["icon"] == "rain-jacket"
+    assert attire_matches_weather(light, showery, "2027-01-01")
+    dry_advice = dict(attire, for_date="2027-01-01")
+    assert attire_ok(dry_advice, "2027-01-01") and not attire_matches_weather(dry_advice, showery, "2027-01-01")
+    assert not attire_matches_weather(dict(light, narrative="This is a dry day and you do not need rain gear. Wear a warm coat and closed shoes during the cooler hours this afternoon."), showery, "2027-01-01")
+    showery["comfort"][0]["morning"]["gust_mph"] = 25
+    assert rule_attire(showery, "2027-01-01")["umbrella"]["use"] == "too-windy"
+    assert not attire_matches_weather(light, showery, "2027-01-01")
+    # Morning edition: a wet earlier overnight period shouldn't force rain gear
+    # when the remaining comfort periods are genuinely dry.
+    earlier_rain = dict(dry, now_local="2026-12-29T06:15",
+                        days=[{"date": "2026-12-29", "when": "today", "rain_chance_pct": 90, "rain_in": 0.3}])
+    assert rule_attire(earlier_rain, "2026-12-29")["umbrella"]["use"] == "none"
+    
     story = (
         "A High Wind Warning is active for Danville as the next storm arrives this afternoon. "
         "Rain will turn heavy by evening and the strongest gusts may bring down small branches.\n\n"
@@ -85,6 +113,10 @@ def main():
         "Keep checking local warnings through the weekend, because the ground will already be saturated."
     )
     assert outlook_ok({"headline": "A wet week settles in", "full_narrative": story})
+    corrected = merge_entry("Moraga", {"headline": "A wet week settles in", "full_narrative": story, "attire": dry_advice},
+                            showery, "2027-01-01", None, utc("2027-01-01T02:08:39"))
+    assert corrected["attire"]["umbrella"]["use"] == "too-windy"
+    assert corrected["full_narrative"] == story
     assert not outlook_ok({"headline": "Too short", "full_narrative": "Rain."})
     dirty = story.replace("\n\nMidweek", "\n<div></div>\nMidweek")
     cleaned = sanitize_outlook({"headline": "Storms **ahead**", "full_narrative": "```\n" + dirty + "\n```"})

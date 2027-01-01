@@ -339,25 +339,70 @@ def day_comfort(location: dict, for_date: str) -> dict:
     return (location.get("comfort") or [{}])[0] if location.get("comfort") else {}
 
 
-def rule_attire(location: dict, for_date: str) -> dict:
-    day = day_comfort(location, for_date)
-    parts = [day.get(k) for k in ("morning", "afternoon", "evening") if isinstance(day.get(k), dict)]
+def attire_precipitation(location: dict, for_date: str) -> tuple[int, int]:
+    """Wetness (0 dry, 1 shower risk, 2 wet) and gusts for the target day."""
+    day = next((d for d in location.get("comfort") or [] if d.get("date") == for_date), {})
+    parts = [day[k] for k in ("morning", "afternoon", "evening") if isinstance(day.get(k), dict)]
     rain = sum(float(p.get("rain_in") or 0) for p in parts)
     pop = max([int(p.get("rain_chance_pct") or 0) for p in parts] or [0])
     gust = max([int(p.get("gust_mph") or 0) for p in parts] or [0])
+    daily = next((d for d in location.get("days") or [] if d.get("date") == for_date), {})
+    # The daily chance covers a whole future day, but today's total may include
+    # rain that has already fallen. Never let it override available waking-hour
+    # guidance for a morning edition.
+    future_day = daily.get("when") == "tomorrow" or (
+        bool(location.get("now_local")) and for_date > str(location["now_local"])[:10]
+    )
+    daily_pop = int(daily.get("rain_chance_pct") or 0) if future_day or not parts else 0
+    daily_rain = float(daily.get("rain_in") or 0) if future_day or not parts else 0
+    if not parts and isinstance(daily.get("wind"), dict):
+        gust = max(gust, int(daily["wind"].get("gust_mph") or 0))
+    if rain >= 0.1 or pop >= 50 or (not parts and daily_rain >= 0.1):
+        level = 2
+    elif (pop >= 30 and rain >= 0.01) or daily_pop >= 60 or daily_rain >= 0.1:
+        level = 1
+    else:
+        level = 0
+    return level, gust
+
+
+def attire_matches_weather(attire: dict, location: dict, for_date: str) -> bool:
+    if not attire_ok(attire, for_date):
+        return False
+    level, gust = attire_precipitation(location, for_date)
+    use = attire["umbrella"]["use"]
+    gear = use in {"bring", "optional", "too-windy"} or attire["layers"]["icon"] == "rain-jacket" or attire["footwear"]["icon"].startswith("water")
+    prose = (attire["headline"] + " " + attire["narrative"]).lower()
+    dry_claim = bool(re.search(r"\bdry day\b|\bno need for rain gear\b|\brain gear can stay home\b", prose))
+    if level and (not gear or dry_claim or (gust >= 25 and use in {"bring", "optional"})):
+        return False
+    return True
+
+
+def rule_attire(location: dict, for_date: str) -> dict:
+    day = day_comfort(location, for_date)
+    parts = [day.get(k) for k in ("morning", "afternoon", "evening") if isinstance(day.get(k), dict)]
     feels = [v for p in parts for v in (p.get("feels_like_f") or []) if isinstance(v, (int, float))]
     low = min(feels) if feels else 55
     high = max(feels) if feels else 65
-    wet = rain >= 0.1 or pop >= 50
+    level, gust = attire_precipitation(location, for_date)
+    wet = level > 0
     windy = wet and gust >= 25
-    if wet and windy:
+    if level == 2 and windy:
         layers, footwear, umbrella = ("rain-jacket", "Rain jacket"), ("waterproof", "Waterproof boots"), ("too-windy", "Hood, not umbrella")
         headline = "Hood up for a wet, windy day"
         narrative = "Wear a hooded rain jacket and waterproof shoes. Wind will make an umbrella useless, so keep the hood up and add a warmer layer if the morning still feels cold."
-    elif wet:
+    elif level == 2:
         layers, footwear, umbrella = ("rain-jacket", "Rain jacket"), ("water-resistant", "Water-resistant shoes"), ("bring", "Bring an umbrella")
         headline = "Rain gear for a wet day"
         narrative = "Take a rain jacket and an umbrella, and wear shoes that can handle wet pavement. A sweater underneath will help if the rain keeps the air cool through the day."
+    elif level == 1:
+        layers = ("rain-jacket", "Light rain jacket")
+        footwear = ("water-resistant", "Water-resistant shoes")
+        umbrella = ("too-windy", "Hood, not umbrella") if windy else ("optional", "Umbrella handy")
+        headline = "Pack a rain layer for possible showers"
+        narrative = ("Keep a rain jacket handy for scattered showers, with a warm layer underneath if it feels chilly. "
+                     + ("Use a hood rather than an umbrella in the gusty wind." if windy else "Water-resistant shoes and a small umbrella are useful if rain develops."))
     elif low <= 45:
         layers, footwear, umbrella = ("warm-coat", "Warm coat"), ("everyday", "Everyday shoes"), ("none", "")
         headline = "A warm coat for the cold hours"
@@ -503,7 +548,7 @@ def merge_entry(key: str, raw: dict | None, location: dict, for_date: str, previ
     if raw:
         raw = sanitize_outlook(raw)
     if raw and outlook_ok(raw):
-        attire = raw.get("attire") if attire_ok(raw.get("attire") or {}, for_date) else rule_attire(location, for_date)
+        attire = raw.get("attire") if attire_matches_weather(raw.get("attire") or {}, location, for_date) else rule_attire(location, for_date)
         narrative = str(raw["full_narrative"]).strip()
         if "\n\n" not in narrative:
             narrative = narrative.replace(". ", ".\n\n", 2)
