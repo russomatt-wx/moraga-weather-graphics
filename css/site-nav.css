@@ -27,6 +27,7 @@
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact) .dsn-tabs { width: auto; max-width: none; margin: 0 0 0 auto; }
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact) .dsn-tabs > * { flex: 0 0 auto; padding: 0 22px; }
 }
+@media (min-width: 900px) and (max-width: 1199px) { .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact) .dsn-tabs > * { padding: 0 12px; } }
 @media (max-width: 360px) { .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs > a, .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs > button { font-size: 14px; padding: 0 6px; } }
 
 /* Map: the tabs only, in a glass bar above the map's own title. */
@@ -51,7 +52,7 @@ html.dsn-bar.dsn-scrolled::before { opacity: 1; } html.dsn-bar[data-theme="black
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab):not(.dsn-compact) { padding-bottom: 12px; }
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact { margin: 0; }
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs, .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs { position: fixed; z-index: 800; inset: auto 0 0; width: auto; max-width: none; margin: 0; gap: 0; justify-content: center;
-    padding: 3px 6px calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--dsn-bar); border: 0; border-top: 1px solid var(--dsn-bar-line); border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
+    padding: 3px 3px calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--dsn-bar); border: 0; border-top: 1px solid var(--dsn-bar-line); border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs > :is(a, button), .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab).dsn-compact .dsn-tabs > :is(a, button) { flex: 1 1 0; max-width: 132px; flex-direction: column; gap: 3px; min-height: 46px; padding: 0 2px; border: 0; border-radius: 10px;
     font-size: 11px; font-weight: 600; color: var(--dsn-bar-ink); transition: color .2s, opacity .2s; }
   .dsn-host:is(#dwl-sitenav,#dwl-sitenav-lab) .dsn-tabs > :is(a, button):active { opacity: .55; }

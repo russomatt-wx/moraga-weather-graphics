@@ -1,20 +1,21 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Satellite | Diablo Labs</title><meta name="theme-color" content="#071c30">
-<link rel="stylesheet" href="css/site-nav.css?v=8"><link rel="stylesheet" href="css/satellite-viewer.css?v=3"><script defer src="js/satellite-viewer.js?v=3"></script></head>
+<link rel="preconnect" href="https://cdn.star.nesdis.noaa.gov" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:opsz,wght@14..32,400..700&display=swap"><link rel="stylesheet" href="css/site-nav.css?v=9"><link rel="stylesheet" href="css/satellite-viewer.css?v=4"><script defer src="js/satellite-viewer.js?v=4"></script></head>
 <body><main>
-<div class="dsn-host" id="dwl-sitenav" data-page="lab"></div><script src="js/site-nav.js?v=9"></script>
-<div class="title"><div><h1>Satellite Intelligence</h1><p class="subtitle">GOES-West · Live imagery &amp; water vapor</p></div><span class="source">GOES-18 · NOAA / CIRA</span></div>
+<div class="dsn-host" id="dwl-sitenav" data-page="sat"></div><script src="js/site-nav.js?v=10"></script>
+<div class="title"><h1>Satellite</h1><p id="status" role="status">Loading…</p></div>
 <section class="viewer" id="viewer" aria-label="GOES-West satellite viewer">
  <div class="selectors">
-  <div class="toolbar"><label>Region<select id="sector"><option value="psw">Pacific Southwest</option><option value="np">North Pacific</option></select></label><label>Loop<select id="length"><option value="12">12 frames</option><option value="24">24 frames</option><option value="48">48 frames</option></select></label></div>
-  <div class="bands" role="group" aria-label="Imagery bands"><button data-band="GEOCOLOR" aria-pressed="true">GeoColor</button><button data-band="13" aria-pressed="false">Infrared</button><button data-band="08" aria-pressed="false">Upper WV</button><button data-band="09" aria-pressed="false">Mid WV</button><button data-band="10" aria-pressed="false">Lower WV</button></div>
+  <div class="seg" role="group" aria-label="Region"><button type="button" data-sector="wus" aria-pressed="true">West Coast</button><button type="button" data-sector="psw" aria-pressed="false">California</button><button type="button" data-sector="pnw" aria-pressed="false">Northwest</button><button type="button" data-sector="np" aria-pressed="false">Pacific</button></div>
+  <div class="seg bands" role="group" aria-label="Image type"><button type="button" data-band="GEOCOLOR" aria-pressed="true">Visible</button><button type="button" data-band="13" aria-pressed="false">Infrared</button><button type="button" data-band="09" aria-pressed="false">Water vapor</button></div>
+  <div class="seg wv" id="wv" role="group" aria-label="Water vapor height" hidden><button type="button" data-level="08" aria-pressed="false">Upper</button><button type="button" data-level="09" aria-pressed="true">Middle</button><button type="button" data-level="10" aria-pressed="false">Lower</button></div>
  </div>
  <div class="imagebox" id="imagebox">
-  <div class="pan-surface" id="pan-surface" tabindex="0" role="region" aria-label="Satellite image. Pinch or use zoom controls. Shift and arrow keys pan; left and right arrows step frames." aria-describedby="image-help">
+  <div class="pan-surface" id="pan-surface" tabindex="0" role="region" aria-label="Satellite image. Pinch or use the zoom buttons. Shift and arrow keys pan; left and right arrows step frames." aria-describedby="image-help">
    <div id="frame-content"><img id="frame" alt="GOES-West satellite imagery" draggable="false"></div>
   </div>
-  <span class="badge" id="stamp">Loading imagery</span><span class="badge right" id="framecount">—</span>
+  <span class="badge" id="stamp">Loading…</span><i class="bar" id="bar"></i>
   <div class="image-tools">
    <div class="zoom-controls" role="group" aria-label="Image zoom">
     <button type="button" id="zoom-out" aria-label="Zoom out" disabled>−</button><span id="zoom-level" aria-hidden="true">100%</span><button type="button" id="zoom-in" aria-label="Zoom in" disabled>+</button><button type="button" id="fit" aria-label="Fit image to stage" disabled>Fit</button>
@@ -23,12 +24,11 @@
   </div>
  </div>
  <div class="timeline">
-  <div class="time"><label for="scrub">Frame timeline</label><b id="date">Frame time unavailable</b></div>
-  <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Satellite frame timeline" disabled>
-  <div class="ends"><span id="start">Earlier</span><span id="end">Latest</span></div>
+  <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Satellite image time" disabled>
+  <div class="ends"><span id="start"></span><span id="end"></span></div>
   <div class="controls"><button id="previous" aria-label="Previous frame" disabled>‹</button><button id="play" disabled aria-label="Play loop">▶ <span>Play</span></button><button id="next" aria-label="Next frame" disabled>›</button><label><span>Speed</span><select id="speed" aria-label="Playback speed"><option value="900">0.5×</option><option value="450" selected>1×</option><option value="225">2×</option></select></label><button id="refresh" aria-label="Refresh NOAA frames" title="Refresh NOAA frames">↻</button></div>
-  <p id="status" role="status">Discovering NOAA frames…</p>
-  <p id="image-help">Pinch or +/− to zoom · drag to pan · ←/→ step frames · Ctrl/⌘ + wheel zoom</p>
+  <div class="seg spans" role="group" aria-label="Loop length"><button type="button" data-span="3" aria-pressed="true">3 hours</button><button type="button" data-span="6" aria-pressed="false">6 hours</button><button type="button" data-span="12" aria-pressed="false">12 hours</button><button type="button" data-span="day" aria-pressed="false">Daylight</button></div>
+  <p class="note"><span id="banddesc"></span> <a id="official" href="https://www.star.nesdis.noaa.gov/GOES/sector.php?sat=G18&amp;sector=wus" target="_blank" rel="noopener">GOES-West, NOAA / CIRA</a></p>
  </div>
 </section>
-<section class="info"><div><p class="eyebrow">WHAT YOU’RE SEEING</p><h2 id="bandtitle">GeoColor</h2><p id="banddesc"></p></div><div><p class="eyebrow">IMAGE PROVENANCE</p><p>GOES-18 imagery from NOAA NESDIS STAR. GeoColor credit: CIRA/NOAA. Image timestamps are UTC; PT is shown for convenience. Data is informational, not an operational warning service.</p><a id="official" href="https://www.star.nesdis.noaa.gov/GOES/sector_band.php?sat=G18&amp;sector=psw&amp;band=GEOCOLOR" target="_blank" rel="noopener">Open NOAA’s official animated viewer ↗</a></div></section></main></body></html>
+</main></body></html>
