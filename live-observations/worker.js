@@ -3,7 +3,7 @@ import LOCATIONS from '../locations.json';
 import { AlertPush, handlePush, runAlertCheck } from './push.js';
 import { handleStation } from './station.js';
 import { runFreshnessCheck, freshnessReport } from './freshness.js';
-import { WU_STATIONS, WU_PRIMARY, TOWN_COORDS, LOCATION_IDS, wuCurrent, wuToday, wuDay, wuDayObs, skyFor, fogSinceDaylight, wuKeyShape, sunElevation } from './wu.js';
+import { WU_STATIONS, WU_PRIMARY, TOWN_COORDS, LOCATION_IDS, wuCurrent, wuToday, wuDay, wuDayObs, skyFor, fogSinceDaylight, fogAfterRainAt, wuKeyShape, sunElevation } from './wu.js';
 import { pickDailyRain, rainFields } from './rain.js';
 // Rain the station is measuring right now beats any sky estimate (airport reports lag passing bands).
 // A station's rain rate only overrides the sky when it's believable. One bucket tip (0.01 in/hr) can come
@@ -39,9 +39,12 @@ async function fogSky(sky, o, city, env, log) {
   // so fog also needs a nearby airport (within 15 mi) seeing reduced visibility (under ~5 miles).
   // Or fog that was here in daylight and hasn't lifted, unless the sky report is now clear.
   const lasting = !Number.isFinite(ratio) && !(Number(sky?.code) < 2) && await fogSinceDaylight(city, env, log);
-  if (!Number.isFinite(ratio) && !lasting && !(sky?.near_vis_m != null && Number(sky.near_vis_m) < 8000)) return sky;
+  const seen = sky?.near_vis_m != null && Number(sky.near_vis_m) < 8000;
+  // Or wet ground: saturated, calm air for an hour after recent rain (see fogAfterRain), whatever distant airports see.
+  const afterRain = !Number.isFinite(ratio) && !lasting && !seen && await fogAfterRainAt(city, env, log);
+  if (!Number.isFinite(ratio) && !lasting && !seen && !afterRain) return sky;
   const c = TOWN_COORDS[city], day = c ? sunElevation(c[0], c[1]) > 0 : !!sky?.is_day;
-  return { text: Number.isFinite(ratio) || lasting ? 'Fog' : 'Patchy fog', code: 45, is_day: day, source: lasting ? 'station_fog_since_daylight' : 'station_saturation',
+  return { text: Number.isFinite(ratio) || lasting ? 'Fog' : 'Patchy fog', code: 45, is_day: day, source: lasting ? 'station_fog_since_daylight' : afterRain ? 'station_fog_after_rain' : 'station_saturation',
            humidity_pct: rh, ...(Number.isFinite(ratio) ? { clear_sky_ratio: ratio } : {}), sky_without_fog: sky?.text || null };
 }
 export { AlertPush };
