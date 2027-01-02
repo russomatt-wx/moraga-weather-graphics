@@ -298,10 +298,10 @@
     }
     if (g === 'wind') {
       x.stats = [['Speed now', U(windV(c.wind), c.fine ? 1 : 0, windU())], ['Direction', ok(c.wind) && c.wind === 0 ? 'Calm' : ok(c.dir) ? C.compass(c.dir) + '<small>' + Math.round(c.dir) + '°</small>' : DASH], ['Gust now', U(windV(c.gust), c.fine ? 1 : 0, windU())], ['Max gust', U(windV(max(vals('gust').concat(whole.map(function (d) { return peakOf(d, 'gust'); })))), dp, windU())]];
-      x.key = m === 'speed' ? ['wind', 'gust'] : []; x.note = m === 'speed' ? 'Mean speed ' + (vals('wind').length ? windV(vals('wind').reduce(function (a, b) { return a + b; }, 0) / vals('wind').length).toFixed(1) + ' ' + windU() : 'not available') + '. Gust is the peak in each interval' : m === 'dir' ? 'Each dot is one interval; larger dots mean stronger wind' : '';
+      x.key = m === 'speed' ? ['wind', 'gust'] : []; x.note = m === 'speed' ? 'Mean speed ' + (vals('wind').length ? windV(vals('wind').reduce(function (a, b) { return a + b; }, 0) / vals('wind').length).toFixed(1) + ' ' + windU() : 'not available') + '. Gust is the peak in each interval' : m === 'dir' ? 'Where the wind comes from; breaks are calm' : '';
       x.draw = { series: [{ k: 'gust', name: 'Gust', color: COL.gust, bar: 1 }, { k: 'wind', name: 'Wind speed', color: COL.wind }], unit: windU(), zero: 1, span: 8, label: 'Wind speed and gusts', peak: 'gust', type: m };
       if (m === 'speed') {
-        x.draw.rows = windRows(W.rows); x.draw.arrows = !W.long; x.draw.series[0].shape = 'veil'; x.draw.series[1].shape = 'line';
+        x.draw.rows = windRows(W.rows); x.draw.arrows = !W.long; x.draw.series[0].shape = 'veil'; x.draw.series[0].peak = 1; x.draw.series[1].shape = 'line';
         var top1 = x.draw.rows.filter(function (r) { return r.t >= W.t0 && r.t <= W.t1 && ok(r.gust); }).reduce(function (a, r) { return !a || r.gust > a.gust ? r : a; }, null);
         // The console's own daily peak carries the decimal that the archived reading dropped.
         var full = windV(max(vals('gust').concat(whole.map(function (d) { return peakOf(d, 'gust'); })))), same = top1 && full - top1.gust < 1.2;
@@ -321,8 +321,8 @@
       x.stats = m === 'rate' ? [['Rate now', U(c.rate, 2, 'in/hr')], ['Maximum rate', U(max(vals('rate')), 2, 'in/hr')], ['Period total', U(total, 2, 'in')]] : m === 'accum' ? [['Period total', U(total, 2, 'in')], ['Maximum rate', U(max(vals('rate')), 2, 'in/hr')]] : [['Total, ' + D.length + ' days', U(dt, 2, 'in')], ['Wettest day', best && best.rain > 0 ? best.rain.toFixed(2) + '<small>' + dname(best.d) + '</small>' : 'None'], ['Days with rain', String(wet.filter(function (d) { return d.rain > 0; }).length)]];
       if (m === 'accum') { var s = 0; o.rows = rows.map(function (r) { if (ok(r.rain)) s += r.rain; return { t: r.t, acc: ok(r.rain) ? s : null }; }); }
       x.draw = m === 'rate' ? { series: [{ k: 'rate', name: 'Rain rate', color: COL.rain, bar: 1, digits: 2 }], unit: 'in/hr', zero: 1, span: 0.2, label: 'Rain rate' } : m === 'accum' ? { series: [{ k: 'acc', name: 'Accumulated', color: COL.rain, area: 1, digits: 2 }], unit: 'in', zero: 1, span: 0.2, label: 'Accumulated rain' }
-        : { type: 'bars', label: 'Daily rain totals', color: COL.rain, light: COL.rainTop, values: D.length <= 8, labelWidth: 46, items: byWeek(D.map(function (d) { return { d: d.d, label: D.length <= 8 ? dname(d.d, { weekday: 'short' }) : dname(d.d), title: dname(d.d, { weekday: 'short', month: 'short', day: 'numeric' }) + (d.partial ? ', so far' : ''), v: d.rain }; }), 1) };
-      if (m !== 'daily') { var y = x.draw.series[0]; y.shape = m === 'rate' ? 'bars' : 'area'; y.light = COL.rainTop; if (m === 'rate') x.draw.marks = marks('rate', null, 2, ' in/hr', { color: COL.rainTop }).filter(function (z) { z.bare = 1; return z.up && z.v > 0; }); }
+        : daily(D, D.map(function (d) { return d.rain; }), 1, { label: 'Daily rain totals', unit: 'in', span: 0.5 }, { name: 'Rain', color: COL.rain, digits: 2 });
+      if (m !== 'daily') { var y = x.draw.series[0]; y.shape = 'area'; if (m === 'rate') { y.peak = 1; x.draw.marks = marks('rate', null, 2, ' in/hr', { color: COL.rain }).filter(function (z) { return z.up && z.v > 0; }); } }
       x.scrub = { rate: 'Rain rate', accum: 'Total so far', daily: D.length > 92 ? 'Weekly total' : 'Daily total' }[m]; x.reads = [{ k: m, html: x.stats[0][1], say: function (r) { return m === 'daily' ? U(r.v, 2, 'in') : U(r[m === 'rate' ? 'rate' : 'acc'], 2, m === 'rate' ? 'in/hr' : 'in'); } }];
       if (m === 'daily' && D.length > 92) x.foot = 'Weekly totals';
     }
@@ -330,7 +330,7 @@
       var uv = m === 'uv', u = uv ? '' : 'W/m²', list = D.map(function (d) { return { d: d, v: peakOf(d, m) }; }), pk = list.reduce(function (a, b) { return ok(b.v) && (!a || b.v > a.v) ? b : a; }, null), t = midnight(dayKey(nowMin()));
       x.stats = [['Current', U(c[m], 0, u)], ['Max today', U(last[m], 0, u)]]; if (long) x.stats.push(['Period max', pk ? U(pk.v, 0, u) : DASH]); else if (!uv) x.stats.push(['Of clear sky', solarPct(c.solar, c.t) == null ? DASH : solarPct(c.solar, c.t) + '<small>%</small>']);
       x.key = []; x.note = long ? 'Highest reading each day' : 'Today, five-minute readings'; x.wait = long && !!S.day && !list.some(function (y) { return !y.d.partial && ok(y.v); }) && !S.monthsDone;
-      x.draw = long ? { type: 'bars', label: uv ? 'Daily maximum UV index' : 'Daily maximum solar radiation', name: uv ? 'Max UV index' : 'Max solar', unit: u, digits: 0, span: uv ? 5 : 200, color: COL.solar, light: COL.solarTop, values: D.length <= 8, labelWidth: 46, items: byWeek(list.map(function (y) { return { d: y.d.d, label: D.length <= 8 ? dname(y.d.d, { weekday: 'short' }) : dname(y.d.d), title: dname(y.d.d, { weekday: 'short', month: 'short', day: 'numeric' }) + (y.d.partial ? ', so far' : ''), v: y.v }; }), 0).map(function (y) { if (uv && ok(y.v)) y.color = uvColor(y.v); return y; }) }
+      x.draw = long ? daily(D, list.map(function (y) { return y.v; }), 0, { label: uv ? 'Daily maximum UV index' : 'Daily maximum solar radiation', unit: u, span: uv ? 5 : 200 }, { name: uv ? 'Max UV index' : 'Max solar', color: COL.solar, tint: uv ? uvColor : null, digits: 0 })
         : { rows: S.day ? S.rows.filter(function (r) { return r.t >= t; }) : [], t0: t + 300, t1: t + 1260, step: 5, zero: 1, span: uv ? 5 : 200, peak: uv ? null : m, label: uv ? 'UV index today' : 'Solar radiation today', unit: u, series: [{ k: m, name: uv ? 'UV index' : 'Solar', color: COL.solar, area: 1, digits: 0 }], none: 'Appears when the live station feed is connected.' };
       if (!long) {
         var q = x.draw.series[0]; q.shape = 'area'; if (uv) q.tint = uvColor; else x.draw.guide = { f: I.clearSky, text: 'Clear sky', color: COL.solar };
@@ -345,11 +345,18 @@
     if (!x.side) x.side = g === 'th' && x.reads.length > 1 ? [] : x.stats.slice(1); x.side = x.side.map(function (y) { return [y[0].replace('Maximum rate', 'Max rate').replace('Maximum', 'High').replace('Minimum', 'Low').replace('Tendency, 3 h', '3-hour trend'), y[1]]; });
     x.draw = Object.assign(o, x.draw); return x;
   }
-  // More than about three months of daily bars become one bar a week: rain adds up, light keeps its highest.
-  function byWeek(items, add) {
-    if (items.length <= 92) return items; var W = {}, K = [];
-    items.forEach(function (y) { var w = addDays(y.d, -new Date(y.d + 'T12:00:00Z').getUTCDay()); if (!W[w]) { W[w] = { label: K.length && K[K.length - 1].slice(0, 7) === w.slice(0, 7) ? '' : dname(w, { month: 'short' }), title: 'Week of ' + dname(w, { month: 'short', day: 'numeric', year: 'numeric' }), v: null }; K.push(w); } if (ok(y.v)) W[w].v = W[w].v == null ? y.v : add ? W[w].v + y.v : Math.max(W[w].v, y.v); });
-    return K.map(function (k) { return W[k]; });
+  // One figure a day as a line; beyond about three months, one a week: rain adds up, light keeps its highest.
+  function daily(D, v, add, o, s) {
+    var week = D.length > 92, R = [], w = null, name = function (d, y) { return dname(d, y ? { month: 'short', day: 'numeric', year: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' }); };
+    D.forEach(function (d, i) {
+      if (!week) { R.push({ t: midnight(d.d) + 720, v: v[i], title: name(d.d) + (d.partial ? ', so far' : '') }); return; }
+      var k = addDays(d.d, -new Date(d.d + 'T12:00:00Z').getUTCDay()); if (!w || w.k !== k) R.push(w = { k: k, t: midnight(k) + 5040, v: null, title: 'Week of ' + name(k, 1) });
+      if (ok(v[i])) w.v = w.v == null ? v[i] : add ? w.v + v[i] : Math.max(w.v, v[i]);
+    });
+    while (R.length > 2 && !ok(R[0].v)) R.shift();
+    var few = D.length <= 8, t0 = week ? R[0].t : R[0].t - 720, t1 = week ? R[R.length - 1].t : midnight(D[D.length - 1].d) + 1440, best = R.reduce(function (a, r) { return ok(r.v) && (!a || r.v > a.v) ? r : a; }, null);
+    return Object.assign({ rows: R, t0: t0, t1: t1, step: week ? 10080 : 1440, daily: 1, zero: 1, values: few, series: [Object.assign({ k: 'v', shape: 'area' }, s)],
+      marks: few || !best || !(best.v > 0) ? [] : [{ k: 'v', t: best.t, v: best.v, up: 1, text: best.v.toFixed(s.digits), color: s.tint ? s.tint(best.v) : s.color }] }, o);
   }
   // The standard UV index colours: low, moderate, high, very high, extreme.
   function uvColor(v) { var S = [[0, [72, 187, 120]], [3, [235, 200, 60]], [6, [240, 145, 50]], [8, [226, 75, 70]], [11, [155, 95, 215]]], i = 1; while (i < 4 && v > S[i][0]) i++; var a = S[i - 1], b = S[i], f = Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0]))); return 'rgb(' + a[1].map(function (c, k) { return Math.round(c + (b[1][k] - c) * f); }).join(',') + ')'; }
@@ -367,7 +374,7 @@
   function drawGroup(card) {
     var g = card.dataset.group, x = reading(g), el = card.querySelector('[data-slot]'), h = el.parentNode.clientHeight, note = card.querySelector('[data-note]'), box = card.querySelector('[data-reads]');
     x.draw.h = h; x.draw.sun = I.sunElevation; x.draw.live = 1; x.draw.onScrub = function (r, at) { box.innerHTML = headline(x, r, at); };
-    if (x.wait) C.empty(el, 'Loading daily peaks…'); else if (x.draw.type === 'bars') C.towers(el, x.draw); else if (x.draw.type === 'dir') C.direction(el, x.draw); else if (x.draw.type === 'rose') { var say = C.rose(el, x.draw); if (say) note.textContent = say; } else C.stage(el, x.draw);
+    if (x.wait) C.empty(el, 'Loading daily peaks…'); else if (x.draw.type === 'dir') C.direction(el, x.draw); else if (x.draw.type === 'rose') { var say = C.rose(el, x.draw); if (say) note.textContent = say; } else C.stage(el, x.draw);
     card.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { set.show = set.show || {}; if (g === 'th') { var next = thToggle(b.dataset.m); if (!next) return; set.show.thSeries = next; } else { if (shown(g) === b.dataset.m) return; set.show[g] = b.dataset.m; } save(); var body = card.querySelector('.gb'); body.innerHTML = groupBody(g); drawGroup(card); body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap'); var f = body.querySelector('[data-m="' + b.dataset.m + '"]'); if (f) f.focus({ preventScroll: true }); }; });
   }
   function vGraphs() {

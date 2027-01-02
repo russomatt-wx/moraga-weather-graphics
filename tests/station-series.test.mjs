@@ -81,3 +81,10 @@ test('large chart: humidity keeps its own scale beside temperature',()=>{
   assert.match(c.html(),/data-axis="rh"[^>]*>100%/);assert.doesNotMatch(c.html(),/>100°/);
 });
 test('large chart: no data says so',()=>{const c=big({rows:[],series:[{k:'temp',color:'#18f'}]});assert.equal(c.el.textContent,'No observations in this period.');});
+test('graphs stay lines at every period: no bars, and a missing day breaks the line',()=>{
+  const day=1440,rows=[0,1,2,4,5].map(i=>({t:i*day+720,v:i===1?0:i+.5})),c=big({t0:0,t1:6*day,step:day,daily:1,values:1,zero:1,rows,series:[{k:'v',color:'#18f',shape:'area',digits:2}]});
+  assert.equal([...c.html().matchAll(/data-series="v"/g)].length,2);assert.match(c.html(),/>5\.50</);assert.doesNotMatch(c.html(),/NaN|undefined/);
+  const d=big({t0:0,t1:40*day,rows:[],series:[{k:'temp',color:'#18f',tint:()=>'#18f'}],days:Array.from({length:40},(_,i)=>({t:i*day+720,hi:60+i%5,lo:40}))});
+  assert.match(d.html(),/data-series="hi"/);assert.match(d.html(),/data-series="lo"/);
+  assert.doesNotMatch(charts,/towers|shape === 'bars'/);
+});
