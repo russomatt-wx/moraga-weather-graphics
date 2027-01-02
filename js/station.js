@@ -12,8 +12,8 @@
   var C = window.StationCharts, I = window.StationIntel, ok = C.ok, esc = C.esc, $ = function (id) { return document.getElementById(id); };
   var API = 'https://moraga-live-observations.russo-matt.workers.dev', FEEDS = 'https://raw.githubusercontent.com/russomatt-wx/moraga-weather-graphics/', PREVIEW = window.STATION_PREVIEW || null, STALE = I.STALE_MIN;
   // One colour per variable. Light mode uses darker steps of the same hues so that lines keep their contrast on white.
-  var DARK = { temp: '#3f9cf5', dew: '#1fb39c', feels: '#b7c4d3', wind: '#86d8ee', gust: '#2b6f9c', press: '#a48af0', rh: '#2fa6bd', rain: '#3b82f6', solar: '#d9962b', uv: '#d9962b' };
-  var LIGHT = { temp: '#1f78d1', dew: '#0b8073', feels: '#5b6b7c', wind: '#0b7ea8', gust: '#8dbcd8', press: '#7450d8', rh: '#1a7f96', rain: '#2f6fe0', solar: '#b8730c', uv: '#b8730c' };
+  var DARK = { temp: '#3f9cf5', dew: '#1fb39c', feels: '#b7c4d3', wind: '#86d8ee', gust: '#3f8fbd', press: '#a48af0', rh: '#2fa6bd', rain: '#3b82f6', rainTop: '#7cc4ff', solarTop: '#ffd166', solar: '#e09a2c', uv: '#d9962b' };
+  var LIGHT = { temp: '#1f78d1', dew: '#0b8073', feels: '#5b6b7c', wind: '#0b7ea8', gust: '#8dbcd8', press: '#7450d8', rh: '#1a7f96', rain: '#2f6fe0', rainTop: '#4f9bf0', solarTop: '#e0a030', solar: '#b8730c', uv: '#b8730c' };
   var COL = {};
   function paint() { var t = document.documentElement.dataset.theme, l = t === 'light'; Object.assign(COL, l ? LIGHT : DARK); C.theme({ hi: l ? '#0a7fae' : '#35d0ee', now: l ? '#0f4fc0' : '#8cc0ff', rain: COL.rain, wind: COL.wind, gust: COL.gust, steps: l ? ['#b5d9ea', '#69afd0', '#2682ac', '#0b4b6d'] : ['#28638c', '#2f83ad', '#62bcdc', '#c4eefa'], ring: l ? '#ffffff' : t === 'black' ? '#07090c' : '#0a2036' }); }
   paint();
@@ -260,10 +260,19 @@
   function peakOf(d, k) { var m = S.months[d.d.slice(0, 7)], x = m && m[d.d] ? m[d.d][k] : null; return d.partial && ok(d[k]) ? Math.max(d[k], x || 0) : x; }
   // What a group shows for the chosen measurement: figures, legend, a line about sampling, and the chart.
   function reading(g) {
-    var m = shown(g), W = win(set.period), rows = W.rows.filter(function (r) { return r.t >= W.t0 && r.t <= W.t1; }), c = current() || {}, D = inWindow(W), whole = D.filter(function (d) { return !d.partial && midnight(d.d) >= W.t0; }), long = set.period !== '24h';
+    var m = shown(g), W = win(set.period);
+    // Daily figures reach back to the station's first day; hourly readings only to the start of the archive.
+    if (set.period === 'all' && S.daily && (g === 'sun' || g === 'rain' && m === 'daily' || g === 'th' && thShown().join() === 'temp')) W = Object.assign({}, W, { t0: midnight(days()[0].d) });
+    var rows = W.rows.filter(function (r) { return r.t >= W.t0 && r.t <= W.t1; }), c = current() || {}, D = inWindow(W), whole = D.filter(function (d) { return !d.partial && midnight(d.d) >= W.t0; }), long = set.period !== '24h';
     var vals = function (k) { return rows.map(function (r) { return r[k]; }).filter(ok); }, max = function (a) { a = a.filter(ok); return a.length ? Math.max.apply(null, a) : null; }, min = function (a) { a = a.filter(ok); return a.length ? Math.min.apply(null, a) : null; };
     var U = function (v, d, u) { return ok(v) ? v.toFixed(d) + (u === '°' ? u : u ? '<small>' + u + '</small>' : '') : DASH; }, dp = S.day ? 1 : 0, total = vals('rain').length ? vals('rain').reduce(function (a, b) { return a + b; }, 0) : null, last = days()[days().length - 1];
     var every = W.long ? 'Hourly means' : S.day ? 'Ten-minute means, five-minute today' : 'Ten-minute means', o = { rows: W.rows, t0: W.t0, t1: W.t1, step: W.step }, x = { note: every };
+    // The period's highest and lowest, marked where they happened. A finished day's own high and low outrank the interval means.
+    var marks = function (k, dayKeys, d, u, s) {
+      return [1, 0].map(function (up) { var best = null, better = function (a, b) { return up ? a > b : a < b; }, pickIn = function (R) { return R.reduce(function (a, r) { return ok(r[k]) && (!a || better(r[k], a[k])) ? r : a; }, null); }, r0 = pickIn(rows); if (!r0) return null; best = { t: r0.t, v: r0[k] };
+        if (dayKeys) whole.forEach(function (y) { var v = y[dayKeys[up ? 0 : 1]], m = midnight(y.d); if (ok(v) && better(v, best.v)) { var h = W.long ? null : pickIn(rows.filter(function (r) { return r.t >= m && r.t < m + 1440; })); best = { t: h ? h.t : m + 720, v: v }; } });
+        return { t: best.t, v: best.v, up: up, text: best.v.toFixed(d) + u, color: s.tint ? s.tint(best.v) : s.color }; }).filter(Boolean);
+    };
     if (g === 'th') {
       var selected = thShown(), k = selected.indexOf('temp') !== -1 ? 'temp' : selected.indexOf('dew') !== -1 ? 'dew' : 'rh',
         unit = k === 'rh' ? '%' : '°', dg = function () { return k === 'rh' ? 0 : 1; },
@@ -280,17 +289,31 @@
       x.draw = { series: series, unit: k === 'rh' ? '%' : '°F', axisUnit: k === 'rh' ? '%' : '°F',
         span: k === 'rh' ? 20 : 10, max: k === 'rh' ? 100 : null, rightAxis: mixed ? { min: 0, max: 100, unit: '%', color: COL.rh } : null,
         label: selected.map(function (v) { return NAME[v]; }).join(', ') };
+      x.reads = selected.map(function (v) { return { k: v, name: selected.length > 1 ? NAME[v] : '', color: selected.length > 1 ? COL[v] : '', html: U(c[v], v === 'rh' ? 0 : 1, v === 'rh' ? '%' : '°'), say: function (r) { return U(r[v], v === 'rh' ? 0 : 1, v === 'rh' ? '%' : '°'); } }; });
+      series.forEach(function (y) { y.shape = selected.length === 1 ? 'area' : 'line'; if (y.k === 'temp' && selected.length === 1 && typeof tempColor === 'function') y.tint = tempColor; });
+      if (selected.length === 1) x.scrub = NAME[k];
+      if (selected.length === 1) x.draw.marks = k === 'rh' ? [] : marks(k, k === 'temp' ? ['hi', 'lo'] : null, 1, '°', series[0]);
+      // A month or more of temperatures: every day's own high and low.
+      if (selected.length === 1 && k === 'temp' && W.long) { x.draw.days = D.filter(function (d) { return ok(d.hi) && ok(d.lo); }).map(function (d) { return { t: midnight(d.d) + 720, hi: d.hi, lo: d.lo }; }); x.reads[0].say = function (r) { return ok(r.hi) ? U(r.lo, 1, '') + '<i>to</i>' + U(r.hi, 1, '°') : DASH; }; }
     }
     if (g === 'wind') {
       x.stats = [['Speed now', U(windV(c.wind), c.fine ? 1 : 0, windU())], ['Direction', ok(c.wind) && c.wind === 0 ? 'Calm' : ok(c.dir) ? C.compass(c.dir) + '<small>' + Math.round(c.dir) + '°</small>' : DASH], ['Gust now', U(windV(c.gust), c.fine ? 1 : 0, windU())], ['Max gust', U(windV(max(vals('gust').concat(whole.map(function (d) { return peakOf(d, 'gust'); })))), dp, windU())]];
       x.key = m === 'speed' ? ['wind', 'gust'] : []; x.note = m === 'speed' ? 'Mean speed ' + (vals('wind').length ? windV(vals('wind').reduce(function (a, b) { return a + b; }, 0) / vals('wind').length).toFixed(1) + ' ' + windU() : 'not available') + '. Gust is the peak in each interval' : m === 'dir' ? 'Each dot is one interval; larger dots mean stronger wind' : '';
       x.draw = { series: [{ k: 'gust', name: 'Gust', color: COL.gust, bar: 1 }, { k: 'wind', name: 'Wind speed', color: COL.wind }], unit: windU(), zero: 1, span: 8, label: 'Wind speed and gusts', peak: 'gust', type: m };
-      if (m === 'speed') x.draw.rows = windRows(W.rows);
+      if (m === 'speed') {
+        x.draw.rows = windRows(W.rows); x.draw.arrows = !W.long; x.draw.series[0].shape = 'veil'; x.draw.series[1].shape = 'line';
+        var top1 = x.draw.rows.filter(function (r) { return r.t >= W.t0 && r.t <= W.t1 && ok(r.gust); }).reduce(function (a, r) { return !a || r.gust > a.gust ? r : a; }, null);
+        // The console's own daily peak carries the decimal that the archived reading dropped.
+        var full = windV(max(vals('gust').concat(whole.map(function (d) { return peakOf(d, 'gust'); })))), same = top1 && full - top1.gust < 1.2;
+        if (top1 && top1.gust > 0) x.draw.marks = [{ k: 'gust', t: top1.t, v: same ? full : top1.gust, up: 1, text: (same ? full : top1.gust).toFixed(1) + ' ' + windU(), color: COL.wind }];
+      }
+      x.reads = [{ k: 'wind', name: 'Wind', color: COL.wind, html: x.stats[0][1], say: function (r) { return U(r.wind, 1, windU()); } }, { k: 'gust', name: 'Gust', color: COL.gust, html: x.stats[2][1], say: function (r) { return U(r.gust, 1, windU()); } }]; x.side = [['Max gust', x.stats[3][1]], ['Direction', x.stats[1][1]]];
     }
     if (g === 'press') {
       var a = rows.filter(function (r) { return ok(r.press); }), ch = a.length > 1 ? a[a.length - 1].press - a[0].press : null, tn = tendency();
       x.stats = [['Current', U(c.press, 2, 'inHg')], ['Change', ok(ch) ? sgn(Math.round(ch * 100) / 100, 2) + '<small>inHg</small>' : DASH], ['Tendency, 3 h', ok(tn) ? (Math.abs(tn) < 0.02 ? 'Steady' : tn > 0 ? '↑ Rising' : '↓ Falling') : DASH]]; x.key = ['press'];
       x.draw = { series: [{ k: 'press', name: 'Pressure', color: COL.press, area: 1, range: 1, digits: 2 }], unit: 'inHg', span: 0.3, label: 'Barometric pressure' };
+      x.draw.series[0].shape = 'area'; x.draw.marks = marks('press', null, 2, '', x.draw.series[0]); x.scrub = NAME.press; x.reads = [{ k: 'press', html: x.stats[0][1], say: function (r) { return U(r.press, 2, 'inHg'); } }];
     }
     if (g === 'rain') {
       var wet = D.filter(function (d) { return ok(d.rain); }), dt = sum(D), best = top(D, 'rain');
@@ -298,37 +321,62 @@
       x.stats = m === 'rate' ? [['Rate now', U(c.rate, 2, 'in/hr')], ['Maximum rate', U(max(vals('rate')), 2, 'in/hr')], ['Period total', U(total, 2, 'in')]] : m === 'accum' ? [['Period total', U(total, 2, 'in')], ['Maximum rate', U(max(vals('rate')), 2, 'in/hr')]] : [['Total, ' + D.length + ' days', U(dt, 2, 'in')], ['Wettest day', best && best.rain > 0 ? best.rain.toFixed(2) + '<small>' + dname(best.d) + '</small>' : 'None'], ['Days with rain', String(wet.filter(function (d) { return d.rain > 0; }).length)]];
       if (m === 'accum') { var s = 0; o.rows = rows.map(function (r) { if (ok(r.rain)) s += r.rain; return { t: r.t, acc: ok(r.rain) ? s : null }; }); }
       x.draw = m === 'rate' ? { series: [{ k: 'rate', name: 'Rain rate', color: COL.rain, bar: 1, digits: 2 }], unit: 'in/hr', zero: 1, span: 0.2, label: 'Rain rate' } : m === 'accum' ? { series: [{ k: 'acc', name: 'Accumulated', color: COL.rain, area: 1, digits: 2 }], unit: 'in', zero: 1, span: 0.2, label: 'Accumulated rain' }
-        : { type: 'bars', label: 'Daily rain totals', color: COL.rain, values: D.length <= 8, labelWidth: 46, items: D.map(function (d) { return { label: D.length <= 8 ? dname(d.d, { weekday: 'short' }) : dname(d.d), title: dname(d.d, { weekday: 'long', month: 'short', day: 'numeric' }), v: d.rain, hi: d.partial, extra: d.partial ? 'So far today' : '' }; }) };
+        : { type: 'bars', label: 'Daily rain totals', color: COL.rain, light: COL.rainTop, values: D.length <= 8, labelWidth: 46, items: byWeek(D.map(function (d) { return { d: d.d, label: D.length <= 8 ? dname(d.d, { weekday: 'short' }) : dname(d.d), title: dname(d.d, { weekday: 'short', month: 'short', day: 'numeric' }) + (d.partial ? ', so far' : ''), v: d.rain }; }), 1) };
+      if (m !== 'daily') { var y = x.draw.series[0]; y.shape = m === 'rate' ? 'bars' : 'area'; y.light = COL.rainTop; if (m === 'rate') x.draw.marks = marks('rate', null, 2, ' in/hr', { color: COL.rainTop }).filter(function (z) { z.bare = 1; return z.up && z.v > 0; }); }
+      x.scrub = { rate: 'Rain rate', accum: 'Total so far', daily: D.length > 92 ? 'Weekly total' : 'Daily total' }[m]; x.reads = [{ k: m, html: x.stats[0][1], say: function (r) { return m === 'daily' ? U(r.v, 2, 'in') : U(r[m === 'rate' ? 'rate' : 'acc'], 2, m === 'rate' ? 'in/hr' : 'in'); } }];
+      if (m === 'daily' && D.length > 92) x.foot = 'Weekly totals';
     }
     if (g === 'sun') {
       var uv = m === 'uv', u = uv ? '' : 'W/m²', list = D.map(function (d) { return { d: d, v: peakOf(d, m) }; }), pk = list.reduce(function (a, b) { return ok(b.v) && (!a || b.v > a.v) ? b : a; }, null), t = midnight(dayKey(nowMin()));
       x.stats = [['Current', U(c[m], 0, u)], ['Max today', U(last[m], 0, u)]]; if (long) x.stats.push(['Period max', pk ? U(pk.v, 0, u) : DASH]); else if (!uv) x.stats.push(['Of clear sky', solarPct(c.solar, c.t) == null ? DASH : solarPct(c.solar, c.t) + '<small>%</small>']);
       x.key = []; x.note = long ? 'Highest reading each day' : 'Today, five-minute readings'; x.wait = long && !!S.day && !list.some(function (y) { return !y.d.partial && ok(y.v); }) && !S.monthsDone;
-      x.draw = long ? { type: 'bars', label: uv ? 'Daily maximum UV index' : 'Daily maximum solar radiation', name: uv ? 'Max UV index' : 'Max solar', unit: u, digits: 0, span: uv ? 5 : 200, color: COL.solar, values: D.length <= 8, labelWidth: 46, items: list.map(function (y) { return { label: D.length <= 8 ? dname(y.d.d, { weekday: 'short' }) : dname(y.d.d), title: dname(y.d.d, { weekday: 'long', month: 'short', day: 'numeric' }), v: y.v, extra: y.d.partial ? 'So far today' : '' }; }) }
+      x.draw = long ? { type: 'bars', label: uv ? 'Daily maximum UV index' : 'Daily maximum solar radiation', name: uv ? 'Max UV index' : 'Max solar', unit: u, digits: 0, span: uv ? 5 : 200, color: COL.solar, light: COL.solarTop, values: D.length <= 8, labelWidth: 46, items: byWeek(list.map(function (y) { return { d: y.d.d, label: D.length <= 8 ? dname(y.d.d, { weekday: 'short' }) : dname(y.d.d), title: dname(y.d.d, { weekday: 'short', month: 'short', day: 'numeric' }) + (y.d.partial ? ', so far' : ''), v: y.v }; }), 0).map(function (y) { if (uv && ok(y.v)) y.color = uvColor(y.v); return y; }) }
         : { rows: S.day ? S.rows.filter(function (r) { return r.t >= t; }) : [], t0: t + 300, t1: t + 1260, step: 5, zero: 1, span: uv ? 5 : 200, peak: uv ? null : m, label: uv ? 'UV index today' : 'Solar radiation today', unit: u, series: [{ k: m, name: uv ? 'UV index' : 'Solar', color: COL.solar, area: 1, digits: 0 }], none: 'Appears when the live station feed is connected.' };
+      if (!long) {
+        var q = x.draw.series[0]; q.shape = 'area'; if (uv) q.tint = uvColor; else x.draw.guide = { f: I.clearSky, text: 'Clear sky', color: COL.solar };
+        var pr = x.draw.rows.reduce(function (a, r) { return ok(r[m]) && (!a || r[m] > a[m]) ? r : a; }, null); if (pr && pr[m] > 0) x.draw.marks = [{ t: pr.t, v: pr[m], up: 1, text: pr[m].toFixed(0) + (uv ? '' : ' W/m²'), color: uv ? uvColor(pr[m]) : COL.solar }];
+      } else if (D.length > 92) x.foot = 'Highest reading each week';
+      x.scrub = long ? (D.length > 92 ? 'Weekly high' : 'Daily high') : uv ? 'UV index' : 'Solar radiation'; x.reads = [{ k: m, html: x.stats[0][1], say: function (r) { return U(long ? r.v : r[m], 0, u); } }];
     }
     if (W.long && !x.draw.type && x.draw.series && x.draw.series.some(function (y) { return y.range; }) && set.period === 'all') x.note += '; the shaded band spans each group of hours';
     if (set.period === 'all' && S.daily) x.note += (x.note ? '. ' : '') + 'Archive begins ' + dname(S.daily.archive_from);
     if (long && !S.hourly && g !== 'sun') x.note += '. Older readings could not be loaded';
     if (c.stale) x.stats.forEach(function (y) { y[0] = y[0].replace('Current', 'Last').replace(/^(Speed|Gust|Rate|Temp|DP|RH) now$/, function (z, w) { return 'Last ' + w.toLowerCase(); }); });
+    if (!x.side) x.side = g === 'th' && x.reads.length > 1 ? [] : x.stats.slice(1); x.side = x.side.map(function (y) { return [y[0].replace('Maximum rate', 'Max rate').replace('Maximum', 'High').replace('Minimum', 'Low').replace('Tendency, 3 h', '3-hour trend'), y[1]]; });
     x.draw = Object.assign(o, x.draw); return x;
+  }
+  // More than about three months of daily bars become one bar a week: rain adds up, light keeps its highest.
+  function byWeek(items, add) {
+    if (items.length <= 92) return items; var W = {}, K = [];
+    items.forEach(function (y) { var w = addDays(y.d, -new Date(y.d + 'T12:00:00Z').getUTCDay()); if (!W[w]) { W[w] = { label: K.length && K[K.length - 1].slice(0, 7) === w.slice(0, 7) ? '' : dname(w, { month: 'short' }), title: 'Week of ' + dname(w, { month: 'short', day: 'numeric', year: 'numeric' }), v: null }; K.push(w); } if (ok(y.v)) W[w].v = W[w].v == null ? y.v : add ? W[w].v + y.v : Math.max(W[w].v, y.v); });
+    return K.map(function (k) { return W[k]; });
+  }
+  // The standard UV index colours: low, moderate, high, very high, extreme.
+  function uvColor(v) { var S = [[0, [72, 187, 120]], [3, [235, 200, 60]], [6, [240, 145, 50]], [8, [226, 75, 70]], [11, [155, 95, 215]]], i = 1; while (i < 4 && v > S[i][0]) i++; var a = S[i - 1], b = S[i], f = Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0]))); return 'rgb(' + a[1].map(function (c, k) { return Math.round(c + (b[1][k] - c) * f); }).join(',') + ')'; }
+  // The card's headline: what the station reads now, or the moment under the reader's finger.
+  function headline(x, r, at) {
+    var one = x.reads.length === 1, last = /^Last/.test(x.stats[0][0]);
+    return x.reads.map(function (y) { return '<div' + (one ? '' : ' class="of"') + '><span' + (r ? ' class="at"' : '') + '>' + (y.name ? '<i style="background:' + y.color + '"></i>' + y.name : r ? (x.scrub || at) : x.stats[0][0].replace(/^Current$/, 'Now')) + (last && y.name && !r ? ', last' : '') + '</span><b>' + (r ? y.say(r) : y.html) + '</b></div>'; }).join('');
   }
   function groupBody(g) {
     var G = GROUPS[g], x = reading(g), on = shown(g), multi = g === 'th' ? thShown() : null;
-    return '<dl class="gs n' + x.stats.length + '">' + x.stats.map(function (y) { return '<div><dt>' + y[0] + '</dt><dd>' + y[1] + '</dd></div>'; }).join('') + '</dl>' +
+    return '<div class="face"><div class="reads n' + x.reads.length + '" data-reads aria-live="off">' + headline(x) + '</div>' + (x.side.length ? '<dl class="side">' + x.side.map(function (y) { return '<div><dt>' + y[0] + '</dt><dd>' + y[1] + '</dd></div>'; }).join('') + '</dl>' : '') + '</div>' +
       (G.tabs.length > 1 ? '<div class="seg pick" role="group" aria-label="' + G.title.replace('&', 'and') + (multi ? ' series' : '') + '">' + G.tabs.map(function (y) { var pressed = multi ? multi.indexOf(y[0]) !== -1 : y[0] === on; return '<button data-g="' + g + '" data-m="' + y[0] + '" aria-pressed="' + pressed + '"' + (multi ? ' aria-label="' + NAME[y[0]] + '"' + (pressed && multi.length === 1 ? ' aria-disabled="true"' : '') : '') + '>' + y[1].replace('&', '&amp;') + '</button>'; }).join('') + '</div>' : '') +
-      '<div class="slot"><div data-slot></div></div><div class="gf">' + (x.key.length ? key(x.key) : on === 'rose' ? C.roseKey() : '') + '<p class="cap" data-note>' + x.note + '</p></div>';
+      '<div class="slot' + (on === 'rose' || on === 'dir' ? ' in' : '') + '"><div data-slot></div></div>' + (on === 'rose' || on === 'dir' || x.foot ? '<div class="gf">' + (on === 'rose' ? C.roseKey() : '') + '<p class="cap" data-note>' + (x.foot || x.note) + '</p></div>' : '');
   }
   function drawGroup(card) {
-    var g = card.dataset.group, x = reading(g), el = card.querySelector('[data-slot]'), h = el.parentNode.clientHeight, note = card.querySelector('[data-note]'); x.draw.h = h;
-    if (x.wait) C.empty(el, 'Loading daily peaks…'); else if (x.draw.type === 'bars') C.bars(el, x.draw); else if (x.draw.type === 'dir') C.direction(el, x.draw); else if (x.draw.type === 'rose') { var say = C.rose(el, x.draw); if (say) note.textContent = say; } else C.lines(el, x.draw);
+    var g = card.dataset.group, x = reading(g), el = card.querySelector('[data-slot]'), h = el.parentNode.clientHeight, note = card.querySelector('[data-note]'), box = card.querySelector('[data-reads]');
+    x.draw.h = h; x.draw.sun = I.sunElevation; x.draw.live = 1; x.draw.onScrub = function (r, at) { box.innerHTML = headline(x, r, at); };
+    if (x.wait) C.empty(el, 'Loading daily peaks…'); else if (x.draw.type === 'bars') C.towers(el, x.draw); else if (x.draw.type === 'dir') C.direction(el, x.draw); else if (x.draw.type === 'rose') { var say = C.rose(el, x.draw); if (say) note.textContent = say; } else C.stage(el, x.draw);
     card.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { set.show = set.show || {}; if (g === 'th') { var next = thToggle(b.dataset.m); if (!next) return; set.show.thSeries = next; } else { if (shown(g) === b.dataset.m) return; set.show[g] = b.dataset.m; } save(); var body = card.querySelector('.gb'); body.innerHTML = groupBody(g); drawGroup(card); body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap'); var f = body.querySelector('[data-m="' + b.dataset.m + '"]'); if (f) f.focus({ preventScroll: true }); }; });
   }
   function vGraphs() {
     if (!S.rows.length) return '<div class="empty">The station’s readings could not be loaded. Use the refresh button to try again.</div>';
-    return '<div class="range"><div class="seg" role="group" aria-label="Time range for every graph">' + PER.map(function (x) { return '<button data-p="' + x[0] + '" aria-pressed="' + (x[0] === set.period) + '">' + x[1] + '</button>'; }).join('') + '</div></div><div class="groups">' +
-      Object.keys(GROUPS).map(function (g) { return '<article class="card group" data-group="' + g + '">' + hd(GROUPS[g].icon, GROUPS[g].title.replace('&', '&amp;')) + '<div class="gb">' + groupBody(g) + '</div></article>'; }).join('') + '</div><p class="note">Breaks in a line mean the station did not report. Times are Pacific.</p>';
+    var times = PER.map(function (x) { return '<button data-p="' + x[0] + '" aria-pressed="' + (x[0] === set.period) + '">' + x[1] + '</button>'; }).join('');
+    return '<div class="range"><div class="seg" role="group" aria-label="Time range for every graph">' + times + '</div></div><div class="groups">' +
+      Object.keys(GROUPS).map(function (g) { var full = S.full === g, t = GROUPS[g].title.replace('&', '&amp;'); return '<article class="card group' + (full ? ' full' : '') + '" data-group="' + g + '"' + (full ? ' role="dialog" aria-modal="true" aria-label="' + t + '"' : '') + '>' + hd(GROUPS[g].icon, t).replace(/<\/div>$/, '<button class="grow" data-full="' + g + '" aria-label="' + (full ? 'Close full screen' : 'Full screen') + '">' + (full ? '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>') + '</button></div>') + (full ? '<div class="seg times" role="group" aria-label="Time range">' + times + '</div>' : '') + '<div class="gb">' + groupBody(g) + '</div></article>'; }).join('') + '</div>';
   }
+  function setFull(g) { S.full = g; render(); var b = document.querySelector('[data-full]' + (g ? '[data-full="' + g + '"]' : '')); if (b) b.focus({ preventScroll: true }); }
   function draw(root) {
     root.querySelectorAll('[data-group]').forEach(drawGroup);
     root.querySelectorAll('[data-c]').forEach(function (el) {
@@ -430,10 +478,12 @@
     u.className = 'upd' + (c.stale ? ' stale' : ''); u.innerHTML = '<i class="dot"></i>' + '<span>' + (c.stale ? 'Last reading ' : 'Updated ') + '<br>' + ago(c.t) + ' ' + zone(c.t) + '</span>';
   }
   function render() {
-    var v = view(), el = $('v-' + v), open = Array.from(el.querySelectorAll('.more')).map(function (d) { return d.open; });
+    var v = view(); if (v !== 'graphs') S.full = null; document.documentElement.classList.toggle('gfull', !!S.full);
+    var el = $('v-' + v), open = Array.from(el.querySelectorAll('.more')).map(function (d) { return d.open; });
     Object.keys(VIEWS).forEach(function (k) { $('v-' + k).hidden = k !== v; });
     $('tabs').innerHTML = Object.keys(VIEWS).map(function (k) { return '<a href="#' + k + '"' + (k === v ? ' aria-current="page"' : '') + '>' + k[0].toUpperCase() + k.slice(1) + '</a>'; }).join('');
     if (!S.loaded) { el.innerHTML = '<div class="sk" style="height:' + (v === 'overview' ? 348 : 220) + 'px"></div><div class="sk" style="height:220px"></div>'; return; } status(current()); el.innerHTML = VIEWS[v](); if (open.length) el.querySelectorAll('.more').forEach(function (d, i) { d.open = !!open[i]; }); draw(el);
+    el.querySelectorAll('[data-full]').forEach(function (b) { b.onclick = function () { setFull(S.full ? null : b.dataset.full); }; });
     el.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { set.period = b.dataset.p; save(); render(); fade(); }; });
     if (v === 'records' || v === 'climate') loadMonths(); if (v === 'graphs' && set.period !== '24h') loadMonths(dayKey(win(set.period).t0));
   }
@@ -459,6 +509,7 @@
   if (PREVIEW) { $('preview').hidden = false; $('preview').textContent = PREVIEW.note; }
   dialogs(); render(); refresh(true); $('refresh').onclick = function () { refresh(true); };
   window.addEventListener('hashchange', function () { render(); window.scrollTo({ top: 0, behavior: 'instant' }); fade(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.full) setFull(null); });
   var wide = window.innerWidth, k; window.addEventListener('resize', function () { if (window.innerWidth === wide) return; wide = window.innerWidth; clearTimeout(k); k = setTimeout(render, 120); });
   window.addEventListener('storage', function (e) { if (e.key === 'dwl-theme') location.reload(); });
   window.addEventListener('dwl-units', function () { if (S.loaded) { merge(); render(); } });

@@ -62,3 +62,22 @@ test('mixed selection falls back to a percentage scale when temperature and dew 
   assert.match(svg.innerHTML,/>100%</);assert.doesNotMatch(svg.innerHTML,/°F/);
   assert.doesNotMatch(svg.innerHTML,/data-axis="rh"/);assert.match(svg.innerHTML,/data-series="rh"/);
 });
+function big(o) {
+  let svgHtml='';const svg={set innerHTML(v){svgHtml=v;},get innerHTML(){return svgHtml;},lastChild:{},getBoundingClientRect:()=>({left:0,width:320}),querySelectorAll:()=>[]};
+  const el={clientWidth:320,firstChild:svg,lastChild:{},innerHTML:'',contains:()=>false};
+  const cx={window:{},document:{addEventListener(){}},Intl,Date,Math,console};vm.createContext(cx);vm.runInContext(charts,cx);
+  cx.window.StationCharts.stage(el,{t0:0,t1:100,step:10,h:300,label:'Test',...o});return {el,html:()=>svgHtml};
+}
+const temps=[0,10,20,30,40,80,90,100].map((t,i)=>({t,temp:48+i}));
+test('large chart: a gap stays a gap and touching reports the exact reading',()=>{
+  const seen=[],c=big({rows:temps,series:[{k:'temp',color:'#1188ff',shape:'line'}],onScrub:r=>seen.push(r&&r.temp)});
+  assert.equal([...c.html().matchAll(/data-series="temp"/g)].length,2);
+  c.el.onpointermove({clientX:0});assert.equal(seen.at(-1),48);
+  c.el.onpointermove({clientX:319});assert.equal(seen.at(-1),55);
+  assert.doesNotMatch(c.html(),/NaN|undefined/);
+});
+test('large chart: humidity keeps its own scale beside temperature',()=>{
+  const c=big({rows:temps.map(r=>({...r,rh:90})),unit:'°F',series:[{k:'temp',color:'#18f'},{k:'rh',color:'#0fd',axis:'right'}],rightAxis:{min:0,max:100,unit:'%',color:'#0fd'}});
+  assert.match(c.html(),/data-axis="rh"[^>]*>100%/);assert.doesNotMatch(c.html(),/>100°/);
+});
+test('large chart: no data says so',()=>{const c=big({rows:[],series:[{k:'temp',color:'#18f'}]});assert.equal(c.el.textContent,'No observations in this period.');});
